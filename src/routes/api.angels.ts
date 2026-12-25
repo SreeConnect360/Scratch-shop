@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { rejectUnlessAdmin } from "@/lib/require-admin";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -46,6 +47,8 @@ export const Route = createFileRoute("/api/angels")({
         }
       },
       POST: async ({ request }) => {
+        const refusal = await rejectUnlessAdmin(request);
+        if (refusal) return refusal;
         try {
           const body = await request.json();
           const {

@@ -18,7 +18,7 @@ export const Route = createFileRoute("/FashionBattle/account/")({
 });
 
 function Dashboard() {
-  const { state, updateUser, addAddress, removeAddress, toggleWishlist, createOrder, addToCart, requestReturn, markNotificationsRead } = usePortal();
+  const { state, updateUser, addAddress, removeAddress, toggleWishlist, addToCart, requestReturn, markNotificationsRead } = usePortal();
   const { count, total } = useCartTotal();
   const { tab } = Route.useSearch();
   const navigate = useNavigate();
@@ -79,22 +79,7 @@ function Dashboard() {
     setNewAddress("");
   };
 
-  const handlePlaceOrder = () => {
-    if (!user || state.cart.length === 0) return;
-    if (!checkoutAddress) {
-      toast.error("Please select or add a shipping address first!");
-      return;
-    }
-    const orderTotal = Math.max(0, total - discountAmount);
-    createOrder(user.id, {
-      items: state.cart,
-      total: orderTotal,
-      address: checkoutAddress,
-      appliedCoupon: appliedCoupon || undefined
-    });
-    toast.success("Order placed successfully!");
-    navigate({ to: "/FashionBattle/account", search: { tab: "orders" } });
-  };
+  const handlePlaceOrder = () => navigate({ to: "/cart" });
 
   const applyCouponCode = (code: string) => {
     const coupon = state.coupons.find(c => c.code === code.toUpperCase() && c.active);
@@ -577,11 +562,12 @@ function Dashboard() {
                         <div className="ml-auto font-serif">{item.price}</div>
                         {order.status === "Delivered" && (
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               const reason = prompt("Enter return reason:", "Size issue");
                               const comment = prompt("Enter comments:", "Cape was too large.");
                               if (reason && user) {
-                                requestReturn({
+                                try {
+                                  await requestReturn({
                                   orderId: order.id,
                                   productId: item.productId,
                                   productName: item.name,
@@ -592,8 +578,11 @@ function Dashboard() {
                                   images: [item.image],
                                   videos: [],
                                   refundAmount: order.total
-                                });
-                                alert("Return request submitted!");
+                                  });
+                                  toast.success("Return request submitted!");
+                                } catch (error) {
+                                  toast.error(error instanceof Error ? error.message : "Your return request could not be sent.");
+                                }
                               }
                             }}
                             className="ml-4 border border-accent hover:bg-accent hover:text-white px-2.5 py-1 text-[9px] uppercase font-bold tracking-widest text-accent"

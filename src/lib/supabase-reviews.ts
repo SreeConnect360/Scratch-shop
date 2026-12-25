@@ -1,10 +1,16 @@
+import { supabaseSessionHeader } from "./auth-session";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
 import type { ProductReview } from "./portal-state";
+
+/** The database refuses `*`: reviewer emails and account ids are private. */
+const PUBLIC_COLUMNS =
+  "id,product_id,user_name,rating,comment,images,videos,review_date,status,product_name,product_image,created_at";
 
 function getHeaders(prefer?: string) {
   const headers: Record<string, string> = {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    ...supabaseSessionHeader(),
     "Content-Type": "application/json",
     Accept: "application/json",
   };
@@ -77,7 +83,7 @@ export function mapSupabaseRowToReview(row: SupabaseReviewRow): ProductReview {
  */
 export async function fetchReviewsFromSupabase(): Promise<ProductReview[]> {
   try {
-    const url = `${SUPABASE_URL}/rest/v1/product_reviews?select=*&order=created_at.desc`;
+    const url = `${SUPABASE_URL}/rest/v1/product_reviews?select=${PUBLIC_COLUMNS}&order=created_at.desc`;
     const res = await fetch(url, {
       headers: getHeaders(),
       cache: "no-store",
@@ -93,47 +99,6 @@ export async function fetchReviewsFromSupabase(): Promise<ProductReview[]> {
   } catch (err) {
     console.error("Error fetching reviews from Supabase:", err);
     return [];
-  }
-}
-
-/**
- * Inserts a new review into Supabase `product_reviews` table.
- */
-export async function insertReviewToSupabase(review: ProductReview): Promise<boolean> {
-  try {
-    const row = {
-      id: review.id,
-      product_id: review.productId || "",
-      user_id: review.userId || null,
-      user_name: review.userName,
-      user_email: review.userEmail || null,
-      order_id: review.orderId || null,
-      product_name: review.productName || null,
-      product_image: review.productImage || null,
-      rating: review.rating,
-      comment: review.comment,
-      images: review.images && review.images.length > 0 ? review.images.join(",") : null,
-      videos: review.videos && review.videos.length > 0 ? review.videos.join(",") : null,
-      review_date: review.date || new Date().toISOString().slice(0, 10),
-      status: review.status || "Approved",
-    };
-
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/product_reviews`, {
-      method: "POST",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify(row),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      console.error("Failed to insert review into Supabase:", res.status, errText);
-      return false;
-    }
-
-    return true;
-  } catch (err) {
-    console.error("Error inserting review into Supabase:", err);
-    return false;
   }
 }
 

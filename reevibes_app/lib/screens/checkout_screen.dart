@@ -10,6 +10,7 @@ import '../models/address.dart';
 import '../providers/cart_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/auth_provider.dart';
+import '../repositories/order_repository.dart';
 import '../services/api_service.dart';
 import '../services/haptic_service.dart';
 import 'orders_screen.dart';
@@ -166,15 +167,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final orderProvider = context.read<OrderProvider>();
 
     try {
-      // 1. Verify Payment Signature on Backend
-      if (response.paymentId != null && response.orderId != null && response.signature != null) {
-        await ApiService.instance.verifyRazorpayPayment(
-          razorpayPaymentId: response.paymentId!,
-          razorpayOrderId: response.orderId!,
-          razorpaySignature: response.signature!,
-        );
-      }
-
       if (!mounted) return;
       final auth = context.read<AuthProvider>();
       final activeAddr = _selectedAddress ?? Address(
@@ -189,7 +181,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         isDefault: true,
       );
 
-      // 2. Complete Order Placement on Backend
+      // The server checks the payment signature before it creates the order
       final order = await orderProvider.placeOrder(
         items: List.from(cart.items),
         totalAmount: cart.grandTotal,
@@ -207,6 +199,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         await cart.clearCart();
         if (!mounted) return;
         _showOrderConfirmedModal(order.orderNumber);
+      } else if (mounted) {
+        _showOrderError('${orderProvider.errorMessage} Payment reference: ${response.paymentId}');
       }
     } catch (e) {
       setState(() => _isProcessing = false);
@@ -284,19 +278,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         await cart.clearCart();
         if (!mounted) return;
         _showOrderConfirmedModal(order.orderNumber);
+      } else if (mounted) {
+        _showOrderError(orderProvider.errorMessage ?? 'Your order could not be placed. Please try again.');
       }
     } else {
       // Razorpay Payment Flow
       try {
         final rzpRes = await ApiService.instance.createRazorpayOrder(cart.grandTotal);
         final String? rzpOrderId = rzpRes != null ? rzpRes['order_id']?.toString() : null;
+        if (rzpOrderId == null || rzpOrderId.isEmpty) {
+          throw const OrderException('The payment gateway is unavailable. Please try again.');
+        }
 
         final options = {
           'key': AppConfig.razorpayKeyId,
           'amount': (cart.grandTotal * 100).round(),
           'name': 'ReeVibes Couture',
           'description': 'Luxury Fashion Purchase',
-          if (rzpOrderId != null && rzpOrderId.isNotEmpty) 'order_id': rzpOrderId,
+          'order_id': rzpOrderId,
           'prefill': {
             'contact': activeAddr.phone,
             'email': auth.userProfile?.email ?? 'customer@reevibes.com',
@@ -312,13 +311,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Failed to initiate Razorpay checkout: ${e.toString()}'),
+              content: Text(e is OrderException ? e.message : 'The payment page could not be opened. Please try again.'),
               backgroundColor: Colors.redAccent,
             ),
           );
         }
       }
     }
+  }
+
+  void _showOrderError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.redAccent, duration: const Duration(seconds: 10)),
+    );
   }
 
   void _showOrderConfirmedModal(String orderNumber) {

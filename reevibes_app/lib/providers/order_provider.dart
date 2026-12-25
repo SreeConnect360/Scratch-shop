@@ -10,6 +10,9 @@ class OrderProvider extends ChangeNotifier {
   List<Order> _orders = [];
   List<Order> get orders => _orders;
 
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -57,8 +60,9 @@ class OrderProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return order;
-    } catch (e) {
+    } on Exception catch (e) {
       debugPrint('Error placing order: $e');
+      _errorMessage = e is OrderException ? e.message : 'Your order could not be placed. Please try again.';
       await HapticService.instance.errorNotification();
       _isLoading = false;
       notifyListeners();

@@ -55,7 +55,7 @@ The compliant webhook endpoints configured on the backend are:
 
 ### Security Token
 - Shiprocket sends the token in the `anx-api-key` (or `x-api-key`) HTTP header.
-- Configured secret: `shiprocket.webhook.token` (default: `reevibes_ship_webhook_sec_892374923`).
+- Configured secret: `shiprocket.webhook.token`, read from the `SHIPROCKET_WEBHOOK_TOKEN` environment variable. There is no default.
 
 ### Webhook Response
 - The webhook receiver handles incoming scan logs, updates the corresponding `shop_orders` row in Supabase PostgreSQL (via JPA and version bumps), and immediately returns an HTTP 200 JSON response:

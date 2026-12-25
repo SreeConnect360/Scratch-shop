@@ -1,3 +1,4 @@
+import { endAdminSession, getAdminToken, SESSION_ENDED_EVENT, signInAdmin } from "@/lib/auth-session";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, useEffect, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -111,24 +112,28 @@ export function AdminLayout({ title, eyebrow, actions, children }: {
   const search: any = useRouterState({ select: (s) => s.location.search });
   const activeTab = search.tab || "overview";
 
-  const [adminAuth, setAdminAuth] = useState(() => {
-    if (typeof window !== "undefined") {
-      return sessionStorage.getItem("admin_authenticated") === "true";
-    }
-    return false;
-  });
+  const [adminAuth, setAdminAuth] = useState(() => getAdminToken() !== null);
+  useEffect(() => {
+    const checkSession = () => setAdminAuth(getAdminToken() !== null);
+    window.addEventListener(SESSION_ENDED_EVENT, checkSession);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, checkSession);
+  }, []);
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email === "sreeconnect360@gmail.com" && password === "SreeSri@2007") {
-      sessionStorage.setItem("admin_authenticated", "true");
-      setAdminAuth(true);
-      setError("");
-    } else {
-      setError("Invalid administrative credentials.");
+    setError("");
+    setIsSigningIn(true);
+    try {
+      await signInAdmin(email.trim(), password);
+      // Reload so every admin panel fetches its data with the new session.
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed. Please try again.");
+      setIsSigningIn(false);
     }
   };
 
@@ -170,7 +175,7 @@ export function AdminLayout({ title, eyebrow, actions, children }: {
                 type="email" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="sreeconnect360@gmail.com"
+                autoComplete="username"
                 className="w-full px-4 py-3 bg-surface-3 border border-border-subtle rounded-lg focus:outline-none focus:border-accent text-sm transition-all"
                 required
               />
@@ -190,10 +195,14 @@ export function AdminLayout({ title, eyebrow, actions, children }: {
 
             <button 
               type="submit"
+              disabled={isSigningIn}
               className="w-full py-3.5 bg-accent hover:bg-accent/90 text-accent-foreground font-serif tracking-wider rounded-lg transition-all shadow-lg shadow-accent/20"
             >
-              Enter Studio
+              {isSigningIn ? "Signing in..." : "Enter Studio"}
             </button>
+            <Link to="/forgot-password" className="block text-center text-xs text-muted-foreground hover:text-accent">
+              First sign-in or forgot your password? Set a new one
+            </Link>
           </form>
         </motion.div>
       </div>
@@ -223,7 +232,7 @@ export function AdminLayout({ title, eyebrow, actions, children }: {
             </div>
             <button 
               onClick={() => {
-                sessionStorage.removeItem("admin_authenticated");
+                endAdminSession();
                 window.location.reload();
               }}
               className="text-[10px] uppercase tracking-wider text-muted-foreground hover:text-accent font-medium transition-all"

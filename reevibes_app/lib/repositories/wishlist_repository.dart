@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/product.dart';
 import '../services/cache_service.dart';
-import '../services/supabase_service.dart';
+import '../services/session_store.dart';
 import '../services/api_service.dart';
 import 'product_repository.dart';
 
@@ -15,15 +15,16 @@ class WishlistRepository {
 
   Future<List<Product>> loadWishlist() async {
     try {
-      final user = SupabaseService.instance.currentUser;
-      if (user == null) {
+      await SessionStore.instance.load();
+      final userId = SessionStore.instance.userId;
+      if (userId == null) {
         // Guest user: clear local cache and return empty wishlist
         await CacheService.instance.deleteKey(_wishlistKey);
         return [];
       }
 
       // 1. Fetch user's saved wishlist from backend
-      final cust = await ApiService.instance.fetchCustomer(user.id);
+      final cust = await ApiService.instance.fetchCustomer(userId);
       if (cust != null && cust['wishlist'] != null && cust['wishlist'].toString().isNotEmpty) {
         try {
           final decoded = jsonDecode(cust['wishlist'].toString());
@@ -53,13 +54,11 @@ class WishlistRepository {
       final jsonList = items.map((i) => i.toJson()).toList();
       await CacheService.instance.putJson(_wishlistKey, jsonList);
 
-      final user = SupabaseService.instance.currentUser;
-      if (user != null) {
-        final targetId = 'USR-${user.id}';
+      final userId = SessionStore.instance.userId;
+      if (userId != null) {
         final wishIds = items.map((i) => i.id).toList();
         await ApiService.instance.syncCustomerRecord({
-          'id': targetId,
-          'email': user.email ?? '',
+          'id': userId,
           'wishlist': jsonEncode(wishIds),
         });
       }
@@ -70,12 +69,10 @@ class WishlistRepository {
 
   Future<void> clearWishlist() async {
     await CacheService.instance.deleteKey(_wishlistKey);
-    final user = SupabaseService.instance.currentUser;
-    if (user != null) {
-      final targetId = 'USR-${user.id}';
+    final userId = SessionStore.instance.userId;
+    if (userId != null) {
       await ApiService.instance.syncCustomerRecord({
-        'id': targetId,
-        'email': user.email ?? '',
+        'id': userId,
         'wishlist': '[]',
       });
     }

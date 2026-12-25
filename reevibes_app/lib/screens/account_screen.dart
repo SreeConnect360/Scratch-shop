@@ -432,7 +432,11 @@ class _AccountScreenState extends State<AccountScreen> with SingleTickerProvider
                                 setModalState(() => isVerifying = false);
 
                                 if (res['success'] == true) {
-                                  await auth.updateEmail(mail);
+                                  final change = await auth.updateEmail(mail);
+                                  if (change['success'] != true) {
+                                    setModalState(() => errorMsg = change['message']?.toString());
+                                    return;
+                                  }
                                   if (modalContext.mounted) {
                                     Navigator.pop(modalContext);
                                     ScaffoldMessenger.of(context).showSnackBar(
@@ -520,7 +524,16 @@ class _AccountScreenState extends State<AccountScreen> with SingleTickerProvider
                           }
                           setModalState(() => isDeleting = true);
                           final auth = context.read<AuthProvider>();
-                          await auth.deleteAccount();
+                          final deleted = await auth.deleteAccount();
+                          if (!deleted) {
+                            setModalState(() => isDeleting = false);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Your account could not be deleted. Please try again.'), backgroundColor: AppColors.error),
+                              );
+                            }
+                            return;
+                          }
                           if (dialogContext.mounted) {
                             Navigator.pop(dialogContext);
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -1528,9 +1541,9 @@ class _AccountScreenState extends State<AccountScreen> with SingleTickerProvider
                               final auth = context.read<AuthProvider>();
                               final payload = {
                                 'orderId': order.orderNumber,
-                                'customerEmail': auth.userProfile?.email ?? '',
+                                'customerName': auth.userProfile?.fullName ?? '',
                                 'reason': selectedReason,
-                                'comments': commentsController.text.trim(),
+                                'comment': commentsController.text.trim(),
                                 'requestDate': DateTime.now().toIso8601String(),
                                 'status': 'Return Requested',
                               };

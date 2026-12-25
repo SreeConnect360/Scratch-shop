@@ -1,3 +1,4 @@
+import { supabaseSessionHeader } from "./auth-session";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
 
 export type Bucket = {
@@ -16,6 +17,7 @@ function getHeaders(prefer?: string) {
   const headers: Record<string, string> = {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    ...supabaseSessionHeader(),
     "Content-Type": "application/json",
     Accept: "application/json",
   };

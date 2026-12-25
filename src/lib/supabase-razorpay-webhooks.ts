@@ -1,10 +1,10 @@
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
+import { apiFetch, supabaseSessionHeader } from "./auth-session";
 /**
  * Supabase Razorpay Webhooks Client & Helper Service
  * Manages fetching, filtering, and simulating Razorpay webhook action events.
  */
 
-const SUPABASE_URL = "https://rofhcjedmviwzysipmav.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvZmhjamVkbXZpd3p5c2lwbWF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNjYxNjIsImV4cCI6MjA1NTk0MjE2Mn0.lTz9_1EaU-jHqQG9Yw0m8u2n7n0Y4X1Z0Y4X1Z0Y4X1";
 
 export interface RazorpayWebhookEvent {
   id: string;
@@ -57,6 +57,7 @@ export async function fetchRazorpayWebhookEvents(): Promise<RazorpayWebhookEvent
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        ...supabaseSessionHeader(),
       },
     });
     if (res.ok) {
@@ -73,7 +74,7 @@ export async function fetchRazorpayWebhookEvents(): Promise<RazorpayWebhookEvent
 
   // Fallback to backend REST endpoint
   try {
-    const backendRes = await fetch("https://scratch-render-sj9n.onrender.com/api/webhooks/razorpay/events");
+    const backendRes = await apiFetch("/api/webhooks/razorpay/events");
     if (backendRes.ok) {
       const data = await backendRes.json();
       return (data || []).map((row: any) => ({
@@ -115,6 +116,7 @@ export async function insertRazorpayWebhookEvent(event: Partial<RazorpayWebhookE
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        ...supabaseSessionHeader(),
         "Content-Type": "application/json",
         Prefer: "return=representation",
       },

@@ -1,3 +1,4 @@
+import { supabaseSessionHeader } from "./auth-session";
 import { type Product } from "./data";
 import { slugify } from "./slug";
 
@@ -13,6 +14,7 @@ function getHeaders(prefer?: string) {
   const headers: Record<string, string> = {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    ...supabaseSessionHeader(),
     "Content-Type": "application/json",
     Accept: "application/json",
   };

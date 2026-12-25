@@ -1,3 +1,4 @@
+import { adminAuthHeader } from "@/lib/auth-session";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -146,7 +147,7 @@ function OpenContestPage() {
     // Sync to backend for sponsors country assignment
     fetch("/api/sponsors?action=sync-contests", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...adminAuthHeader(), "Content-Type": "application/json" },
       body: JSON.stringify(contests)
     }).catch(err => console.error("Error syncing contests to backend:", err));
   }, [contests, replaceContests]);

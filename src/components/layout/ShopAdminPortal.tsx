@@ -3199,7 +3199,7 @@ export function ShopAdminPortal({ tab }: { tab: string }) {
                         <button
                           onClick={async () => {
                             if (confirm("Are you sure you want to cancel this order on Shiprocket?")) {
-                              const updated = await cancelOrder(selectedOrderDetails.userId, selectedOrderDetails.id);
+                              const updated = await cancelOrder(selectedOrderDetails.userId, selectedOrderDetails.id).catch(() => null);
                               if (updated) {
                                 toast.success("Order cancelled successfully!");
                                 setSelectedOrderDetails(updated);

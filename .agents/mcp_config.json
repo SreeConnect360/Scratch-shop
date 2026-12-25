@@ -6,8 +6,8 @@
         "e:/ReeVibes/ReeVibes/tools/shiprocket-mcp/dist/main.js"
       ],
       "env": {
-        "SELLER_EMAIL": "sreesrinivas000@gmail.com",
-        "SELLER_PASSWORD": "8u*BYqkes55bg0c&MO7VTNaHBxzYqVA7"
+        "SELLER_EMAIL": "${SELLER_EMAIL}",
+        "SELLER_PASSWORD": "${SELLER_PASSWORD}"
       }
     }
   }

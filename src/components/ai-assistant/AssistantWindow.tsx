@@ -19,7 +19,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
   const { 
     state, addToShopCart, removeFromShopCart, clearShopCart, 
     toggleShopWishlist, addAddress, removeAddress, setMajorAddress, 
-    createOrder, addWalletCredit, updateUser, addReview 
+    updateUser, addReview 
   } = usePortal();
   const { shopTotal } = useCartTotal();
   const navigate = useNavigate();
@@ -439,23 +439,9 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
     }
   };
 
-  const handleCheckoutConfirm = (address: string, total: number) => {
-    if (!user) return;
-    createOrder(user.id, {
-      items: state.shopCart,
-      total,
-      address
-    });
-    toast.success("Order Placed Successfully!");
-    
-    setMessages(prev => [
-      ...prev,
-      {
-        id: `ord-success-${Date.now()}`,
-        role: "model",
-        content: "Congratulations. Your order has been placed successfully. A style confirmation summary was dispatched to your email address."
-      }
-    ]);
+  const handleCheckoutConfirm = () => {
+    onClose();
+    navigate({ to: "/cart" });
   };
 
   return (
@@ -563,7 +549,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
                       </div>
                     </div>
                     <button
-                      onClick={() => handleCheckoutConfirm(msg.cardData.address, msg.cardData.total)}
+                      onClick={() => handleCheckoutConfirm()}
                       className="w-full py-2.5 bg-accent hover:bg-accent/80 text-white font-bold text-xs uppercase tracking-widest rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       Confirm and Pay <ArrowRight className="w-3.5 h-3.5" />
@@ -602,15 +588,6 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
                     <Wallet className="w-8 h-8 mx-auto text-accent mb-1" />
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Wallet Balance</div>
                     <div className="text-2xl font-serif font-bold text-foreground">₹{msg.cardData.balance.toLocaleString()}</div>
-                    <button 
-                      onClick={() => {
-                        addWalletCredit(user!.id, 5000);
-                        toast.success("Credited ₹5,000 to wallet");
-                      }} 
-                      className="text-[10px] text-accent underline cursor-pointer bg-transparent border-none outline-none font-bold"
-                    >
-                      + Topup ₹5,000 demo credit
-                    </button>
                   </div>
                 )}
 

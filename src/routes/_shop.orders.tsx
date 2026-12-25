@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { fetchDocumentUrl } from "@/lib/auth-session";
 import { usePortal, isReturnEligible } from "@/lib/portal-state";
 import { getProductSlug } from "@/lib/slug";
 import { useState, useMemo } from "react";
@@ -141,7 +142,7 @@ function ShopOrdersPage() {
     try {
       toast.info(`Cancelling order #${cancelModalOrder.id}...`);
       await cancelOrder(user.id, cancelModalOrder.id, cancelReason, cancelNote.trim());
-      toast.success(`Order #${cancelModalOrder.id} successfully cancelled. All items restored to inventory!`);
+      toast.success(`Order #${cancelModalOrder.id} has been cancelled.`);
       setCancelModalOrder(null);
       setCancelReason("Placed order by mistake");
       setCancelNote("");
@@ -747,7 +748,13 @@ function ShopOrdersPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => window.open(`/api/orders/${selectedOrderDetails.id}/print-invoice`, "_blank")}
+                    onClick={async () => {
+                      try {
+                        window.open(await fetchDocumentUrl(`/api/orders/${encodeURIComponent(selectedOrderDetails.id)}/print-invoice`), "_blank");
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "The invoice could not be loaded.");
+                      }
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-black/15 dark:border-white/15 bg-white/50 dark:bg-zinc-900/50 hover:border-accent text-[10px] uppercase font-bold tracking-wider hover:text-accent transition-colors cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-emerald-500" />
@@ -1259,16 +1266,21 @@ function ShopOrdersPage() {
             />
             <div className="flex gap-2 pt-2">
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (!reviewText.trim()) {
                     toast.error("Please explain your review in detail.");
                     return;
                   }
-                  addReview(reviewFormItem.productId, {
-                    userName: `${user.firstName} ${user.lastName}`,
-                    rating: reviewRating,
-                    comment: reviewText.trim()
-                  });
+                  try {
+                    await addReview(reviewFormItem.productId, {
+                      userName: `${user.firstName} ${user.lastName}`,
+                      rating: reviewRating,
+                      comment: reviewText.trim()
+                    });
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : "Your review could not be saved.");
+                    return;
+                  }
                   toast.success("Thank you! Review submitted successfully.");
                   setReviewFormItem(null);
                 }}
@@ -1431,8 +1443,9 @@ function ShopOrdersPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    requestReturn({
+                  onClick={async () => {
+                    try {
+                      await requestReturn({
                       orderId: returnFormItem.orderId,
                       productId: returnFormItem.productId,
                       productName: returnFormItem.productName,
@@ -1446,7 +1459,11 @@ function ShopOrdersPage() {
                       selectedSize: returnFormItem.selectedSize,
                       qty: returnFormItem.qty,
                       refundMethod: isCOD ? "ReeVibes Wallet (COD Refund)" : isWallet ? "ReeVibes Wallet" : "Original Payment Method (Razorpay)"
-                    });
+                      });
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Your return request could not be sent.");
+                      return;
+                    }
                     toast.success("Return request logged! Operations atelier has received your request.");
                     setReturnFormItem(null);
                     navigate({ to: "/orders", search: { tab: "returns" } as any });
@@ -1563,12 +1580,13 @@ function ShopOrdersPage() {
               <button
                 type="button"
                 disabled={!reviewText.trim()}
-                onClick={() => {
+                onClick={async () => {
                   if (!reviewText.trim()) {
                     toast.error("Please provide a written review comment.");
                     return;
                   }
-                  addReview(reviewFormItem.productId, {
+                  try {
+                    await addReview(reviewFormItem.productId, {
                     userId: user.id,
                     userEmail: user.email,
                     userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || "Verified Buyer",
@@ -1577,7 +1595,11 @@ function ShopOrdersPage() {
                     productImage: reviewFormItem.productImage,
                     rating: reviewRating,
                     comment: reviewText.trim(),
-                  });
+                    });
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : "Your review could not be saved.");
+                    return;
+                  }
                   toast.success("Thank you! Your verified purchase review has been submitted.");
                   setReviewFormItem(null);
                   setReviewText("");

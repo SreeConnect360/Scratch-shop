@@ -6,6 +6,19 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import { NOTIFICATIONS_SEED, SEED_COMMENTS, type CommentItem } from "./portal-data";
 import { BACKEND_URL } from "./config";
+import {
+  apiFetch,
+  apiPost,
+  endCustomerSession,
+  fetchDocumentUrl,
+  getActiveToken,
+  getAdminToken,
+  getCustomerToken,
+  isAdminPage,
+  SESSION_ENDED_EVENT,
+  setCustomerToken,
+  type AuthSession,
+} from "./auth-session";
 import { toast } from "sonner";
 import {
   PLATFORM_USERS, CONTESTANT_APPLICATIONS, ABUSE_REPORTS, PRODUCTS,
@@ -114,13 +127,11 @@ export {
 };
 import {
   fetchReviewsFromSupabase,
-  insertReviewToSupabase,
   updateReviewStatusInSupabase,
   deleteReviewFromSupabase
 } from "./supabase-reviews";
 export {
   fetchReviewsFromSupabase,
-  insertReviewToSupabase,
   updateReviewStatusInSupabase,
   deleteReviewFromSupabase
 };
@@ -394,44 +405,6 @@ const DEFAULT_WALLETS: Record<string, number> = {
   "usr-1000": 25000
 };
 
-const DEFAULT_WALLET_GIFT_CARDS: WalletGiftCard[] = [
-  {
-    id: "wgc-wel500",
-    code: "WELCOME500",
-    amount: 500,
-    usageType: "unlimited",
-    usedCount: 0,
-    validityType: "unlimited",
-    status: "Active",
-    createdAt: "2026-07-20",
-    redeemedUsers: []
-  },
-  {
-    id: "wgc-mai1000",
-    code: "MAISON1000",
-    amount: 1000,
-    usageType: "custom",
-    usageLimit: 100,
-    usedCount: 12,
-    validityType: "custom",
-    expiryDate: "2026-12-31",
-    status: "Active",
-    createdAt: "2026-07-21",
-    redeemedUsers: []
-  },
-  {
-    id: "wgc-gift20",
-    code: "GIFT20",
-    amount: 20,
-    usageType: "unlimited",
-    usedCount: 5,
-    validityType: "unlimited",
-    status: "Active",
-    createdAt: "2026-07-22",
-    redeemedUsers: []
-  }
-];
-
 export const DEFAULT_HOMEPAGE_LAYOUT = {
   sectionOrder: [
     "announcement",
@@ -677,7 +650,7 @@ const DEFAULT: PortalState = {
   returns: [],
   wallets: {},
   userRedeemedGiftCards: {},
-  walletGiftCards: DEFAULT_WALLET_GIFT_CARDS,
+  walletGiftCards: [],
   vendors: DEFAULT_VENDORS,
   productReviews: DEFAULT_REVIEWS,
   adminMode: "Contest",
@@ -729,7 +702,7 @@ function load(): PortalState {
       });
     }
 
-    return {
+    return scopeToViewer({
       ...merged,
       products: prods,
       notifications: Array.isArray(merged.notifications) ? merged.notifications : DEFAULT.notifications,
@@ -769,11 +742,63 @@ function load(): PortalState {
       })(),
       userNotifications: merged.userNotifications || {},
       userRedeemedGiftCards: merged.userRedeemedGiftCards || {},
-    };
+    });
   } catch {
     return { ...DEFAULT, products: PRODUCTS || [] };
   }
 }
+/** Saved state can hold other customers' records from an admin visit or an older release. */
+function scopeToViewer(s: PortalState): PortalState {
+  if (isAdminPage() && getAdminToken()) return s;
+  const user = getCustomerToken() ? s.user : null;
+  const own = <T,>(records: Record<string, T> | undefined): Record<string, T> =>
+    user && records && user.id in records ? { [user.id]: records[user.id] } : {};
+  return {
+    ...s,
+    user,
+    users: user ? (s.users || []).filter((u) => u.id === user.id) : [],
+    orders: own(s.orders),
+    wallets: own(s.wallets),
+    addresses: own(s.addresses),
+    majorAddresses: own(s.majorAddresses),
+    wishlist: own(s.wishlist),
+    shopWishlist: own(s.shopWishlist),
+    userNotifications: own(s.userNotifications),
+    userRedeemedGiftCards: own(s.userRedeemedGiftCards),
+    returns: user ? (s.returns || []).filter((r) => r.customerId === user.id) : [],
+    walletGiftCards: [],
+  };
+}
+
+const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+/** Printable pages open on our own origin, so customer text must not become markup. */
+function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
+}
+
+function mergeCarts(saved: CartItem[], added: CartItem[]): CartItem[] {
+  const key = (c: CartItem) => `${c.productId}|${c.selectedSize ?? ""}|${JSON.stringify(c.sizeBreakdown ?? {})}`;
+  const savedKeys = new Set(saved.map(key));
+  return [...saved, ...added.filter((c) => !savedKeys.has(key(c)))];
+}
+
+const ORDER_ATTEMPTS = 3;
+const ORDER_RETRY_DELAY_MS = 1500;
+
+/** Safe to repeat: the server records one order per payment. Wallet-only orders are sent once. */
+async function placeOrder(body: Record<string, unknown>): Promise<{ id: string }> {
+  const attempts = body.razorpayPaymentId ? ORDER_ATTEMPTS : 1;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await apiPost<{ id: string }>("/api/orders", body);
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, ORDER_RETRY_DELAY_MS * attempt));
+    }
+  }
+}
+
 function save(s: PortalState) {
   if (typeof window === "undefined") return;
   try {
@@ -793,8 +818,7 @@ type Ctx = {
   isProductsLoading: boolean;
 
   // session
-  signIn: (email: string, name?: string) => boolean;
-  signUp: (u: Partial<PortalUser> & { email: string; firstName: string; lastName: string }) => void;
+  startSession: (session: AuthSession) => Promise<void>;
   signOut: () => void;
 
   // public engagement
@@ -818,7 +842,7 @@ type Ctx = {
 
   // admin actions
   updateUser: (id: string, patch: Partial<PlatformUser>) => void;
-  deleteUser: (id: string) => void;
+  deleteUser: (id: string) => Promise<void>;
   setUserRoles: (id: string, roles: Role[]) => void;
 
   publishContest: (id: string, published: boolean) => void;
@@ -849,8 +873,7 @@ type Ctx = {
   updateAddress: (userId: string, index: number, address: string) => void;
   setMajorAddress: (userId: string, address: string) => void;
   toggleWishlist: (userId: string, productId: string) => void;
-  createOrder: (userId: string, order: { items: CartItem[]; total: number; address: string; appliedCoupon?: string; paymentStatus?: string; razorpayPaymentId?: string; razorpayOrderId?: string; razorpaySignature?: string; walletAmountUsed?: number; razorpayAmountPaid?: number; paymentMethod?: string }) => string;
-  deductWalletBalance: (userId: string, amount: number) => void;
+  createOrder: (userId: string, order: { items: CartItem[]; total: number; address: string; appliedCoupon?: string; paymentStatus?: string; razorpayPaymentId?: string; razorpayOrderId?: string; razorpaySignature?: string; walletAmountUsed?: number; razorpayAmountPaid?: number; paymentMethod?: string }) => Promise<string>;
   updateOrderStatus: (userId: string, orderId: string, status: string, patch?: any) => void;
   acceptOrder: (userId: string, orderId: string) => Promise<any>;
   fetchCourierQuotes: (orderId: string) => Promise<any>;
@@ -881,7 +904,7 @@ type Ctx = {
   createProduct: (p: Omit<Product, "id"> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
   updateProduct: (id: string, patch: Partial<Product> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
   deleteProduct: (id: string) => void;
-  requestReturn: (req: { orderId: string; productId: string; productName: string; customerId: string; customerName: string; reason: string; comment: string; images: string[]; videos: string[]; refundAmount: number; selectedSize?: string; qty?: number; refundMethod?: string }) => void;
+  requestReturn: (req: { orderId: string; productId: string; productName: string; customerId: string; customerName: string; reason: string; comment: string; images: string[]; videos: string[]; refundAmount: number; selectedSize?: string; qty?: number; refundMethod?: string }) => Promise<void>;
   approveReturn: (returnId: string) => void;
   rejectReturn: (returnId: string, rejectionReason?: string) => void;
   updateReturnDetails: (returnId: string, patch: Partial<ReturnRequest>) => void;
@@ -890,7 +913,7 @@ type Ctx = {
   addWalletCredit: (userId: string, amount: number, customMessage?: string) => Promise<void>;
   moderateReview: (productId: string, reviewId: string, action: "approve" | "hide") => void;
   deleteReview: (productId: string, reviewId: string) => void;
-  addReview: (productId: string, r: Omit<ProductReview, "id" | "status" | "date"> & { userId?: string; userEmail?: string; orderId?: string; productName?: string; productImage?: string }) => void;
+  addReview: (productId: string, r: Omit<ProductReview, "id" | "status" | "date"> & { userId?: string; userEmail?: string; orderId?: string; productName?: string; productImage?: string }) => Promise<void>;
   updateHomepageLayout: (layout: Partial<PortalState["homepageLayout"]>) => void;
   updateHomepageLayoutDraft: (layout: Partial<PortalState["homepageLayoutDraft"]>) => void;
   publishHomepageLayout: (layoutToPublish?: Partial<PortalState["homepageLayoutDraft"]>) => Promise<boolean>;
@@ -940,6 +963,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const lastWishlistMutationRef = useRef<number>(0);
   const lastAddressMutationRef = useRef<number>(0);
 
+  useEffect(() => {
+    const forgetUser = () => {
+      setState((s) => (getCustomerToken() || !s.user ? s : scopeToViewer({ ...s, cart: [], shopCart: [] })));
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, forgetUser);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, forgetUser);
+  }, []);
+
   const notifyBroadcastSync = useCallback(() => {
     if (typeof window !== "undefined") {
       try {
@@ -957,10 +988,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     try {
       // Safe fetch helper with 2500ms timeout for sleeping Render backend
       const safeBackendFetch = async (path: string, options?: RequestInit, ms = 2500): Promise<Response | null> => {
+        const needsAdmin = path === "/api/vendors";
+        const needsSession = needsAdmin || ["/api/customers", "/api/orders", "/api/returns"].includes(path);
+        if (needsSession && !getActiveToken()) return null;
+        if (needsAdmin && !isAdminPage()) return null;
         try {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), ms);
-          const res = await fetch(`${BACKEND_URL}${path}`, {
+          const res = await apiFetch(path, {
             ...options,
             signal: controller.signal,
           });
@@ -1658,85 +1693,53 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     reloadHomepageLayout: reloadHomepageLayoutDirect,
     fetchBackendState,
 
-    signIn: (email, name) => {
-      const match = state.users.find(u => u.email.toLowerCase() === email.toLowerCase()) as any;
-      if (match) {
-        if (match.status?.toLowerCase() === "suspended") {
-          toast.error("This account has been suspended. For any queries, please email us at concierge@reevibes.com");
-          return false;
-        }
-        const lastLoginTime = new Date().toLocaleString();
-        setState(s => {
-          const next = {
-            ...s,
-            user: {
-              id: match.id, firstName: match.firstName, lastName: match.lastName,
-              email: match.email, phone: match.phone, country: match.country, dob: match.dob,
-              roles: match.roles as PortalUser["roles"],
-            },
-            shopCart: match.cart || [],
-            shopWishlist: {
-              ...s.shopWishlist,
-              [match.id]: match.wishlist || []
-            },
-            addresses: {
-              ...s.addresses,
-              [match.id]: match.addresses || []
-            },
-            wallets: {
-              ...s.wallets,
-              [match.id]: match.walletBalance ?? (s.wallets[match.id] || 0)
-            }
-          };
-          save(next);
-          return next;
-        });
-        patchCustomerAccountInSupabase(match.id, { lastLogin: new Date().toISOString() });
-        fetch(`${BACKEND_URL}/api/customers/${match.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lastLogin: lastLoginTime })
-        }).catch(err => console.error("Failed to sync last login:", err));
-        return true;
-      }
-      return false;
-    },
-    signUp: (u) => {
-      const existing = state.users.find(x => x.email.toLowerCase() === u.email.toLowerCase());
-      if (existing && existing.status?.toLowerCase() === "suspended") {
-        toast.error("This account has been suspended. For any queries, please email us at concierge@reevibes.com");
-        return;
-      }
+    startSession: async ({ token, user }) => {
+      setCustomerToken(token);
+      const account = await fetchCustomerAccountById(user.userId);
+      const guestCart = state.shopCart || [];
+      const cart = mergeCarts(account?.cart || [], guestCart);
+      lastCartMutationRef.current = Date.now();
       setState(s => {
-        const nextId = u.id || `usr-${Date.now()}`;
-        const next = { ...s, user: { id: nextId, roles: ["General"], ...u } as PortalUser };
+        const next = {
+          ...scopeToViewer({ ...s, user: null }),
+          user: {
+            id: user.userId,
+            firstName: account?.firstName || user.firstName,
+            lastName: account?.lastName || user.lastName,
+            email: user.email,
+            phone: account?.phone,
+            country: account?.country,
+            dob: account?.dob,
+            gender: account?.gender,
+            walletBalance: account?.walletBalance ?? 0,
+            roles: (account?.roles?.length ? account.roles : ["General"]) as PortalUser["roles"],
+          } as PortalUser,
+          cart,
+          shopCart: cart,
+          shopWishlist: { [user.userId]: account?.wishlist || [] },
+          addresses: { [user.userId]: account?.addresses || [] },
+          wallets: { [user.userId]: account?.walletBalance ?? 0 },
+        };
         save(next);
-        upsertCustomerAccountInSupabase({
-          id: nextId,
-          email: u.email,
-          firstName: u.firstName || "",
-          lastName: u.lastName || "",
-          phone: u.phone || "",
-          country: u.country || "India",
-          dob: u.dob || "",
-          gender: u.gender || "",
-          status: "Active",
-          roles: ["General"],
-          cart: [],
-          wishlist: [],
-          addresses: [],
-          orders: [],
-          walletBalance: 0,
-          lastLogin: new Date().toISOString()
-        }).catch(e => console.error("Failed to sync signUp to Supabase:", e));
+        return next;
+      });
+      patchCustomerAccountInSupabase(user.userId, {
+        lastLogin: new Date().toISOString(),
+        ...(guestCart.length > 0 ? { cart } : {}),
+      }).catch(err => console.error("Failed to save the sign-in time:", err));
+      if (guestCart.length > 0) {
+        syncUserCartToSupabase(user.userId, cart).catch(err => console.error("Failed to save the cart:", err));
+      }
+      fetchBackendState(true);
+    },
+    signOut: () => {
+      endCustomerSession();
+      setState(s => {
+        const next = scopeToViewer({ ...s, user: null, cart: [], shopCart: [] });
+        save(next);
         return next;
       });
     },
-    signOut: () => setState(s => {
-      const next = { ...s, user: null };
-      save(next);
-      return next;
-    }),
 
     /* ───── engagement ───── */
     voteFor: (contestantId) => {
@@ -1780,7 +1783,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextCart).catch(err => console.error("Failed to sync cart to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextCart) })
@@ -1799,7 +1802,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextCart).catch(err => console.error("Failed to sync cart removal to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextCart) })
@@ -1816,7 +1819,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, []).catch(err => console.error("Failed to clear cart in Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: "[]" })
@@ -1893,22 +1896,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         walletBalance: 0
       }).catch(err => console.error("Failed to register customer on Supabase:", err));
 
-      fetch(`${BACKEND_URL}/api/customers`, {
+      apiFetch(`/api/customers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newUser)
       }).catch(err => console.error("Failed to register customer on backend:", err));
 
       setState(s => {
-        const isAdmin = s.user?.roles?.includes("Admin");
-        const next = {
-          ...s,
-          users: [newUser, ...s.users],
-          user: isAdmin ? s.user : {
-            id, firstName: u.firstName, lastName: u.lastName, email: u.email,
-            phone: u.phone, country: u.country, dob: u.dob, gender: u.gender, roles: ["General"] as Role[],
-          },
-        };
+        const next = { ...s, users: [newUser, ...s.users] };
         save(next);
         return next;
       });
@@ -2011,13 +2006,16 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
 
       patchCustomerAccountInSupabase(id, patch as any).catch(err => console.error("Failed to sync customer details update to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${id}`, {
+      apiFetch(`/api/customers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch)
       }).catch(err => console.error("Failed to sync customer details update to backend:", err));
     },
-    deleteUser: (id) => {
+    deleteUser: async (id) => {
+      const response = await apiFetch(`/api/customers/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("The account could not be deleted. Please try again.");
+      if (state.user?.id === id) endCustomerSession();
       setState(s => {
         const nextWishlist = { ...s.shopWishlist };
         delete nextWishlist[id];
@@ -2043,11 +2041,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           wallets: nextWallets,
         };
       });
-      deleteCustomerAccountFromSupabase(id).catch(err => console.error("Failed to delete customer from Supabase:", err));
-
-      fetch(`${BACKEND_URL}/api/customers/${id}`, {
-        method: "DELETE"
-      }).catch(err => console.error("Failed to delete customer on backend:", err));
     },
     setUserRoles: (id, roles) => setState(s => {
       const nextUsers = s.users.map(u => u.id === id ? { ...u, roles } : u);
@@ -2130,7 +2123,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
       notifyBroadcastSync();
       syncUserAddressesToSupabase(userId, nextList).catch(err => console.error("Failed to sync addAddress to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
+      apiFetch(`/api/customers/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ addresses: JSON.stringify(nextList) })
@@ -2162,7 +2155,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
       notifyBroadcastSync();
       syncUserAddressesToSupabase(userId, nextList).catch(err => console.error("Failed to sync removeAddress to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
+      apiFetch(`/api/customers/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ addresses: JSON.stringify(nextList) })
@@ -2190,7 +2183,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
       notifyBroadcastSync();
       syncUserAddressesToSupabase(userId, nextList).catch(err => console.error("Failed to sync updateAddress to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
+      apiFetch(`/api/customers/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ addresses: JSON.stringify(nextList) })
@@ -2220,19 +2213,29 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
       notifyBroadcastSync();
       syncUserWishlistToSupabase(userId, nextWish).catch(err => console.error("Failed to sync toggleWishlist to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
+      apiFetch(`/api/customers/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wishlist: JSON.stringify(nextWish) })
       }).catch(err => console.error("Failed to sync toggleWishlist:", err));
     },
-    createOrder: (userId, order) => {
-      lastCartMutationRef.current = Date.now();
-      const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    createOrder: async (userId, order) => {
       const walletUsed = order.walletAmountUsed || 0;
-      const razorpayPaid = order.razorpayAmountPaid !== undefined ? order.razorpayAmountPaid : (order.total - walletUsed);
-      const payMethod = order.paymentMethod || (walletUsed > 0 && razorpayPaid > 0 ? "Wallet + Razorpay" : walletUsed > 0 ? "ReeVibes Wallet" : "Razorpay Gateway");
-
+      const razorpayPaid = order.razorpayAmountPaid ?? order.total - walletUsed;
+      const placed = await placeOrder({
+        itemsJson: JSON.stringify(order.items),
+        total: order.total,
+        address: order.address,
+        walletAmountUsed: walletUsed,
+        razorpayAmountPaid: razorpayPaid,
+        razorpayOrderId: order.razorpayOrderId || null,
+        razorpayPaymentId: order.razorpayPaymentId || null,
+        razorpaySignature: order.razorpaySignature || null,
+        appliedCoupon: order.appliedCoupon || null,
+      });
+      lastCartMutationRef.current = Date.now();
+      const orderId = placed.id;
+      const payMethod = walletUsed > 0 && razorpayPaid > 0 ? "Wallet + Razorpay" : walletUsed > 0 ? "ReeVibes Wallet" : "Razorpay Gateway";
       const newOrder = {
         id: orderId,
         date: new Date().toISOString(),
@@ -2240,7 +2243,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         total: order.total,
         status: "Processing",
         address: order.address,
-        paymentStatus: (order.paymentStatus || "Paid") as any,
+        paymentStatus: "Paid" as any,
         razorpayPaymentId: order.razorpayPaymentId || undefined,
         razorpayOrderId: order.razorpayOrderId || undefined,
         razorpaySignature: order.razorpaySignature || undefined,
@@ -2253,30 +2256,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         courierPartner: undefined,
         estimatedDeliveryDate: undefined
       };
-
-      fetch(`${BACKEND_URL}/api/orders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: orderId,
-          userId,
-          itemsJson: JSON.stringify(order.items),
-          total: order.total,
-          status: "Processing",
-          address: order.address,
-          paymentStatus: order.paymentStatus || "Paid",
-          razorpayPaymentId: order.razorpayPaymentId || null,
-          razorpayOrderId: order.razorpayOrderId || null,
-          razorpaySignature: order.razorpaySignature || null,
-          currency: "INR",
-          paymentMethod: payMethod,
-          walletAmountUsed: walletUsed,
-          razorpayAmountPaid: razorpayPaid,
-          transactionDate: new Date().toISOString()
-        })
-      }).then(res => {
-        if (res.ok) fetchBackendState(true);
-      }).catch(err => console.error("Failed to sync new order to backend:", err));
 
       let nextRemainingCart: CartItem[] = [];
       setState(s => {
@@ -2380,45 +2359,11 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      const finalBal = Math.max(0, (state.wallets[userId] ?? 0) - walletUsed);
-      const nextUserOrders = [newOrder, ...(state.orders[userId] || [])];
       notifyBroadcastSync();
-      syncOrderToSupabase(newOrder, userId, nextUserOrders).catch(err => console.error("Failed to sync order to Supabase:", err));
-      deductProductStockInSupabase(order.items).catch(err => console.error("Failed to deduct product stock in Supabase:", err));
       syncUserCartToSupabase(userId, nextRemainingCart).catch(err => console.error("Failed to sync remaining cart to Supabase:", err));
-      patchCustomerAccountInSupabase(userId, {
-        orders: nextUserOrders,
-        cart: nextRemainingCart,
-        walletBalance: finalBal
-      }).catch(err => console.error("Failed to sync new order to Supabase customer_accounts:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletBalance: finalBal, cart: JSON.stringify(nextRemainingCart) })
-      }).catch(() => null);
+      patchCustomerAccountInSupabase(userId, { cart: nextRemainingCart }).catch(err => console.error("Failed to save the remaining cart:", err));
+      fetchBackendState(true);
       return orderId;
-    },
-
-    deductWalletBalance: async (userId, amount) => {
-      const cur = state.wallets[userId] ?? 0;
-      const nextBal = Math.max(0, cur - amount);
-      await patchCustomerAccountInSupabase(userId, { walletBalance: nextBal }).catch(err => console.error("Failed to sync wallet deduction to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletBalance: nextBal })
-      }).catch(() => null);
-      setState(s => {
-        const next = {
-          ...s,
-          user: s.user && s.user.id === userId ? { ...s.user, walletBalance: nextBal } : s.user,
-          users: (s.users || []).map(u => u.id === userId ? { ...u, walletBalance: nextBal } : u),
-          wallets: { ...s.wallets, [userId]: nextBal }
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
     },
 
     updateOrderStatus: (userId, orderId, status, patch) => {
@@ -2475,7 +2420,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
 
       notifyBroadcastSync();
-      fetch(`${BACKEND_URL}/api/orders/${orderId}/status`, {
+      apiFetch(`/api/orders/${orderId}/status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, ...patch })
@@ -2489,7 +2434,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     acceptOrder: async (userId, orderId) => {
       updateOrderInSupabase(orderId, { status: "Accepted" }).catch(() => null);
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/accept`, {
+        const res = await apiFetch(`/api/orders/${orderId}/accept`, {
           method: "POST",
           headers: { "Content-Type": "application/json" }
         });
@@ -2531,7 +2476,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     fetchCourierQuotes: async (orderId) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/serviceability`);
+        const res = await apiFetch(`/api/orders/${orderId}/serviceability`);
         const data = await res.json();
         if (res.ok) {
           return data;
@@ -2545,7 +2490,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     assignAWB: async (userId, orderId, courierId, courierName) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/assign-awb`, {
+        const res = await apiFetch(`/api/orders/${orderId}/assign-awb`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ courier_id: courierId, courier_name: courierName })
@@ -2648,7 +2593,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     schedulePickup: async (userId, orderId, pickupDate) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/schedule-pickup`, {
+        const res = await apiFetch(`/api/orders/${orderId}/schedule-pickup`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ pickup_date: pickupDate })
@@ -2687,169 +2632,73 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }
     },
     cancelOrder: async (userId, orderId, reason, note) => {
-      try {
-        const orderToCancel = (state.orders[userId] || []).find(o => o.id === orderId);
-        if (orderToCancel && orderToCancel.items) {
-          await restoreProductStockInSupabase(orderToCancel.items).catch(err => console.error("Error restoring stock on cancelOrder:", err));
-        }
-
-        // Check if payment was made using ReeVibes wallet
-        const walletUsed = Number(orderToCancel?.walletAmountUsed || 0);
-        const isWalletMethod = orderToCancel?.paymentMethod === "ReeVibes Wallet" || (orderToCancel?.paymentMethod || "").toLowerCase().includes("wallet");
-        const refundAmount = walletUsed > 0 ? walletUsed : (isWalletMethod ? Number(orderToCancel?.total || 0) : 0);
-
-        let newWalletBal: number | null = null;
-        if (refundAmount > 0) {
-          newWalletBal = await creditCustomerWalletInSupabase(userId, refundAmount).catch(err => {
-            console.error("Failed to credit wallet on cancelOrder:", err);
-            return null;
-          });
-          if (newWalletBal !== null) {
-            fetch(`${BACKEND_URL}/api/customers/${userId}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ walletBalance: newWalletBal })
-            }).catch(() => null);
-          }
-        }
-
-        await updateOrderInSupabase(orderId, {
+      const cancelled = await apiPost<any>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+        reason: reason || "User Cancellation",
+        note: note || "",
+      });
+      let updatedOrder: any = null;
+      setState(s => {
+        const list = s.orders[userId] ?? [];
+        const existing = list.find(o => o.id === orderId);
+        updatedOrder = {
+          ...existing,
+          ...cancelled,
+          items: ensureOrderItems(cancelled, existing?.items),
           status: "Cancelled",
-          payment_status: refundAmount > 0 ? "Refunded" : (orderToCancel?.paymentStatus || "Paid"),
-          cancel_reason: reason || "User Cancellation",
-          cancel_note: note || "",
-          statusHistoryJson: [{
-            timestamp: new Date().toISOString(),
-            previousStatus: orderToCancel?.status || "Processing",
-            newStatus: "Cancelled",
-            comments: reason ? `${reason}${note ? ": " + note : ""}` : (refundAmount > 0 ? `Cancelled by customer. ₹${refundAmount.toLocaleString()} refunded to ReeVibes wallet.` : "Cancelled by customer"),
-            source: "User Order Tracker"
-          }]
-        }).catch(() => null);
-
-        let updatedOrder: any = null;
-        try {
-          const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/cancel`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ reason: reason || "User Cancellation", note: note || "" })
-          });
-          if (res.ok) {
-            updatedOrder = await res.json();
-          }
-        } catch {}
-
-        setState(s => {
-          const list = s.orders[userId] ?? [];
-          const next = list.map(o => {
-            if (o.id === orderId) {
-              const items = ensureOrderItems(updatedOrder, o.items);
-              return {
-                ...o,
-                ...(updatedOrder || {}),
-                items,
-                status: "Cancelled",
-                paymentStatus: refundAmount > 0 ? "Refunded" : o.paymentStatus,
-                cancelReason: reason || o.cancelReason,
-                cancelNote: note || o.cancelNote,
-              };
-            }
-            return o;
-          });
-
-          const curBal = s.wallets[userId] ?? 0;
-          const nextBal = newWalletBal ?? (curBal + refundAmount);
-          const nextWallets = refundAmount > 0 ? { ...s.wallets, [userId]: nextBal } : s.wallets;
-          const nextUsers = (s.users || []).map(u => u.id === userId && refundAmount > 0 ? { ...u, walletBalance: nextBal } : u);
-          const nextUser = s.user && s.user.id === userId && refundAmount > 0 ? { ...s.user, walletBalance: nextBal } : s.user;
-
-          const newNotif: Notif = {
-            id: `n-${Date.now()}`,
-            icon: "order",
-            title: "Order Cancelled",
-            body: refundAmount > 0
-              ? `Order ${orderId} cancelled. ₹${refundAmount.toLocaleString()} refunded back to your ReeVibes wallet immediately.`
-              : `Order ${orderId} has been successfully cancelled and stock restored.`,
-            time: "now",
-            unread: true
-          };
-          const existingUserNotifs = s.userNotifications[userId] || [];
-          const nextState = {
-            ...s,
-            wallets: nextWallets,
-            user: nextUser,
-            users: nextUsers,
-            orders: { ...s.orders, [userId]: next },
-            notifications: [newNotif, ...s.notifications],
-            userNotifications: { ...s.userNotifications, [userId]: [newNotif, ...existingUserNotifs] }
-          };
-          save(nextState);
-          return nextState;
-        });
-        notifyBroadcastSync();
-        return updatedOrder || { success: true };
-      } catch (err) {
-        console.error("Failed to cancel order:", err);
-      }
+          cancelReason: reason || existing?.cancelReason,
+          cancelNote: note || existing?.cancelNote,
+        };
+        const wasRefunded = String(cancelled?.paymentStatus || "").toLowerCase() === "refunded";
+        const newNotif: Notif = {
+          id: `n-${Date.now()}`,
+          icon: "order",
+          title: "Order Cancelled",
+          body: wasRefunded
+            ? `Order ${orderId} was cancelled and refunded to your ReeVibes wallet.`
+            : `Order ${orderId} was cancelled.`,
+          time: "now",
+          unread: true
+        };
+        const next = {
+          ...s,
+          orders: { ...s.orders, [userId]: list.map(o => o.id === orderId ? updatedOrder : o) },
+          notifications: [newNotif, ...s.notifications],
+          userNotifications: { ...s.userNotifications, [userId]: [newNotif, ...(s.userNotifications[userId] || [])] }
+        };
+        save(next);
+        return next;
+      });
+      notifyBroadcastSync();
+      fetchBackendState(true);
+      return updatedOrder || cancelled;
     },
     declineOrder: async (userId, orderId, reason) => {
+      const cancelReason = reason || "Declined by store administrator";
       try {
-        const orderToDecline = (state.orders[userId] || []).find(o => o.id === orderId);
-        if (orderToDecline && orderToDecline.items) {
-          await restoreProductStockInSupabase(orderToDecline.items);
-        }
-        await updateOrderInSupabase(orderId, {
-          status: "Cancelled",
-          cancel_reason: reason || "Declined by store administrator",
-          statusHistoryJson: [{
-            timestamp: new Date().toISOString(),
-            previousStatus: orderToDecline?.status || "Processing",
-            newStatus: "Cancelled",
-            comments: reason || "Declined by store administrator",
-            source: "Admin Portal"
-          }]
-        });
-
-        fetch(`${BACKEND_URL}/api/orders/${orderId}/cancel`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: reason || "Declined by store administrator" })
-        }).catch(() => null);
-
-        setState(s => {
-          const list = s.orders[userId] ?? [];
-          const next = list.map(o => o.id === orderId ? { ...o, status: "Cancelled", cancelReason: reason || "Declined by store administrator" } : o);
-          const newNotif: Notif = {
-            id: `n-${Date.now()}`,
-            icon: "order",
-            title: "Order Declined",
-            body: `Your order ${orderId} was declined by the atelier and stock was restored.`,
-            time: "now",
-            unread: true
-          };
-          const existingUserNotifs = s.userNotifications[userId] || [];
-          return {
-            ...s,
-            orders: { ...s.orders, [userId]: next },
-            notifications: [newNotif, ...s.notifications],
-            userNotifications: { ...s.userNotifications, [userId]: [newNotif, ...existingUserNotifs] }
-          };
-        });
-        notifyBroadcastSync();
-        return { success: true };
+        await apiPost(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { reason: cancelReason });
       } catch (err) {
         console.error("Failed to decline order:", err);
         return { error: true };
       }
+      setState(s => ({
+        ...s,
+        orders: {
+          ...s.orders,
+          [userId]: (s.orders[userId] ?? []).map(o => o.id === orderId ? { ...o, status: "Cancelled", cancelReason } : o),
+        },
+      }));
+      notifyBroadcastSync();
+      fetchBackendState(true);
+      return { success: true };
     },
     fetchOrderLabel: async (orderId) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/label`);
+        const res = await apiFetch(`/api/orders/${orderId}/label`);
         if (res.ok) {
           const data = await res.json();
           if (data.labelUrl) {
             updateOrderInSupabase(orderId, { labelUrl: data.labelUrl }).catch(() => null);
-            return data.labelUrl.startsWith("/") ? `${BACKEND_URL}${data.labelUrl}` : data.labelUrl;
+            return await fetchDocumentUrl(data.labelUrl);
           }
         }
       } catch (err) {
@@ -2861,9 +2710,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         const found = (list || []).find((o: any) => o.id === orderId);
         if (found) { order = found; break; }
       }
-      const awb = order?.trackingNumber || order?.awbCode || `AWB-SR-${orderId}`;
-      const courier = order?.courierPartner || "Shiprocket Express (Delhivery Surface)";
-      const addr = order?.address || "Customer Delivery Address, India";
+      const awb = escapeHtml(order?.trackingNumber || order?.awbCode || `AWB-SR-${orderId}`);
+      const courier = escapeHtml(order?.courierPartner || "Shiprocket Express (Delhivery Surface)");
+      const addr = escapeHtml(order?.address || "Customer Delivery Address, India");
       const date = order?.date ? order.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
       const total = order?.total || 0;
 
@@ -2886,12 +2735,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     fetchOrderInvoice: async (orderId) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/invoice`);
+        const res = await apiFetch(`/api/orders/${orderId}/invoice`);
         if (res.ok) {
           const data = await res.json();
           if (data.invoiceUrl) {
             updateOrderInSupabase(orderId, { invoiceUrl: data.invoiceUrl }).catch(() => null);
-            return data.invoiceUrl.startsWith("/") ? `${BACKEND_URL}${data.invoiceUrl}` : data.invoiceUrl;
+            return await fetchDocumentUrl(data.invoiceUrl);
           }
         }
       } catch (err) {
@@ -2902,7 +2751,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         const found = (list || []).find((o: any) => o.id === orderId);
         if (found) { order = found; break; }
       }
-      const addr = order?.address || "Customer Delivery Address, India";
+      const addr = escapeHtml(order?.address || "Customer Delivery Address, India");
       const date = order?.date ? order.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
       const total = order?.total || 0;
       const items = Array.isArray(order?.items) && order.items.length > 0 ? order.items : [{ name: "Fashion Curation Piece", qty: 1, price: total }];
@@ -2918,7 +2767,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         <div><h2>TAX INVOICE</h2><p style='font-size:12px;color:#555;'>Invoice No: INV-${orderId}<br>Date: ${date}</p></div></div>
         <div style='margin-top:20px;font-size:13px;'><strong>Billed To:</strong><br>${addr}</div>
         <table><thead><tr><th>Description</th><th>Qty</th><th class='right'>Price</th><th class='right'>Total</th></tr></thead>
-        <tbody>${items.map((it: any) => `<tr><td>${it.name || "Apparel Item"}</td><td>${it.qty || 1}</td><td class='right'>₹${(it.price || total).toLocaleString()}</td><td class='right'>₹${((it.price || total) * (it.qty || 1)).toLocaleString()}</td></tr>`).join("")}</tbody>
+        <tbody>${items.map((it: any) => `<tr><td>${escapeHtml(it.name || "Apparel Item")}</td><td>${Number(it.qty) || 1}</td><td class='right'>₹${escapeHtml((it.price || total).toLocaleString())}</td><td class='right'>₹${((it.price || total) * (it.qty || 1)).toLocaleString()}</td></tr>`).join("")}</tbody>
         <tfoot><tr><th colspan='3' class='right'>Grand Total:</th><th class='right'>₹${total.toLocaleString()}</th></tr></tfoot></table>
         <p style='margin-top:30px;font-size:11px;color:#888;'>This is a computer-generated tax invoice for Shiprocket courier dispatch.</p>
         <script>window.onload = function() { window.print(); };</script>
@@ -2928,14 +2777,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     fetchOrderManifest: async (orderId) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/manifest`, {
+        const res = await apiFetch(`/api/orders/${orderId}/manifest`, {
           method: "POST"
         });
         if (res.ok) {
           const data = await res.json();
           if (data.manifestUrl) {
             updateOrderInSupabase(orderId, { manifestUrl: data.manifestUrl }).catch(() => null);
-            return data.manifestUrl.startsWith("/") ? `${BACKEND_URL}${data.manifestUrl}` : data.manifestUrl;
+            return await fetchDocumentUrl(data.manifestUrl);
           }
         }
       } catch (err) {
@@ -2946,10 +2795,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         const found = (list || []).find((o: any) => o.id === orderId);
         if (found) { order = found; break; }
       }
-      const awb = order?.trackingNumber || order?.awbCode || `AWB-SR-${orderId}`;
-      const courier = order?.courierPartner || "Shiprocket Express Partner";
-      const addr = order?.address || "India";
-      const pickupDate = order?.pickupScheduledDate || new Date().toISOString().slice(0, 10);
+      const awb = escapeHtml(order?.trackingNumber || order?.awbCode || `AWB-SR-${orderId}`);
+      const courier = escapeHtml(order?.courierPartner || "Shiprocket Express Partner");
+      const addr = escapeHtml(order?.address || "India");
+      const pickupDate = escapeHtml(order?.pickupScheduledDate || new Date().toISOString().slice(0, 10));
 
       const html = `<!DOCTYPE html><html><head><title>Courier Manifest - ${orderId}</title>
         <style>body{font-family:Arial,sans-serif;padding:30px;max-width:700px;margin:auto;border:1px solid #333;}
@@ -2964,7 +2813,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         <div style='font-size:12px;'><strong>Manifest No:</strong> MNF-${orderId} | <strong>Courier:</strong> ${courier}</div>
         <div style='font-size:12px;'><strong>Pickup Date:</strong> ${pickupDate}</div>
         <table><thead><tr><th>#</th><th>AWB Number</th><th>Order ID</th><th>Customer Name</th><th>Destination</th><th>Pieces</th></tr></thead>
-        <tbody><tr><td>1</td><td>${awb}</td><td>${orderId}</td><td>${order?.userId || "Customer"}</td><td>${addr}</td><td>1</td></tr></tbody></table>
+        <tbody><tr><td>1</td><td>${awb}</td><td>${orderId}</td><td>${escapeHtml(order?.userId || "Customer")}</td><td>${addr}</td><td>1</td></tr></tbody></table>
         <div class='sig'><div><strong>Courier Executive Signature:</strong><br><br>_____________________</div><div><strong>Store Dispatcher Signature:</strong><br><br>_____________________</div></div>
         <script>window.onload = function() { window.print(); };</script>
         </body></html>`;
@@ -2973,7 +2822,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     syncShiprocketTracking: async (userId, orderId) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/orders/${orderId}/track-shiprocket`, {
+        const res = await apiFetch(`/api/orders/${orderId}/track-shiprocket`, {
           method: "POST"
         });
         if (res.ok) {
@@ -3012,7 +2861,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     acceptReturn: async (returnId) => {
       try {
         let updatedReturn: any = null;
-        const res = await fetch(`${BACKEND_URL}/api/returns/${returnId}/accept`, {
+        const res = await apiFetch(`/api/returns/${returnId}/accept`, {
           method: "POST"
         }).catch(() => null);
 
@@ -3039,7 +2888,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     syncShiprocketReturnTracking: async (returnId) => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/returns/${returnId}/track-shiprocket`, {
+        const res = await apiFetch(`/api/returns/${returnId}/track-shiprocket`, {
           method: "POST"
         }).catch(() => null);
 
@@ -3061,7 +2910,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     assignReturnPickup: async (returnId) => {
       try {
         let updatedReturn: any = null;
-        const res = await fetch(`${BACKEND_URL}/api/returns/${returnId}/assign-pickup`, {
+        const res = await apiFetch(`/api/returns/${returnId}/assign-pickup`, {
           method: "POST"
         }).catch(() => null);
 
@@ -3091,7 +2940,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     processSplitRefund: async (returnId, customMode?: string) => {
       try {
         let updatedReturn: any = null;
-        const res = await fetch(`${BACKEND_URL}/api/returns/${returnId}/process-refund`, {
+        const res = await apiFetch(`/api/returns/${returnId}/process-refund`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ mode: customMode || "AUTO", refundMode: customMode || "AUTO" })
@@ -3200,7 +3049,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(err => console.error("Supabase coupon save exception:", err));
 
       // 2. Secondary backend sync
-      fetch(`${BACKEND_URL}/api/coupons`, {
+      apiFetch(`/api/coupons`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newCoupon)
@@ -3248,14 +3097,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
 
         // 2. Secondary Backend Sync
         if (origUpper !== newUpper) {
-          fetch(`${BACKEND_URL}/api/coupons/${origUpper}`, { method: "DELETE" }).catch(() => null);
+          apiFetch(`/api/coupons/${origUpper}`, { method: "DELETE" }).catch(() => null);
         }
-        fetch(`${BACKEND_URL}/api/coupons/${newUpper}`, {
+        apiFetch(`/api/coupons/${newUpper}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(updatedCoupon)
         }).catch(() => {
-          fetch(`${BACKEND_URL}/api/coupons`, {
+          apiFetch(`/api/coupons`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(updatedCoupon)
@@ -3281,7 +3130,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(err => console.error("Supabase coupon delete exception:", err));
 
       // 2. Secondary backend sync
-      fetch(`${BACKEND_URL}/api/coupons/${upperCode}`, { method: "DELETE" }).catch(() => null);
+      apiFetch(`/api/coupons/${upperCode}`, { method: "DELETE" }).catch(() => null);
     },
     toggleCouponActive: (code) => {
       const upperCode = code.trim().toUpperCase();
@@ -3308,7 +3157,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           }
         }).catch(err => console.error("Supabase coupon status update error:", err));
 
-        fetch(`${BACKEND_URL}/api/coupons`, {
+        apiFetch(`/api/coupons`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(updatedCoupon)
@@ -3359,7 +3208,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         cleaned.originalPrice = cleaned.originalPrice.toString().replace(/[^0-9.]/g, "");
       }
       
-      fetch(`${BACKEND_URL}/api/vendors/products`, {
+      apiFetch(`/api/vendors/products`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cleaned)
@@ -3418,7 +3267,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       if (payloadToSend.originalPrice !== undefined && payloadToSend.originalPrice !== null) {
         payloadToSend.originalPrice = payloadToSend.originalPrice.toString().replace(/[^0-9.]/g, "");
       }
-      fetch(`${BACKEND_URL}/api/vendors/products/${id}`, {
+      apiFetch(`/api/vendors/products/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payloadToSend)
@@ -3443,7 +3292,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }
       }).catch(err => console.error("Supabase delete failure:", err));
 
-      fetch(`${BACKEND_URL}/api/vendors/products/${id}`, {
+      apiFetch(`/api/vendors/products/${id}`, {
         method: "DELETE"
       }).then(res => {
         if (res.ok) {
@@ -3452,42 +3301,26 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }
       }).catch(err => console.warn("Backend delete sync warning:", err));
     },
-    requestReturn: (req) => {
-      const returnId = `RET-${Math.floor(100 + Math.random() * 900)}`;
-      const newReturn: ReturnRequest = {
-        id: returnId,
+    requestReturn: async (req) => {
+      const created = await apiPost<any>("/api/returns", {
         ...req,
-        status: "Return Requested",
-        createdAt: new Date().toISOString()
+        images: (req.images || []).join(","),
+        videos: (req.videos || []).join(","),
+      });
+      const newReturn: ReturnRequest = {
+        ...req,
+        id: created.id,
+        status: created.status || "Return Requested",
+        createdAt: created.createdAt || new Date().toISOString()
       };
-
       setState(s => ({
         ...s,
         returns: [newReturn, ...s.returns],
         notifications: [
-          { id: `n-${Date.now()}`, icon: "refund", title: "Return Request Created", body: `Return request ${returnId} for order ${req.orderId} submitted.`, time: "now", unread: true },
+          { id: `n-${Date.now()}`, icon: "refund", title: "Return Request Created", body: `Return request ${newReturn.id} for order ${req.orderId} submitted.`, time: "now", unread: true },
           ...s.notifications
         ]
       }));
-
-      // 1. Direct Supabase Persistence
-      upsertReturnRequestToSupabase(newReturn)
-        .then(res => {
-          if (res.ok) {
-            toast.success("Return request saved to Supabase!");
-          } else {
-            console.error("Supabase return save error:", res.error);
-          }
-        })
-        .catch(err => console.error("Supabase return save exception:", err));
-
-      // 2. Backend sync
-      fetch(`${BACKEND_URL}/api/returns`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newReturn)
-      }).catch(err => console.error("Failed to sync new return request to backend:", err));
-
       notifyBroadcastSync();
     },
     approveReturn: (returnId) => {
@@ -3514,10 +3347,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       updateReturnRequestInSupabase(returnId, { status: "Return Approved" })
         .catch(err => console.error("Failed to sync approved return status to Supabase:", err));
 
-      fetch(`${BACKEND_URL}/api/returns/${returnId}/approve`, {
+      apiFetch(`/api/returns/${returnId}/approve`, {
         method: "POST"
       }).catch(() => {
-        fetch(`${BACKEND_URL}/api/returns/${returnId}`, {
+        apiFetch(`/api/returns/${returnId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "Return Approved" })
@@ -3552,12 +3385,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       updateReturnRequestInSupabase(returnId, { status: "Rejected", rejectionReason: reason })
         .catch(err => console.error("Failed to sync rejected return status to Supabase:", err));
 
-      fetch(`${BACKEND_URL}/api/returns/${returnId}/reject`, {
+      apiFetch(`/api/returns/${returnId}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rejectionReason: reason })
       }).catch(() => {
-        fetch(`${BACKEND_URL}/api/returns/${returnId}`, {
+        apiFetch(`/api/returns/${returnId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "Rejected", rejectionReason: reason })
@@ -3575,7 +3408,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       updateReturnRequestInSupabase(returnId, patch)
         .catch(err => console.error("Failed to sync return details patch to Supabase:", err));
 
-      fetch(`${BACKEND_URL}/api/returns/${returnId}`, {
+      apiFetch(`/api/returns/${returnId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(patch)
@@ -3598,7 +3431,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
 
       updateCustomerStatusInSupabase(id, "Suspended").catch(err => console.error("Failed to sync customer suspension to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${id}`, {
+      apiFetch(`/api/customers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "Suspended" })
@@ -3622,7 +3455,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
 
       updateCustomerStatusInSupabase(id, "Active").catch(err => console.error("Failed to sync customer reactivation to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${id}`, {
+      apiFetch(`/api/customers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "Active" })
@@ -3653,7 +3486,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
 
       // Update Supabase customer_accounts (balance and notification)
       await creditCustomerWalletInSupabase(userId, numAmount, notifItem).catch(err => console.error("Failed to sync wallet credit to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
+      apiFetch(`/api/customers/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ walletBalance: nextBal })
@@ -3780,179 +3613,37 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     },
     redeemWalletGiftCard: async (userId, inputCode) => {
       const code = inputCode.trim().toUpperCase();
-      const currentCards = state.walletGiftCards || DEFAULT_WALLET_GIFT_CARDS;
-      let targetCard = currentCards.find(g => g.code.toUpperCase() === code);
-      let targetCoupon = (state.coupons || []).find(c => c.code.toUpperCase() === code);
-
-      if (!targetCard && !targetCoupon) {
-        return { success: false, message: "Invalid gift card or coupon code." };
+      let redeemed: { amount: number; walletBalance: number };
+      try {
+        redeemed = await apiPost("/api/wallet/redeem", { code });
+      } catch (err) {
+        return { success: false, message: err instanceof Error ? err.message : "This code could not be redeemed." };
       }
-
-      let creditAmount = 0;
-      let isCoupon = false;
-
-      if (targetCard) {
-        // Check Expiration Date
-        const today = new Date().toISOString().split("T")[0];
-        if (targetCard.validityType === "custom" && targetCard.expiryDate && targetCard.expiryDate < today) {
-          setState(s => ({
-            ...s,
-            walletGiftCards: (s.walletGiftCards || []).map(g => g.id === targetCard!.id ? { ...g, status: "Expired" } : g)
-          }));
-          upsertWalletGiftCardToSupabase({ ...targetCard, status: "Expired" }).catch(() => null);
-          return { success: false, message: "Gift card has expired." };
-        }
-
-        if (targetCard.status === "Inactive") {
-          return { success: false, message: "Gift card is inactive." };
-        }
-
-        if (targetCard.status === "Expired") {
-          return { success: false, message: "Gift card has expired." };
-        }
-
-        if (targetCard.status === "Fully Redeemed") {
-          return { success: false, message: "Gift card usage limit has been reached." };
-        }
-
-        // Check Usage Limit
-        if (targetCard.usageType === "custom" && (targetCard.usageLimit !== undefined) && targetCard.usedCount >= targetCard.usageLimit) {
-          setState(s => ({
-            ...s,
-            walletGiftCards: (s.walletGiftCards || []).map(g => g.id === targetCard!.id ? { ...g, status: "Fully Redeemed" } : g)
-          }));
-          upsertWalletGiftCardToSupabase({ ...targetCard, status: "Fully Redeemed" }).catch(() => null);
-          return { success: false, message: "Gift card usage limit has been reached." };
-        }
-
-        // Check if User already redeemed this gift card code on their account
-        const userRedeemedList = state.userRedeemedGiftCards?.[userId] || [];
-        if (userRedeemedList.includes(code) || targetCard.redeemedUsers?.includes(userId)) {
-          return { success: false, message: "You have already redeemed this gift card code once on your account." };
-        }
-
-        creditAmount = targetCard.amount;
-      } else if (targetCoupon) {
-        isCoupon = true;
-        if (!targetCoupon.active) {
-          return { success: false, message: "Coupon code is inactive." };
-        }
-        const today = new Date().toISOString().split("T")[0];
-        if (targetCoupon.expiryDate && targetCoupon.expiryDate !== "unlimited" && targetCoupon.expiryDate < today) {
-          return { success: false, message: "Coupon code has expired." };
-        }
-        if (targetCoupon.usageLimit && targetCoupon.usageLimit > 0 && (targetCoupon.usedCount ?? 0) >= targetCoupon.usageLimit) {
-          return { success: false, message: "Coupon usage limit has been reached." };
-        }
-        const userRedeemedList = state.userRedeemedGiftCards?.[userId] || [];
-        if (userRedeemedList.includes(code)) {
-          return { success: false, message: "You have already redeemed this coupon code once on your account." };
-        }
-
-        creditAmount = Number(targetCoupon.discount) || 0;
-      }
-
-      if (creditAmount <= 0) {
-        return { success: false, message: "This code does not contain a valid wallet credit balance." };
-      }
-
-      // Successful redemption
-      const userRedeemedList = state.userRedeemedGiftCards?.[userId] || [];
-      const nextUserRedeemedCards = Array.from(new Set([...userRedeemedList, code]));
-      const currentWalletBal = state.wallets[userId] ?? 0;
-      const newWalletBal = currentWalletBal + creditAmount;
-
-      // 1. Immediately persist new wallet balance to Supabase customer_accounts table
-      const patched = await patchCustomerAccountInSupabase(userId, { walletBalance: newWalletBal });
-      if (!patched) {
-        console.warn("Retrying patch customer account wallet balance in Supabase...");
-        await patchCustomerAccountInSupabase(userId, { walletBalance: newWalletBal });
-      }
-
-      // 2. Persist to Render backend
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletBalance: newWalletBal })
-      }).catch(err => console.warn("Failed to sync customer wallet to secondary backend:", err));
-
-      // 3. Update target gift card / coupon status in Supabase
-      if (targetCard) {
-        const nextUsedCount = targetCard.usedCount + 1;
-        const isNowFullyRedeemed = targetCard.usageType === "custom" && targetCard.usageLimit !== undefined && nextUsedCount >= targetCard.usageLimit;
-        const nextStatus: WalletGiftCard["status"] = isNowFullyRedeemed ? "Fully Redeemed" : targetCard.status;
-        const nextRedeemedUsers = [...(targetCard.redeemedUsers || []), userId];
-        const updatedCard: WalletGiftCard = {
-          ...targetCard,
-          usedCount: nextUsedCount,
-          status: nextStatus,
-          redeemedUsers: nextRedeemedUsers
+      const amount = Number(redeemed.amount);
+      const walletBalance = Number(redeemed.walletBalance);
+      setState(s => {
+        const next = {
+          ...s,
+          user: s.user && s.user.id === userId ? { ...s.user, walletBalance } : s.user,
+          users: (s.users || []).map(u => u.id === userId ? { ...u, walletBalance } : u),
+          wallets: { ...s.wallets, [userId]: walletBalance },
+          notifications: [
+            {
+              id: `n-${Date.now()}`,
+              icon: "wallet" as const,
+              title: "Code Redeemed",
+              body: `₹${amount.toLocaleString()} added to your wallet via code ${code}.`,
+              time: "now",
+              unread: true
+            },
+            ...s.notifications
+          ]
         };
-
-        redeemWalletGiftCardInSupabase(targetCard.id, nextUsedCount, nextStatus, nextRedeemedUsers).catch(err =>
-          console.error("Failed to patch gift card redemption in Supabase:", err)
-        );
-
-        setState(s => {
-          const next = {
-            ...s,
-            user: s.user && s.user.id === userId ? { ...s.user, walletBalance: newWalletBal } : s.user,
-            users: (s.users || []).map(u => u.id === userId ? { ...u, walletBalance: newWalletBal } : u),
-            wallets: { ...s.wallets, [userId]: newWalletBal },
-            userRedeemedGiftCards: { ...s.userRedeemedGiftCards, [userId]: nextUserRedeemedCards },
-            walletGiftCards: (s.walletGiftCards || []).map(g => g.id === targetCard!.id ? updatedCard : g),
-            notifications: [
-              {
-                id: `n-${Date.now()}`,
-                icon: "wallet",
-                title: "Gift Card Redeemed",
-                body: `₹${creditAmount.toLocaleString()} added to your wallet via gift card ${code}.`,
-                time: "now",
-                unread: true
-              },
-              ...s.notifications
-            ]
-          };
-          save(next);
-          return next;
-        });
-      } else if (targetCoupon) {
-        const nextUsed = (targetCoupon.usedCount || 0) + 1;
-        const updatedCoupon = { ...targetCoupon, usedCount: nextUsed };
-        upsertCouponToSupabase(updatedCoupon).catch(() => null);
-
-        setState(s => {
-          const next = {
-            ...s,
-            user: s.user && s.user.id === userId ? { ...s.user, walletBalance: newWalletBal } : s.user,
-            users: (s.users || []).map(u => u.id === userId ? { ...u, walletBalance: newWalletBal } : u),
-            wallets: { ...s.wallets, [userId]: newWalletBal },
-            userRedeemedGiftCards: { ...s.userRedeemedGiftCards, [userId]: nextUserRedeemedCards },
-            coupons: (s.coupons || []).map(c => c.code.toUpperCase() === code ? updatedCoupon : c),
-            notifications: [
-              {
-                id: `n-${Date.now()}`,
-                icon: "wallet",
-                title: "Coupon Redeemed to Wallet",
-                body: `₹${creditAmount.toLocaleString()} added to your wallet via voucher ${code}.`,
-                time: "now",
-                unread: true
-              },
-              ...s.notifications
-            ]
-          };
-          save(next);
-          return next;
-        });
-      }
-
+        save(next);
+        return next;
+      });
       notifyBroadcastSync();
-
-      return {
-        success: true,
-        message: `🎉 Code redeemed! ₹${creditAmount.toLocaleString()} added to your wallet balance.`,
-        amount: creditAmount
-      };
+      return { success: true, message: `🎉 Code redeemed! ₹${amount.toLocaleString()} added to your wallet balance.`, amount };
     },
     moderateReview: (productId, reviewId, action) => {
       const nextStatus = action === "approve" ? "Approved" : "Hidden";
@@ -3967,7 +3658,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       updateReviewStatusInSupabase(reviewId, nextStatus as any);
 
       // Backend sync
-      fetch(`${BACKEND_URL}/api/reviews/${reviewId}/status`, {
+      apiFetch(`/api/reviews/${reviewId}/status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus })
@@ -3985,64 +3676,39 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       deleteReviewFromSupabase(reviewId);
 
       // Backend sync
-      fetch(`${BACKEND_URL}/api/reviews/${reviewId}`, {
+      apiFetch(`/api/reviews/${reviewId}`, {
         method: "DELETE"
       }).catch(err => console.error("Failed to sync review deletion to backend:", err));
     },
-    addReview: (productId, r) => {
-      const reviewId = `rev-${Date.now()}`;
-      const reviewDate = new Date().toISOString().slice(0, 10);
-      const newReview: ProductReview = {
-        id: reviewId,
+    addReview: async (productId, r) => {
+      const created = await apiPost<any>("/api/reviews", {
         productId,
-        userId: r.userId,
-        userName: r.userName || "Verified Customer",
-        userEmail: r.userEmail,
-        orderId: r.orderId,
-        productName: r.productName,
-        productImage: r.productImage,
+        orderId: r.orderId || null,
+        productName: r.productName || null,
+        productImage: r.productImage || null,
+        userName: r.userName,
         rating: r.rating,
         comment: r.comment,
+        images: (r.images || []).join(","),
+        videos: (r.videos || []).join(","),
+      });
+      const now = new Date().toISOString();
+      const newReview: ProductReview = {
+        ...r,
+        id: created.id,
+        productId,
+        userName: r.userName || "Verified Customer",
         images: r.images || [],
         videos: r.videos || [],
-        date: reviewDate,
-        status: "Approved",
-        createdAt: new Date().toISOString()
+        date: created.reviewDate || now.slice(0, 10),
+        status: created.status || "Approved",
+        createdAt: now
       };
-
-      setState(s => {
-        const productRevs = s.productReviews[productId] ?? [];
-        return {
-          ...s,
-          productReviews: { ...s.productReviews, [productId]: [newReview, ...productRevs] }
-        };
-      });
+      setState(s => ({
+        ...s,
+        productReviews: { ...s.productReviews, [productId]: [newReview, ...(s.productReviews[productId] ?? [])] }
+      }));
       notifyBroadcastSync();
-
-      // Direct Supabase insert
-      insertReviewToSupabase(newReview);
-
-      // Backend sync
-      fetch(`${BACKEND_URL}/api/reviews`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: reviewId,
-          productId,
-          userId: r.userId || null,
-          userEmail: r.userEmail || null,
-          orderId: r.orderId || null,
-          productName: r.productName || null,
-          productImage: r.productImage || null,
-          userName: r.userName,
-          rating: r.rating,
-          comment: r.comment,
-          images: r.images ? r.images.join(",") : "",
-          videos: r.videos ? r.videos.join(",") : "",
-          reviewDate,
-          status: "Approved"
-        })
-      }).catch(err => console.error("Failed to sync review to backend:", err));
     },
     updateHomepageLayout: (layoutPatch) => {
       let nextLayout: any;
@@ -4067,7 +3733,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         saveHomepageLayoutToSupabase(nextLayout, false).catch(err => console.error("Supabase published layout save error:", err));
 
         // 2. Render backend sync
-        fetch(`${BACKEND_URL}/api/homepage-layout/published`, {
+        apiFetch(`/api/homepage-layout/published`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ layoutJson: JSON.stringify(nextLayout) })
@@ -4097,7 +3763,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         saveHomepageLayoutToSupabase(nextLayout, true).catch(err => console.error("Supabase draft layout save error:", err));
 
         // 2. Render backend sync
-        fetch(`${BACKEND_URL}/api/homepage-layout/draft`, {
+        apiFetch(`/api/homepage-layout/draft`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ layoutJson: JSON.stringify(nextLayout) })
@@ -4137,7 +3803,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       // 2. Secondary Render backend sync
       const jsonStr = JSON.stringify(fullLayout);
       try {
-        const res = await fetch(`${BACKEND_URL}/api/homepage-layout/publish`, {
+        const res = await apiFetch(`/api/homepage-layout/publish`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ layoutJson: jsonStr })
@@ -4168,7 +3834,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }
 
         // 2. Revert in Render backend
-        await fetch(`${BACKEND_URL}/api/homepage-layout/revert`, { method: "POST" }).catch(() => null);
+        await apiFetch(`/api/homepage-layout/revert`, { method: "POST" }).catch(() => null);
         await fetchBackendState(true);
       } catch(err) {
         console.error("Failed to revert homepage layout:", err);
@@ -4202,7 +3868,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(err => console.error("Supabase bucket insert failure:", err));
 
       // 2. Sync with Render Backend
-      fetch(`${BACKEND_URL}/api/buckets`, {
+      apiFetch(`/api/buckets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -4254,7 +3920,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       if (patch.displayOrder !== undefined) bodyPatch.displayOrder = patch.displayOrder;
       if (patch.hidden !== undefined) bodyPatch.hidden = patch.hidden;
 
-      fetch(`${BACKEND_URL}/api/buckets/${id}`, {
+      apiFetch(`/api/buckets/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bodyPatch)
@@ -4282,7 +3948,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(err => console.error("Supabase bucket delete failure:", err));
 
       // 2. Sync with Render Backend
-      fetch(`${BACKEND_URL}/api/buckets/${id}`, {
+      apiFetch(`/api/buckets/${id}`, {
         method: "DELETE"
       }).then(res => {
         if (res.ok) {
@@ -4306,7 +3972,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(err => console.error("Supabase bucket reorder failure:", err));
 
       // 2. Sync with Render Backend
-      fetch(`${BACKEND_URL}/api/buckets/reorder`, {
+      apiFetch(`/api/buckets/reorder`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(orderedBuckets.map(b => ({
@@ -4320,7 +3986,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(() => {
         // Fallback to per-bucket PUT if batch reorder is pending deploy
         Promise.all(orderedBuckets.map(b =>
-          fetch(`${BACKEND_URL}/api/buckets/${b.id}`, {
+          apiFetch(`/api/buckets/${b.id}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -4397,7 +4063,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync cart to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
@@ -4416,7 +4082,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync cart removal to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
@@ -4433,7 +4099,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, []).catch(err => console.error("Failed to clear cart in Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: "[]" })
@@ -4460,7 +4126,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
       notifyBroadcastSync();
       syncUserWishlistToSupabase(userId, nextWish).catch(err => console.error("Failed to sync toggleShopWishlist to Supabase:", err));
-      fetch(`${BACKEND_URL}/api/customers/${userId}`, {
+      apiFetch(`/api/customers/${userId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wishlist: JSON.stringify(nextWish) })
@@ -4487,7 +4153,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync cart qty to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
@@ -4510,7 +4176,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync cart size & qty to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
@@ -4539,7 +4205,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync cart breakdown to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
@@ -4559,7 +4225,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       if (state.user) {
         syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync restore to cart to Supabase:", err));
-        fetch(`${BACKEND_URL}/api/customers/${state.user.id}`, {
+        apiFetch(`/api/customers/${state.user.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
@@ -4567,6 +4233,20 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }
     }
   }), [state, isProductsLoading]);
+
+  // The mobile app signs in natively and leaves only the token here; load its customer once.
+  useEffect(() => {
+    const token = getCustomerToken();
+    if (!hydrated || !token || state.user || isAdminPage()) return;
+    apiFetch("/api/auth/me")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const me: { userId: string; email: string } = await response.json();
+        await api.startSession({ token, user: { ...me, name: "Member", firstName: "Member", lastName: "" } });
+      })
+      .catch((error) => console.error("The saved session could not be opened:", error));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
 
   return <PortalContext.Provider value={api}>{children}</PortalContext.Provider>;
 }

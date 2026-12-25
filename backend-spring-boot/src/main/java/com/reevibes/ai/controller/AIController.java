@@ -5,7 +5,9 @@ import com.reevibes.ai.repository.AICommandPatternRepository;
 import com.reevibes.ai.repository.AIUnknownCommandRepository;
 import com.reevibes.ai.service.AIFunctionRegistry;
 import com.reevibes.ai.service.AIQueryProcessingService;
+import com.reevibes.ai.security.SessionPrincipal;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,6 +19,7 @@ import java.util.Map;
 @RequestMapping("/api/ai")
 @CrossOrigin(origins = "*", allowedHeaders = "*")
 @RequiredArgsConstructor
+@Slf4j
 public class AIController {
 
     private final AIQueryProcessingService queryProcessingService;
@@ -26,9 +29,11 @@ public class AIController {
     private final AIUnknownCommandRepository unknownCommandRepository;
 
     @PostMapping("/chat")
-    public ResponseEntity<?> handleChatRequest(@RequestBody ChatRequest request) {
+    public ResponseEntity<?> handleChatRequest(
+            @RequestAttribute(name = SessionPrincipal.REQUEST_ATTRIBUTE, required = false) SessionPrincipal principal,
+            @RequestBody ChatRequest request) {
         try {
-            String userId = request.getUserId() != null ? request.getUserId() : "USR-1000";
+            String userId = principal != null ? principal.userId() : "GUEST";
             String sessionId = request.getSessionId() != null ? request.getSessionId() : "session-default";
             
             // Process query through Hybrid Intent Registry
@@ -49,8 +54,8 @@ public class AIController {
 
             return ResponseEntity.ok(assistantResponse);
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body("Exception in Spring Boot AI service: " + e.getMessage());
+            log.error("Assistant request failed", e);
+            return ResponseEntity.status(500).body("The assistant is unavailable right now.");
         }
     }
 

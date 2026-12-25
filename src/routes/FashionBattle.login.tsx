@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { FadeUp } from "@/components/motion/Reveal";
 import { HERO_IMAGES } from "@/lib/data";
+import { signInWithPassword } from "@/lib/auth-session";
 import { usePortal } from "@/lib/portal-state";
 
 export const Route = createFileRoute("/FashionBattle/login")({
@@ -11,19 +12,26 @@ export const Route = createFileRoute("/FashionBattle/login")({
 });
 
 function LoginPage() {
-  const { signIn } = usePortal();
+  const { startSession } = usePortal();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const [isSigningIn, setIsSigningIn] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) { setError("Please enter your email and password."); return; }
-    const success = signIn(email);
-    if (!success) {
-      setError("This email address is not registered. Please create an account first.");
+    setError(null);
+    setIsSigningIn(true);
+    try {
+      await startSession(await signInWithPassword(email, password));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed. Please try again.");
       return;
+    } finally {
+      setIsSigningIn(false);
     }
     const redirectContestId = sessionStorage.getItem("apply:redirectContestId");
     if (redirectContestId) {
@@ -53,9 +61,9 @@ function LoginPage() {
               <Field label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@address.com" />
               <Field label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
               {error && <p className="text-xs text-rose-500">{error}</p>}
-              <button type="submit" className="w-full bg-foreground text-background py-4 editorial-label hover:bg-accent hover:text-white transition-colors">Enter</button>
+              <button type="submit" disabled={isSigningIn} className="w-full bg-foreground text-background py-4 editorial-label hover:bg-accent hover:text-white transition-colors">Enter</button>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <a className="hover:text-accent" href="#">Forgot password?</a>
+                <Link to="/forgot-password" className="hover:text-accent">Forgot password?</Link>
                 <Link to="/FashionBattle/register" className="hover:text-accent">Create account →</Link>
               </div>
             </form>

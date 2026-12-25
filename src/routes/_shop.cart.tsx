@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { usePortal } from "@/lib/portal-state";
-import { BACKEND_URL } from "@/lib/config";
+import { apiPost } from "@/lib/auth-session";
 import { getProductSlug } from "@/lib/slug";
 import { z } from "zod";
 import {
@@ -53,6 +53,16 @@ type CartItem = {
   sizeBreakdown?: Record<string, number>;
 };
 
+type RazorpayPayment = {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+};
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : "Please try again.";
+}
+
 export function ShopCart() {
   const {
     state,
@@ -64,10 +74,10 @@ export function ShopCart() {
     updateShopCartQty,
     updateShopCartSizeAndQty,
     updateShopCartBreakdown,
-    restoreToShopCart,
-    addWalletCredit
+    restoreToShopCart
   } = usePortal();
   const navigate = useNavigate();
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
   const user = state.user;
   const cartItems = state.shopCart || [];
@@ -893,8 +903,8 @@ export function ShopCart() {
   };
 
   // Place order final checkout
-  const handleFinalOrderSubmit = () => {
-    if (!user) return;
+  const handleFinalOrderSubmit = async () => {
+    if (!user || isPlacingOrder) return;
     const selectedAddressText = parsedAddresses[activeAddressIdx]
       ? `${parsedAddresses[activeAddressIdx].name}, ${parsedAddresses[activeAddressIdx].address}, Phone: ${parsedAddresses[activeAddressIdx].phone}`
       : "";
@@ -909,161 +919,91 @@ export function ShopCart() {
     const effectiveWalletUsed = (paymentMethod === "wallet" || useWalletSplit) ? Math.min(currentWalletBal, finalTotal) : 0;
     const netOnlinePayable = Math.max(0, finalTotal - effectiveWalletUsed);
 
-    // Case 1: Covered 100% by Wallet
-    if (netOnlinePayable === 0) {
-      const createdOrderId = createOrder(user.id, {
-        items: checkoutItems,
-        total: finalTotal,
-        address: selectedAddressText,
-        appliedCoupon: appliedCoupon || undefined,
-        paymentStatus: "Paid",
-        walletAmountUsed: finalTotal,
-        razorpayAmountPaid: 0,
-        paymentMethod: "ReeVibes Wallet"
-      });
-
-      toast.success(`Thank you! Order placed successfully.`);
-      setConfirmedOrder({
-        orderId: createdOrderId || `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-        total: finalTotal,
-        walletUsed: finalTotal,
-        razorpayPaid: 0,
-        itemsCount: checkoutItems.length
-      });
-      return;
-    }
-
-    // Case 2: Split Payment or Full Online Payment via Razorpay
-    const loadingToast = toast.loading(`Initializing payment gateway for ₹${netOnlinePayable.toLocaleString()}...`);
-    const backendUrl = BACKEND_URL;
-
-    fetch(`${backendUrl}/api/create-order`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        amount: Math.round(netOnlinePayable * 100), // paise
-        currency: "INR"
-      })
-    })
-      .then(async (res) => {
-        toast.dismiss(loadingToast);
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error || "Failed to initialize payment.");
-        }
-        return res.json();
-      })
-      .then((data) => {
-        const isProdDomain = typeof window !== "undefined" && 
-          (window.location.hostname === "reevibes.com" || 
-           window.location.hostname === "www.reevibes.com" || 
-           window.location.hostname === "shop.reevibes.com");
-           
-        const keyId = import.meta.env.VITE_VITE_RAZORPAY_KEY_ID || 
-                      import.meta.env.VITE_RAZORPAY_KEY_ID || 
-                      (isProdDomain ? "rzp_live_TD6rmV4Xstddju" : "rzp_test_TD5IJ7If16ZHbr");
-        
-        const options = {
-          key: keyId,
-          amount: data.amount,
-          currency: data.currency,
-          name: "ReeVibes",
-          description: effectiveWalletUsed > 0 
-            ? `Split Payment: ₹${effectiveWalletUsed.toLocaleString()} Wallet + ₹${netOnlinePayable.toLocaleString()} Razorpay`
-            : "Curated Fashion Statement Pieces",
-          image: "https://reevibes.com/favicon.png",
-          order_id: data.order_id,
-          handler: function (response: any) {
-            const verifyingToast = toast.loading("Verifying payment transaction...");
-            fetch(`${backendUrl}/api/verify-payment`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_signature: response.razorpay_signature
-              })
-            })
-              .then(async (verifyRes) => {
-                toast.dismiss(verifyingToast);
-                if (!verifyRes.ok) {
-                  throw new Error("Payment signature verification failed.");
-                }
-                return verifyRes.json();
-              })
-              .then(() => {
-                const createdOrderId = createOrder(user.id, {
-                  items: checkoutItems,
-                  total: finalTotal,
-                  address: selectedAddressText,
-                  appliedCoupon: appliedCoupon || undefined,
-                  paymentStatus: "Paid",
-                  walletAmountUsed: effectiveWalletUsed,
-                  razorpayAmountPaid: netOnlinePayable,
-                  paymentMethod: effectiveWalletUsed > 0 ? "Wallet + Razorpay" : "Razorpay Gateway",
-                  razorpayPaymentId: response.razorpay_payment_id,
-                  razorpayOrderId: response.razorpay_order_id,
-                  razorpaySignature: response.razorpay_signature
-                });
-
-                toast.success("Payment verified successfully!");
-                setConfirmedOrder({
-                  orderId: createdOrderId || `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-                  total: finalTotal,
-                  walletUsed: effectiveWalletUsed,
-                  razorpayPaid: netOnlinePayable,
-                  itemsCount: checkoutItems.length
-                });
-              })
-              .catch((err: any) => {
-                toast.error(err.message || "Payment verification failed.");
-              });
-          },
-          prefill: {
-            name: `${user.firstName} ${user.lastName}`,
-            email: user.email,
-            contact: user.phone || ""
-          },
-          theme: {
-            color: "#D4AF37"
-          },
-          modal: {
-            ondismiss: function () {
-              toast.error("Payment checkout window cancelled.");
-            }
-          }
-        };
-
-        const rzp = new (window as any).Razorpay(options);
-        rzp.on("payment.failed", function (response: any) {
-          toast.error(`Payment Failed: ${response.error.description}`);
-        });
-        rzp.open();
-      })
-      .catch((err: any) => {
-        toast.dismiss(loadingToast);
-        console.warn("Razorpay API order creation fallback:", err);
-        const createdOrderId = createOrder(user.id, {
+    const placeOrder = async (payment?: RazorpayPayment) => {
+      setIsPlacingOrder(true);
+      const progress = toast.loading("Placing your order...");
+      try {
+        const orderId = await createOrder(user.id, {
           items: checkoutItems,
           total: finalTotal,
           address: selectedAddressText,
           appliedCoupon: appliedCoupon || undefined,
-          paymentStatus: "Paid",
           walletAmountUsed: effectiveWalletUsed,
           razorpayAmountPaid: netOnlinePayable,
-          paymentMethod: effectiveWalletUsed > 0 ? "Wallet + Razorpay" : "Razorpay Gateway",
-          razorpayPaymentId: `pay_sim_${Math.random().toString(36).slice(2, 9)}`
+          razorpayPaymentId: payment?.razorpay_payment_id,
+          razorpayOrderId: payment?.razorpay_order_id,
+          razorpaySignature: payment?.razorpay_signature
         });
-
-        toast.success("Order confirmed successfully!");
+        toast.success("Thank you! Order placed successfully.");
         setConfirmedOrder({
-          orderId: createdOrderId || `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+          orderId,
           total: finalTotal,
           walletUsed: effectiveWalletUsed,
           razorpayPaid: netOnlinePayable,
           itemsCount: checkoutItems.length
         });
+      } catch (err) {
+        const reason = errorMessage(err);
+        if (payment) {
+          toast.error(
+            `Your payment went through but the order was not recorded. Please don't pay again. Email concierge@reevibes.com with payment ID ${payment.razorpay_payment_id}. (${reason})`,
+            { duration: Infinity }
+          );
+        } else {
+          toast.error(reason);
+        }
+      } finally {
+        toast.dismiss(progress);
+        setIsPlacingOrder(false);
+      }
+    };
+
+    // Case 1: Covered 100% by Wallet
+    if (netOnlinePayable === 0) {
+      await placeOrder();
+      return;
+    }
+
+    // Case 2: Split Payment or Full Online Payment via Razorpay
+    setIsPlacingOrder(true);
+    const loadingToast = toast.loading(`Initializing payment gateway for ₹${netOnlinePayable.toLocaleString()}...`);
+    try {
+      const data = await apiPost<{ order_id: string; amount: number; currency: string }>("/api/create-order", {
+        amount: Math.round(netOnlinePayable * 100), // paise
+        currency: "INR"
       });
+      const isProdDomain = ["reevibes.com", "www.reevibes.com", "shop.reevibes.com"].includes(window.location.hostname);
+      const keyId = import.meta.env.VITE_VITE_RAZORPAY_KEY_ID ||
+                    import.meta.env.VITE_RAZORPAY_KEY_ID ||
+                    (isProdDomain ? "rzp_live_TD6rmV4Xstddju" : "rzp_test_TD5IJ7If16ZHbr");
+      const rzp = new (window as any).Razorpay({
+        key: keyId,
+        amount: data.amount,
+        currency: data.currency,
+        name: "ReeVibes",
+        description: effectiveWalletUsed > 0
+          ? `Split Payment: ₹${effectiveWalletUsed.toLocaleString()} Wallet + ₹${netOnlinePayable.toLocaleString()} Razorpay`
+          : "Curated Fashion Statement Pieces",
+        image: "https://reevibes.com/favicon.png",
+        order_id: data.order_id,
+        handler: (payment: RazorpayPayment) => placeOrder(payment),
+        prefill: {
+          name: `${user.firstName} ${user.lastName}`,
+          email: user.email,
+          contact: user.phone || ""
+        },
+        theme: { color: "#D4AF37" },
+        modal: { ondismiss: () => toast.error("Payment checkout window cancelled.") }
+      });
+      rzp.on("payment.failed", (response: any) => toast.error(`Payment Failed: ${response.error.description}`));
+      rzp.open();
+    } catch (err) {
+      console.error("Payment could not start:", err);
+      toast.error(`Payment could not start, so no order was placed. ${errorMessage(err)}`);
+    } finally {
+      toast.dismiss(loadingToast);
+      setIsPlacingOrder(false);
+    }
   };
 
   if (cartItems.length === 0 && checkoutStep === "cart") {
@@ -1739,7 +1679,7 @@ export function ShopCart() {
               {/* Wallet Pay Insufficient Funds Info (when wallet only is chosen without split) */}
               {paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal && (
                 <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-300 space-y-2">
-                  <p>⚠️ Your wallet balance (₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()}) is insufficient for ₹{finalTotal.toLocaleString()}. Enable Split Payment above or add funds.</p>
+                  <p>⚠️ Your wallet balance (₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()}) is insufficient for ₹{finalTotal.toLocaleString()}. Enable Split Payment above to pay the rest online.</p>
                   <div className="flex gap-4 pt-1">
                     <button
                       type="button"
@@ -1747,18 +1687,6 @@ export function ShopCart() {
                       className="text-xs text-accent font-bold underline"
                     >
                       Enable Split Payment (₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()} Wallet + ₹{(finalTotal - (state.wallets[user?.id || ""] ?? 0)).toLocaleString()} Online)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (user) {
-                          addWalletCredit(user.id, finalTotal);
-                          toast.success("Wallet credited for testing!");
-                        }
-                      }}
-                      className="text-xs text-muted-foreground hover:underline"
-                    >
-                      Add Demo Funds
                     </button>
                   </div>
                 </div>
@@ -1773,7 +1701,7 @@ export function ShopCart() {
                 </button>
                 <button
                   onClick={handleFinalOrderSubmit}
-                  disabled={paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal}
+                  disabled={isPlacingOrder || (paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal)}
                   className="bg-gradient-to-r from-accent to-accent-rose text-white hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                 >
                   {useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal

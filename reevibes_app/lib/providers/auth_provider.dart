@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_profile.dart';
 import '../services/supabase_service.dart';
 import '../services/cache_service.dart';
 import '../services/haptic_service.dart';
 import '../services/api_service.dart';
+import '../services/session_store.dart';
 
 enum AuthStatus { unauthenticated, authenticating, authenticated, error }
 
@@ -26,35 +26,51 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _initSession() async {
-    await SupabaseService.instance.initialise();
-
-    final user = SupabaseService.instance.currentUser;
-    if (user != null) {
-      // Load customer record from Spring Boot backend
-      final cust = await ApiService.instance.fetchCustomer(user.id);
-      if (cust != null) {
-        _userProfile = UserProfile.fromJson(cust);
-      } else {
-        _userProfile = UserProfile(
-          id: user.id.startsWith('USR-') ? user.id : 'USR-${user.id}',
-          email: user.email ?? '',
-          fullName: user.userMetadata?['full_name'] ?? user.userMetadata?['name'] ?? user.email?.split('@').first ?? 'ReeVibes Member',
-          avatarUrl: user.userMetadata?['avatar_url'] ?? '',
-        );
-      }
-      _status = AuthStatus.authenticated;
-      _syncLastLogin();
-    } else {
-      // Check cached profile for persistent session
-      final cachedJson = CacheService.instance.getJson('user_profile');
-      if (cachedJson != null && cachedJson is Map<String, dynamic>) {
-        _userProfile = UserProfile.fromJson(cachedJson);
-        _status = AuthStatus.authenticated;
-        _syncLastLogin();
-      } else {
-        _status = AuthStatus.unauthenticated;
-      }
+    await SessionStore.instance.load();
+    final userId = SessionStore.instance.userId;
+    if (SessionStore.instance.token == null || userId == null) {
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
     }
+    // Private data still needs a session the server accepts; the cache only fills the screen when offline.
+    final cust = await ApiService.instance.fetchCustomer(userId);
+    final cached = CacheService.instance.getJson('user_profile');
+    if (cust != null) {
+      _userProfile = UserProfile.fromJson(cust);
+    } else if (cached is Map<String, dynamic>) {
+      _userProfile = UserProfile.fromJson(cached);
+    }
+    _status = _userProfile == null ? AuthStatus.unauthenticated : AuthStatus.authenticated;
+    notifyListeners();
+    if (cust != null) await _syncLastLogin();
+  }
+
+  Future<bool> _finishSignIn(Map<String, dynamic> result) async {
+    final user = result['user'];
+    if (result['success'] != true || user is! Map) {
+      _status = AuthStatus.error;
+      _errorMessage = result['message']?.toString() ?? 'Sign in failed. Please try again.';
+      await HapticService.instance.errorNotification();
+      notifyListeners();
+      return false;
+    }
+    final userId = user['userId'].toString();
+    final cust = await ApiService.instance.fetchCustomer(userId);
+    _userProfile = cust != null
+        ? UserProfile.fromJson(cust)
+        : UserProfile(id: userId, email: user['email'].toString(), fullName: user['name'].toString());
+    _status = AuthStatus.authenticated;
+    await CacheService.instance.putJson('user_profile', _userProfile!.toJson());
+    await _syncLastLogin();
+    await HapticService.instance.successNotification();
+    notifyListeners();
+    return true;
+  }
+
+  void _startAuthenticating() {
+    _status = AuthStatus.authenticating;
+    _errorMessage = null;
     notifyListeners();
   }
 
@@ -93,186 +109,30 @@ class AuthProvider extends ChangeNotifier {
     return await ApiService.instance.resetPassword(email, password, confirmPassword);
   }
 
-  /// Perform Google Sign-In with Real Consent Screen and Supabase OAuth
+  /// Google Sign-In: Google and Supabase prove the identity, the backend opens the session
   Future<bool> signInWithGoogle() async {
-    _status = AuthStatus.authenticating;
-    _errorMessage = null;
-    notifyListeners();
-
+    _startAuthenticating();
     try {
-      final googleUserData = await SupabaseService.instance.signInWithGoogleNative();
-      if (googleUserData != null) {
-        final rawId = googleUserData['id']?.toString() ?? 'usr-${DateTime.now().millisecondsSinceEpoch}';
-        final email = googleUserData['email']?.toString() ?? '';
-        final name = googleUserData['name']?.toString() ?? email.split('@').first;
-        final avatar = googleUserData['avatar']?.toString() ?? '';
-
-        final cust = await ApiService.instance.fetchCustomer(rawId);
-        _userProfile = cust != null
-            ? UserProfile.fromJson(cust)
-            : UserProfile(
-                id: rawId.startsWith('USR-') ? rawId : 'USR-$rawId',
-                email: email,
-                fullName: name,
-                avatarUrl: avatar,
-              );
-
-        _status = AuthStatus.authenticated;
-        await CacheService.instance.putJson('user_profile', _userProfile!.toJson());
-        await _syncLastLogin();
-        await HapticService.instance.successNotification();
-        notifyListeners();
-        return true;
+      final accessToken = await SupabaseService.instance.signInWithGoogleNative();
+      if (accessToken != null) {
+        return _finishSignIn(await ApiService.instance.signInWithSupabaseToken(accessToken));
       }
-    } catch (e) {
+    } on Exception catch (e) {
       debugPrint('Google Sign-In error: $e');
-      _errorMessage = e.toString().replaceAll('Exception: ', '').replaceAll('AuthException: ', '');
     }
-
-    _status = AuthStatus.error;
-    _errorMessage ??= 'Google Sign-In was cancelled or failed to authenticate.';
-    await HapticService.instance.errorNotification();
-    notifyListeners();
-    return false;
+    return _finishSignIn({'success': false, 'message': 'Google Sign-In was cancelled or failed to authenticate.'});
   }
 
-  /// Sign in with Email and Password (STRICT Verification against Supabase & Spring Boot DB)
+  /// Sign in with Email and Password
   Future<bool> signInWithEmail(String email, String password) async {
-    _status = AuthStatus.authenticating;
-    _errorMessage = null;
-    notifyListeners();
-
-    // 1. Primary: Verify against Supabase Authentication Database
-    try {
-      final response = await SupabaseService.instance.signInWithEmail(email, password);
-      if (response.user != null) {
-        final user = response.user!;
-        final cust = await ApiService.instance.fetchCustomer(user.id);
-        if (cust != null) {
-          _userProfile = UserProfile.fromJson(cust);
-        } else {
-          _userProfile = UserProfile(
-            id: user.id.startsWith('USR-') ? user.id : 'USR-${user.id}',
-            email: user.email ?? email,
-            fullName: user.userMetadata?['full_name'] ?? user.email?.split('@').first ?? 'ReeVibes Member',
-          );
-        }
-        _status = AuthStatus.authenticated;
-        await CacheService.instance.putJson('user_profile', _userProfile!.toJson());
-        await _syncLastLogin();
-        await HapticService.instance.successNotification();
-        notifyListeners();
-        return true;
-      }
-    } on AuthException catch (e) {
-      debugPrint('Supabase Auth error: ${e.message}');
-      _errorMessage = e.message;
-    } catch (e) {
-      debugPrint('Supabase Auth exception: $e');
-    }
-
-    // 2. Secondary: Verify against Spring Boot Backend Customer DB
-    try {
-      final backendRes = await ApiService.instance.signInBackend(email, password);
-      if (backendRes['success'] == true && backendRes['user'] != null) {
-        final bUser = backendRes['user'];
-        final uid = bUser['id']?.toString() ?? 'usr-${DateTime.now().millisecondsSinceEpoch}';
-        final cust = await ApiService.instance.fetchCustomer(uid);
-        if (cust != null) {
-          _userProfile = UserProfile.fromJson(cust);
-        } else {
-          _userProfile = UserProfile(
-            id: uid.startsWith('USR-') ? uid : 'USR-$uid',
-            email: bUser['email']?.toString() ?? email,
-            fullName: bUser['name']?.toString() ?? email.split('@').first,
-          );
-        }
-        _status = AuthStatus.authenticated;
-        await CacheService.instance.putJson('user_profile', _userProfile!.toJson());
-        await _syncLastLogin();
-        await HapticService.instance.successNotification();
-        notifyListeners();
-        return true;
-      } else if (backendRes['message'] != null && _errorMessage == null) {
-        _errorMessage = backendRes['message'].toString();
-      }
-    } catch (e) {
-      debugPrint('Spring Boot signin error: $e');
-    }
-
-    _status = AuthStatus.error;
-    _errorMessage ??= 'Invalid email or password. Please check your login credentials.';
-    await HapticService.instance.errorNotification();
-    notifyListeners();
-    return false;
+    _startAuthenticating();
+    return _finishSignIn(await ApiService.instance.signInBackend(email, password));
   }
 
-  /// Register with Email, Password, and Full Name in Supabase & Spring Boot
+  /// Register an email that was verified with [verifyOtp]
   Future<bool> signUpWithEmail(String email, String password, String fullName) async {
-    _status = AuthStatus.authenticating;
-    _errorMessage = null;
-    notifyListeners();
-
-    // 1. Register in Supabase Auth
-    try {
-      final response = await SupabaseService.instance.signUpWithEmail(email, password, fullName);
-      if (response.user != null) {
-        final user = response.user!;
-        final uid = user.id.startsWith('USR-') ? user.id : 'USR-${user.id}';
-        _userProfile = UserProfile(
-          id: uid,
-          email: email,
-          fullName: fullName,
-        );
-        _status = AuthStatus.authenticated;
-        await CacheService.instance.putJson('user_profile', _userProfile!.toJson());
-
-        // Sync to Spring Boot backend customer database
-        try {
-          await ApiService.instance.signUpBackend(fullName, email, password);
-          await _syncLastLogin();
-        } catch (_) {}
-
-        await HapticService.instance.successNotification();
-        notifyListeners();
-        return true;
-      }
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
-    } catch (e) {
-      debugPrint('Supabase signup error: $e');
-    }
-
-    // 2. Register in Spring Boot backend
-    try {
-      final backendRes = await ApiService.instance.signUpBackend(fullName, email, password);
-      if (backendRes['success'] == true) {
-        final bUser = backendRes['user'];
-        final rawUid = bUser?['id']?.toString() ?? '${DateTime.now().millisecondsSinceEpoch}';
-        final uid = rawUid.startsWith('USR-') ? rawUid : 'USR-$rawUid';
-        _userProfile = UserProfile(
-          id: uid,
-          email: email,
-          fullName: fullName,
-        );
-        _status = AuthStatus.authenticated;
-        await CacheService.instance.putJson('user_profile', _userProfile!.toJson());
-        await _syncLastLogin();
-        await HapticService.instance.successNotification();
-        notifyListeners();
-        return true;
-      } else if (backendRes['message'] != null && _errorMessage == null) {
-        _errorMessage = backendRes['message'].toString();
-      }
-    } catch (e) {
-      debugPrint('Spring Boot signup error: $e');
-    }
-
-    _status = AuthStatus.error;
-    _errorMessage ??= 'Registration failed. Email may already be registered or invalid.';
-    await HapticService.instance.errorNotification();
-    notifyListeners();
-    return false;
+    _startAuthenticating();
+    return _finishSignIn(await ApiService.instance.signUpBackend(fullName, email, password));
   }
 
   /// Update User Profile details and sync to backend Customer Directory
@@ -322,109 +182,49 @@ class AuthProvider extends ChangeNotifier {
     return success;
   }
 
-  /// Update User Email Address while preserving all old email activity and syncing to updated account
-  Future<bool> updateEmail(String newEmail) async {
-    if (_userProfile == null) return false;
-    final oldEmail = _userProfile!.email;
-    final cleanNewEmail = newEmail.trim().toLowerCase();
-    if (oldEmail.toLowerCase() == cleanNewEmail) return true;
-
-    final updated = _userProfile!.copyWith(email: cleanNewEmail);
-    _userProfile = updated;
-    notifyListeners();
-    await CacheService.instance.putJson('user_profile', updated.toJson());
-
-    // 1. Preserve activity in Spring Boot backend
-    await ApiService.instance.changeEmail(oldEmail, cleanNewEmail);
-
-    // 2. Sync updated record
-    final targetId = _userProfile!.id.startsWith('USR-') ? _userProfile!.id : 'USR-${_userProfile!.id}';
-    return await ApiService.instance.syncCustomerRecord({
-      'id': targetId,
-      'email': cleanNewEmail,
-      'lastLogin': DateTime.now().toIso8601String(),
-    });
+  /// Move the account to an email that was verified with [verifyOtp]
+  Future<Map<String, dynamic>> updateEmail(String newEmail) async {
+    final profile = _userProfile;
+    if (profile == null) return {'success': false, 'message': 'Please sign in first.'};
+    final result = await ApiService.instance.changeEmail(newEmail);
+    if (result['success'] == true) await _saveProfile(profile.copyWith(email: newEmail.trim().toLowerCase()));
+    return result;
   }
 
   /// Redeem Gift Card / Voucher Code into Wallet
   Future<Map<String, dynamic>> redeemGiftCard(String code) async {
-    if (_userProfile == null) return {'success': false, 'message': 'User not authenticated'};
-    final cleanCode = code.trim().toUpperCase();
-    if (cleanCode.isEmpty) return {'success': false, 'message': 'Gift card code is required'};
-
-    double bonus = 0.0;
-
-    // Check backend coupons first
-    try {
-      final coupons = await ApiService.instance.fetchCoupons();
-      if (coupons != null) {
-        final matched = coupons.firstWhere(
-          (c) => (c['code'] ?? '').toString().toUpperCase() == cleanCode,
-          orElse: () => {},
-        );
-        if (matched.isNotEmpty) {
-          final discVal = matched['discount'] ?? matched['amount'] ?? matched['discountValue'] ?? 500;
-          if (discVal is num) {
-            bonus = discVal.toDouble();
-          } else {
-            bonus = double.tryParse(discVal.toString()) ?? 500.0;
-          }
-        }
-      }
-    } catch (_) {}
-
-    // Fallback bonus rule for gift cards
-    if (bonus <= 0) {
-      if (cleanCode.contains('500') || cleanCode.contains('WELCOME')) {
-        bonus = 500.0;
-      } else if (cleanCode.contains('1000') || cleanCode.contains('VIP')) {
-        bonus = 1000.0;
-      } else {
-        bonus = 250.0;
-      }
-    }
-
-    final newBalance = _userProfile!.walletBalance + bonus;
-    final updated = _userProfile!.copyWith(walletBalance: newBalance);
-    _userProfile = updated;
-    notifyListeners();
-
-    await CacheService.instance.putJson('user_profile', updated.toJson());
-
-    // Sync updated wallet balance to Spring Boot backend customer directory
-    try {
-      final targetId = _userProfile!.id.startsWith('USR-') ? _userProfile!.id : 'USR-${_userProfile!.id}';
-      await ApiService.instance.syncCustomerRecord({
-        'id': targetId,
-        'email': _userProfile!.email,
-        'walletBalance': newBalance,
-        'lastLogin': DateTime.now().toIso8601String(),
-      });
-    } catch (e) {
-      debugPrint('Error syncing wallet balance to backend: $e');
-    }
-
+    final profile = _userProfile;
+    if (profile == null) return {'success': false, 'message': 'Please sign in first.'};
+    final result = await ApiService.instance.redeemWalletCode(code.trim().toUpperCase());
+    final amount = result['amount'];
+    final balance = result['walletBalance'];
+    if (result['success'] != true || amount is! num || balance is! num) return result;
+    await _saveProfile(profile.copyWith(walletBalance: balance.toDouble()));
     return {
       'success': true,
-      'message': 'Successfully redeemed code $cleanCode! Added ₹${bonus.toStringAsFixed(0)} to your wallet. New Balance: ₹${newBalance.toStringAsFixed(2)}',
-      'bonus': bonus,
-      'newBalance': newBalance,
+      'message': 'Added ₹${amount.toStringAsFixed(0)} to your wallet. New balance: ₹${balance.toStringAsFixed(2)}',
     };
   }
 
-  /// Delete Account
+  Future<void> _saveProfile(UserProfile updated) async {
+    _userProfile = updated;
+    notifyListeners();
+    await CacheService.instance.putJson('user_profile', updated.toJson());
+  }
+
+  /// Delete Account. Signs out only once the server confirms it.
   Future<bool> deleteAccount() async {
-    if (_userProfile == null) return false;
-    try {
-      final targetId = _userProfile!.id.startsWith('USR-') ? _userProfile!.id : 'USR-${_userProfile!.id}';
-      await ApiService.instance.syncCustomerRecord({'id': targetId, 'status': 'Deleted'});
-    } catch (_) {}
+    final profile = _userProfile;
+    if (profile == null) return false;
+    final result = await ApiService.instance.deleteCustomer(profile.id);
+    if (result['success'] != true) return false;
     await signOut();
     return true;
   }
 
   /// Sign out cleanly and wipe all cart and wishlist items from memory and cache
   Future<void> signOut({dynamic cartProvider, dynamic wishlistProvider}) async {
+    await ApiService.instance.logout();
     await SupabaseService.instance.signOut();
     await CacheService.instance.deleteKey('user_profile');
     await CacheService.instance.deleteKey('reevibes_user_cart');

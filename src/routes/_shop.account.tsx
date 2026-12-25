@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { usePortal, useCartTotal } from "@/lib/portal-state";
-import { BACKEND_URL } from "@/lib/config";
+import { apiFetch, sendEmailCode, verifyEmailCode } from "@/lib/auth-session";
 import { FadeUp } from "@/components/motion/Reveal";
 import { PRODUCTS } from "@/lib/data";
 import { getProductSlug } from "@/lib/slug";
@@ -152,7 +152,7 @@ export const Route = createFileRoute("/_shop/account")({
 });
 
 function ShopDashboard() {
-  const { state, updateUser, deleteUser, addAddress, removeAddress, updateAddress, setMajorAddress, toggleShopWishlist, createOrder, addToShopCart, requestReturn, markNotificationsRead, addReview, signOut, redeemWalletGiftCard } = usePortal();
+  const { state, updateUser, deleteUser, addAddress, removeAddress, updateAddress, setMajorAddress, toggleShopWishlist, addToShopCart, requestReturn, markNotificationsRead, addReview, signOut, redeemWalletGiftCard } = usePortal();
   const { triggerPopup } = useShopNotification();
   const { shopCount, shopTotal } = useCartTotal();
   const { tab } = Route.useSearch();
@@ -256,7 +256,7 @@ function ShopDashboard() {
   const [newEmailInput, setNewEmailInput] = useState("");
   const [emailChangeStep, setEmailChangeStep] = useState<1 | 2>(1);
   const [emailOtpInput, setEmailOtpInput] = useState("");
-  const [generatedOtp, setGeneratedOtp] = useState("");
+  const [isChangingEmail, setIsChangingEmail] = useState(false);
   const [emailChangeError, setEmailChangeError] = useState("");
 
   // Delete Account Feature States
@@ -311,7 +311,7 @@ function ShopDashboard() {
   }, [codeSearch]);
 
   // Email Change Logic
-  const handleInitiateEmailChange = () => {
+  const handleInitiateEmailChange = async () => {
     setEmailChangeError("");
     const trimmed = newEmailInput.trim().toLowerCase();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
@@ -324,34 +324,41 @@ function ShopDashboard() {
       return;
     }
 
-    // Validate that email is not already registered by another account
-    const existing = state.users.find(u => u.email.toLowerCase() === trimmed && u.id !== user?.id);
-    if (existing) {
-      setEmailChangeError("This email address is already registered to another account.");
-      return;
+    setIsChangingEmail(true);
+    try {
+      await sendEmailCode(trimmed, "SIGNUP");
+      setEmailChangeStep(2);
+      toast.success(`We sent a verification code to ${trimmed}.`);
+    } catch (err) {
+      setEmailChangeError(err instanceof Error ? err.message : "The code could not be sent.");
+    } finally {
+      setIsChangingEmail(false);
     }
-
-    // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(otp);
-    setEmailChangeStep(2);
-    toast.success(`Verification OTP sent to ${trimmed}! (OTP: ${otp})`, { duration: 10000 });
   };
 
-  const handleVerifyEmailOtp = () => {
+  const handleVerifyEmailOtp = async () => {
     if (!user) return;
     setEmailChangeError("");
-    if (emailOtpInput.trim() !== generatedOtp) {
-      setEmailChangeError("Invalid OTP code. Please check and try again.");
+    const newEmail = newEmailInput.trim().toLowerCase();
+    setIsChangingEmail(true);
+    try {
+      const verificationToken = await verifyEmailCode(newEmail, emailOtpInput.trim());
+      const response = await apiFetch("/api/customers/change-email", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newEmail, verificationToken }),
+      });
+      if (!response.ok) {
+        const reply = await response.json().catch(() => null);
+        throw new Error(reply?.message || "Your email could not be changed.");
+      }
+    } catch (err) {
+      setEmailChangeError(err instanceof Error ? err.message : "Your email could not be changed.");
       return;
+    } finally {
+      setIsChangingEmail(false);
     }
-
-    const newEmail = newEmailInput.trim();
-    // Update account with new verified email address
-    updateUser(user.id, {
-      email: newEmail,
-      emailVerified: true,
-    } as any);
+    updateUser(user.id, { email: newEmail, emailVerified: true } as any);
 
     setProfileForm(prev => ({ ...prev, email: newEmail }));
     setShowChangeEmailModal(false);
@@ -362,14 +369,19 @@ function ShopDashboard() {
   };
 
   // Delete Account Logic
-  const handleDeleteAccountConfirm = () => {
+  const handleDeleteAccountConfirm = async () => {
     if (!user) return;
     if (deleteConfirmText.trim() !== "DELETE") {
       toast.error("Please type DELETE exactly to confirm.");
       return;
     }
 
-    deleteUser(user.id);
+    try {
+      await deleteUser(user.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The account could not be deleted. Please try again.");
+      return;
+    }
     setShowDeleteAccountModal(false);
     toast.success("Your account and all associated data have been permanently deleted.");
     navigate({ to: "/" });
@@ -656,22 +668,7 @@ function ShopDashboard() {
     toast.info("Address loaded into edit form.");
   };
 
-  const handlePlaceOrder = () => {
-    if (state.shopCart.length === 0) return;
-    if (!checkoutAddress) {
-      toast.error("Please select or add a shipping address first!");
-      return;
-    }
-    const orderTotal = Math.max(0, shopTotal - discountAmount);
-    createOrder(user.id, {
-      items: state.shopCart,
-      total: orderTotal,
-      address: checkoutAddress,
-      appliedCoupon: appliedCoupon || undefined
-    });
-    toast.success("Order placed successfully!");
-    navigate({ to: "/account", search: { tab: "orders" } });
-  };
+  const handlePlaceOrder = () => navigate({ to: "/cart" });
 
   const applyCouponCode = (code: string) => {
     const coupon = state.coupons.find(c => c.code === code.toUpperCase() && c.active);
@@ -1281,6 +1278,7 @@ function ShopDashboard() {
                           <button
                             type="button"
                             onClick={handleInitiateEmailChange}
+                            disabled={isChangingEmail}
                             className="bg-accent hover:bg-accent/90 text-white text-xs font-bold uppercase tracking-wider px-6 py-2.5 rounded-full transition-all shadow-md cursor-pointer"
                           >
                             Verify Email
@@ -1314,6 +1312,7 @@ function ShopDashboard() {
                           <button
                             type="button"
                             onClick={handleVerifyEmailOtp}
+                            disabled={isChangingEmail}
                             className="bg-accent hover:bg-accent/90 text-white text-xs font-bold uppercase tracking-wider px-6 py-2.5 rounded-full transition-all shadow-md cursor-pointer"
                           >
                             Confirm & Verify
@@ -2249,7 +2248,7 @@ function AIAnalyticsView() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${BACKEND_URL}/api/ai/analytics`)
+    apiFetch("/api/ai/analytics")
       .then(res => res.json())
       .then(data => {
         setStats(data);

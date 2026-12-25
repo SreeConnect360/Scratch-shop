@@ -1,3 +1,4 @@
+import { adminAuthHeader } from "@/lib/auth-session";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -414,7 +415,7 @@ function StageStudio({
       const photoUrl = cfg.customPhotos[winnerId] || contestant.image;
       const res = await fetch("/api/angels", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...adminAuthHeader(), "Content-Type": "application/json" },
         body: JSON.stringify({
           countryId: country.id,
           countryName: country.name,
@@ -444,7 +445,7 @@ function StageStudio({
     try {
       await fetch("/api/sponsors?action=save-published-sponsors", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { ...adminAuthHeader(), "Content-Type": "application/json" },
         body: JSON.stringify({
           publishedSectionId: `live-contest-${country.id}-${stageKey}`,
           countryId: country.id,

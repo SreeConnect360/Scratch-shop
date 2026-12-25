@@ -1,11 +1,11 @@
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
+import { supabaseSessionHeader } from "./auth-session";
 /**
  * Supabase Overview Metrics & Real-time Analytics Service
  * Provides live aggregation, Supabase persistence, and timeframe filtering
  * for the ReeVibes Admin Shop Overview Dashboard.
  */
 
-const SUPABASE_URL = "https://rofhcjedmviwzysipmav.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvZmhjamVkbXZpd3p5c2lwbWF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNjYxNjIsImV4cCI6MjA1NTk0MjE2Mn0.lTz9_1EaU-jHqQG9Yw0m8u2n7n0Y4X1Z0Y4X1Z0Y4X1";
 
 export type TimeframeFilter = "today" | "7days" | "30days" | "all_time";
 
@@ -290,6 +290,7 @@ export async function saveOverviewMetricsToSupabase(metrics: OverviewMetrics): P
         "Content-Type": "application/json",
         "apikey": SUPABASE_ANON_KEY,
         "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        ...supabaseSessionHeader(),
         "Prefer": "resolution=merge-duplicates"
       },
       body: JSON.stringify(payload)
@@ -311,7 +312,8 @@ export async function fetchOverviewMetricsFromSupabase(timeframe: TimeframeFilte
     const res = await fetch(`${SUPABASE_URL}/rest/v1/shop_overview_metrics?id=eq.${targetId}&select=*`, {
       headers: {
         "apikey": SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+        ...supabaseSessionHeader(),
       }
     });
 

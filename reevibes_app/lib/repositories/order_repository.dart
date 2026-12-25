@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/order.dart';
 import '../models/cart_item.dart';
 import '../models/address.dart';
-import '../services/supabase_service.dart';
+import '../services/session_store.dart';
 import '../services/cache_service.dart';
 import '../services/api_service.dart';
 
@@ -13,27 +13,15 @@ class OrderRepository {
   OrderRepository._();
 
   static const String _ordersCacheKey = 'reevibes_user_orders';
+  static const int _paidOrderAttempts = 3;
 
   Future<List<Order>> fetchOrders() async {
     try {
-      final user = SupabaseService.instance.currentUser;
-      final userId = user?.id ?? '';
-      final email = user?.email?.toLowerCase() ?? '';
-
-      final rawOrders = await ApiService.instance.fetchOrders();
-      if (rawOrders != null) {
-        // Filter orders for the current user if logged in
-        final userOrders = rawOrders.where((o) {
-          if (email.isEmpty && userId.isEmpty) return true;
-          final oUserId = (o['userId'] ?? o['user_id'] ?? '').toString().toLowerCase();
-          final oAddr = (o['address'] ?? '').toString().toLowerCase();
-          final oItems = (o['itemsJson'] ?? '').toString().toLowerCase();
-
-          return oUserId == userId.toLowerCase() ||
-              oUserId == 'usr-$userId'.toLowerCase() ||
-              (email.isNotEmpty && (oUserId == email || oAddr.contains(email) || oItems.contains(email)));
-        }).toList();
-
+      await SessionStore.instance.load();
+      if (SessionStore.instance.token == null) return [];
+      // The server only returns the signed-in customer's orders.
+      final userOrders = await ApiService.instance.fetchOrders();
+      if (userOrders != null) {
         final parsed = userOrders.map((i) => Order.fromJson(i)).toList();
         parsed.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -62,53 +50,44 @@ class OrderRepository {
     String? razorpayOrderId,
     String? razorpaySignature,
   }) async {
-    final user = SupabaseService.instance.currentUser;
-    final userId = user?.id != null ? 'USR-${user!.id}' : 'guest_user';
-    final orderId = 'ORD-${(1000 + (DateTime.now().millisecondsSinceEpoch % 9000))}';
     final formattedAddr = '${shippingAddress.fullName}, ${shippingAddress.phone}, ${shippingAddress.streetAddress}, ${shippingAddress.city}, ${shippingAddress.state} - ${shippingAddress.zipCode}';
-
-    final orderPayload = {
-      'id': orderId,
-      'userId': userId,
-      'itemsJson': jsonEncode(items.map((i) => i.toJson()).toList()),
+    final isPaidOnline = razorpayPaymentId != null;
+    final payload = {
+      'itemsJson': jsonEncode(items.map(_orderLine).toList()),
       'total': totalAmount,
-      'status': 'Processing',
       'address': formattedAddr,
-      'paymentStatus': 'Paid',
       'paymentMethod': paymentMethod,
+      'walletAmountUsed': 0,
+      'razorpayAmountPaid': isPaidOnline ? totalAmount : 0,
       'razorpayPaymentId': razorpayPaymentId,
       'razorpayOrderId': razorpayOrderId,
       'razorpaySignature': razorpaySignature,
-      'currency': 'INR',
-      'transactionDate': DateTime.now().toIso8601String(),
     };
 
-    // Post order to Spring Boot backend
-    final res = await ApiService.instance.createOrder(orderPayload);
-
-    final newOrder = Order(
-      id: orderId,
-      orderNumber: orderId,
-      userId: userId,
-      items: items,
-      totalAmount: totalAmount,
-      discountAmount: discountAmount,
-      shippingAddress: shippingAddress,
-      paymentMethod: paymentMethod,
-      paymentStatus: 'Paid',
-      status: OrderStatus.processing,
-      createdAt: DateTime.now(),
-      estimatedDelivery: DateTime.now().add(const Duration(days: 4)),
-      trackingNumber: 'RVTRK${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}',
-    );
-
-    // Save to local cache
-    try {
-      final currentList = await fetchOrders();
-      currentList.insert(0, newOrder);
-      await CacheService.instance.putJson(_ordersCacheKey, currentList.map((o) => o.toJson()).toList());
-    } catch (_) {}
-
-    return res != null ? Order.fromJson(res) : newOrder;
+    var result = await ApiService.instance.createOrder(payload);
+    // One payment can only make one order, so a paid order is safe to send again.
+    for (var retry = 1; isPaidOnline && result['success'] != true && retry < _paidOrderAttempts; retry++) {
+      await Future<void>.delayed(Duration(seconds: retry * 2));
+      result = await ApiService.instance.createOrder(payload);
+    }
+    if (result['success'] != true) throw OrderException(result['message'].toString());
+    return Order.fromJson(result);
   }
+
+  /// The cart line plus the fields the store's stock and shipping code reads.
+  static Map<String, dynamic> _orderLine(CartItem item) => {
+        ...item.toJson(),
+        'productId': item.product.id,
+        'name': item.product.name,
+        'price': item.product.price,
+        'image': item.product.primaryImage,
+        'qty': item.quantity,
+        'selectedSize': item.selectedSize,
+      };
+}
+
+/// The store refused an order; [message] can be shown to the customer.
+class OrderException implements Exception {
+  const OrderException(this.message);
+  final String message;
 }

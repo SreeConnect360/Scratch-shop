@@ -1853,7 +1853,7 @@ function ProductDetail() {
                       }
                       setIsSubmittingReview(true);
                       try {
-                        addReview(product.id, {
+                        await addReview(product.id, {
                           userId,
                           userEmail: state.user?.email,
                           userName: `${state.user?.firstName || ''} ${state.user?.lastName || ''}`.trim() || "Verified Buyer",
@@ -1866,8 +1866,8 @@ function ProductDetail() {
                         toast.success("Thank you! Your verified review and rating have been recorded.");
                         setProductReviewComment("");
                         setProductReviewRating(5);
-                      } catch {
-                        toast.error("Failed to submit review. Please try again.");
+                      } catch (error) {
+                        toast.error(error instanceof Error ? error.message : "Failed to submit review. Please try again.");
                       } finally {
                         setIsSubmittingReview(false);
                       }

@@ -26,10 +26,10 @@ public class ShiprocketService {
     private final RestTemplate restTemplate = new RestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Value("${shiprocket.email:sreesrinivas000@gmail.com}")
+    @Value("${shiprocket.email}")
     private String email;
 
-    @Value("${shiprocket.password:8u*BYqkes55bg0c&MO7VTNaHBxzYqVA7}")
+    @Value("${shiprocket.password}")
     private String password;
 
     private String cachedToken = null;

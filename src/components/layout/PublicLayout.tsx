@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
 import { usePortal, useCartTotal } from "@/lib/portal-state";
+import type { PlatformUser } from "@/lib/data";
+import { createAccount, sendEmailCode, signInWithPassword, verifyEmailCode } from "@/lib/auth-session";
 import { useTheme } from "@/hooks/use-theme";
 import captionBlack from "@/assets/caption-beauty-black.png";
 import captionWhite from "@/assets/caption-beauty-white.png";
@@ -190,10 +192,13 @@ const REG_COUNTRIES = [
 ];
 
 function AccountPanelBody({ onClose }: { onClose: () => void }) {
-  const { state, signIn, signOut, registerUser } = usePortal();
+  const { state, startSession, signOut, updateUser } = usePortal();
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "register">("signin");
   const [email, setEmail] = useState("");
+  const awaitingCode = mode === "register" && codeSentTo !== "" && codeSentTo === email.trim().toLowerCase();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -351,17 +356,18 @@ function AccountPanelBody({ onClose }: { onClose: () => void }) {
       </div>
 
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
           if (mode === "signin") {
-            const success = signIn(email, `${firstName} ${lastName}`.trim() || undefined);
-            if (!success) {
-              setError("This email address is not registered. Please create an account first.");
-            } else {
-              onClose();
-              navigate({ to: "/FashionBattle/account", search: { tab: "dashboard" } });
+            try {
+              await startSession(await signInWithPassword(email, password));
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Sign-in failed. Please try again.");
+              return;
             }
+            onClose();
+            navigate({ to: "/FashionBattle/account", search: { tab: "dashboard" } });
           } else {
             // Mandatory checks
             if (
@@ -419,15 +425,31 @@ function AccountPanelBody({ onClose }: { onClose: () => void }) {
               return;
             }
 
-            registerUser({
-              email: email.trim(),
-              firstName: firstName.trim(),
-              lastName: lastName.trim(),
-              phone: `${phoneCode} ${phoneNumber.trim()}`,
-              gender,
-              dob,
-              country,
-            });
+            const signupEmail = email.trim().toLowerCase();
+            try {
+              if (codeSentTo !== signupEmail) {
+                await sendEmailCode(signupEmail, "SIGNUP");
+                setCodeSentTo(signupEmail);
+                return;
+              }
+              const verificationToken = await verifyEmailCode(signupEmail, emailCode.trim());
+              const session = await createAccount({
+                name: `${firstName.trim()} ${lastName.trim()}`,
+                email: signupEmail,
+                password,
+                verificationToken,
+              });
+              await startSession(session);
+              updateUser(session.user.userId, {
+                phone: `${phoneCode} ${phoneNumber.trim()}`,
+                gender,
+                dob,
+                country,
+              } as Partial<PlatformUser>);
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Your account could not be created. Please try again.");
+              return;
+            }
             onClose();
             navigate({ to: "/FashionBattle/account", search: { tab: "dashboard" } });
           }
@@ -671,13 +693,21 @@ function AccountPanelBody({ onClose }: { onClose: () => void }) {
           </label>
         )}
 
-        {error && <p className="text-[11px] text-rose-500">{error}</p>}
+        {awaitingCode && (
+          <div className="space-y-2">
+            <p className="text-[11px] text-muted-foreground" role="status">We emailed a 6-digit code to {codeSentTo}. Enter it to finish.</p>
+            <Field label="Email Code *" value={emailCode} onChange={setEmailCode} required />
+            <button type="button" onClick={() => { setCodeSentTo(""); setEmailCode(""); }} className="text-[11px] underline text-muted-foreground hover:text-accent">Get a new code</button>
+          </div>
+        )}
+
+        {error && <p className="text-[11px] text-rose-500" role="alert">{error}</p>}
 
         <button
           type="submit"
           className="w-full bg-accent text-white py-3 editorial-label hover:bg-accent/90 transition-colors"
         >
-          {mode === "signin" ? "Sign In" : "Create Account"}
+          {mode === "signin" ? "Sign In" : awaitingCode ? "Create Account" : "Email Me a Code"}
         </button>
       </form>
 

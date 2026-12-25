@@ -5,7 +5,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { ArrowLeft, Mail, Lock, CheckCircle2, ShieldCheck, X, AlertCircle, ShieldAlert, Clock, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import { BACKEND_URL } from "@/lib/config";
+import { apiPost, verifyEmailCode } from "@/lib/auth-session";
 import { z } from "zod";
 
 const forgotPasswordSearchSchema = z.object({
@@ -39,6 +39,7 @@ function ShopForgotPasswordPage() {
   // OTP Modal & Floating Alert states
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otp, setOtp] = useState("");
+  const [verificationToken, setVerificationToken] = useState("");
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpStatus, setOtpStatus] = useState<"idle" | "success" | "invalid" | "expired">("idle");
@@ -68,15 +69,7 @@ function ShopForgotPasswordPage() {
     setError(null);
     setIsSendingOtp(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/api/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Failed to send reset link");
-      }
+      await apiPost("/api/auth/forgot-password", { email });
       setOtp("");
       setOtpStatus("idle");
       setOtpMessage("");
@@ -97,13 +90,7 @@ function ShopForgotPasswordPage() {
     setOtpStatus("idle");
     setOtpMessage("");
     try {
-      const res = await fetch(`${BACKEND_URL}/api/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Failed to resend OTP");
+      await apiPost("/api/auth/forgot-password", { email });
       setResendCountdown(30);
       toast.success("OTP resent successfully!");
     } catch (err: any) {
@@ -123,20 +110,7 @@ function ShopForgotPasswordPage() {
     }
     setIsVerifyingOtp(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/api/auth/verify-otp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.message && data.message.toLowerCase().includes("expired")) {
-          setOtpStatus("expired");
-        } else {
-          setOtpStatus("invalid");
-        }
-        throw new Error(data.message || "Invalid OTP");
-      }
+      setVerificationToken(await verifyEmailCode(email, otp));
       setOtpStatus("success");
       setTimeout(() => {
         setShowOtpModal(false);
@@ -144,6 +118,7 @@ function ShopForgotPasswordPage() {
       }, 1500);
       toast.success("OTP verified. Please reset your password.");
     } catch (err: any) {
+      setOtpStatus(err.message.toLowerCase().includes("expired") ? "expired" : "invalid");
       setOtpMessage(err.message);
     } finally {
       setIsVerifyingOtp(false);
@@ -185,13 +160,7 @@ function ShopForgotPasswordPage() {
 
     setIsResetting(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/api/auth/reset-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, confirmPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Password reset failed");
+      await apiPost("/api/auth/reset-password", { email, password, confirmPassword, verificationToken });
 
       setSuccess(true);
       toast.success("Password updated successfully.");

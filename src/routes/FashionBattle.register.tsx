@@ -4,6 +4,8 @@ import { PublicLayout } from "@/components/layout/PublicLayout";
 import { FadeUp } from "@/components/motion/Reveal";
 import { HERO_IMAGES } from "@/lib/data";
 import { useAppStore } from "@/lib/portal-state";
+import type { PlatformUser } from "@/lib/data";
+import { createAccount, sendEmailCode, verifyEmailCode } from "@/lib/auth-session";
 import { Calendar, Eye, EyeOff, Search, ChevronDown } from "lucide-react";
 
 export const Route = createFileRoute("/FashionBattle/register")({
@@ -47,7 +49,9 @@ const ALL_COUNTRIES = [
 ];
 
 function RegisterPage() {
-  const { registerUser } = useAppStore();
+  const { startSession, updateUser } = useAppStore();
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [emailCode, setEmailCode] = useState("");
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -139,7 +143,9 @@ function RegisterPage() {
     }
   };
 
-  const submit = (e: React.FormEvent) => {
+  const awaitingCode = codeSentTo !== "" && codeSentTo === form.email.trim().toLowerCase();
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -233,15 +239,31 @@ function RegisterPage() {
 
     const fullPhone = `${form.phoneCode} ${form.phoneNumber.trim()}`;
 
-    registerUser({
-      firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
-      email: form.email.trim(),
-      phone: fullPhone,
-      gender: form.gender,
-      dob: form.dob,
-      country: form.country,
-    });
+    const signupEmail = form.email.trim().toLowerCase();
+    try {
+      if (codeSentTo !== signupEmail) {
+        await sendEmailCode(signupEmail, "SIGNUP");
+        setCodeSentTo(signupEmail);
+        return;
+      }
+      const verificationToken = await verifyEmailCode(signupEmail, emailCode.trim());
+      const session = await createAccount({
+        name: `${form.firstName.trim()} ${form.lastName.trim()}`,
+        email: signupEmail,
+        password: form.password,
+        verificationToken,
+      });
+      await startSession(session);
+      updateUser(session.user.userId, {
+        phone: fullPhone,
+        gender: form.gender,
+        dob: form.dob,
+        country: form.country,
+      } as Partial<PlatformUser>);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your account could not be created. Please try again.");
+      return;
+    }
 
     const redirectContestId = sessionStorage.getItem("apply:redirectContestId");
     if (redirectContestId) {
@@ -540,9 +562,17 @@ function RegisterPage() {
                 <span>I agree to the ReeVibes editorial terms and confirm I am 18 or older.</span>
               </label>
 
-              {error && <p className="text-xs text-rose-500">{error}</p>}
+              {awaitingCode && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground" role="status">We emailed a 6-digit code to {codeSentTo}. Enter it to finish.</p>
+                  <Field label="Email Code *" value={emailCode} onChange={e => setEmailCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required />
+                  <button type="button" onClick={() => { setCodeSentTo(""); setEmailCode(""); }} className="text-xs underline text-muted-foreground hover:text-accent">Get a new code</button>
+                </div>
+              )}
+
+              {error && <p className="text-xs text-rose-500" role="alert">{error}</p>}
               
-              <button type="submit" className="w-full bg-foreground text-background py-4 editorial-label hover:bg-accent hover:text-white transition-colors">Create Account</button>
+              <button type="submit" className="w-full bg-foreground text-background py-4 editorial-label hover:bg-accent hover:text-white transition-colors">{awaitingCode ? "Create Account" : "Email Me a Code"}</button>
               
               <p className="text-xs text-muted-foreground text-center">Already a member? <Link to="/FashionBattle/login" className="hover:text-accent">Sign in</Link></p>
             </form>

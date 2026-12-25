@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/cart_item.dart';
 import '../services/cache_service.dart';
-import '../services/supabase_service.dart';
+import '../services/session_store.dart';
 import '../services/api_service.dart';
 
 /// Repository for handling Cart Operations, Local Disk Persistence, and Backend Sync.
@@ -14,15 +14,16 @@ class CartRepository {
 
   Future<List<CartItem>> loadCart() async {
     try {
-      final user = SupabaseService.instance.currentUser;
-      if (user == null) {
+      await SessionStore.instance.load();
+      final userId = SessionStore.instance.userId;
+      if (userId == null) {
         // Guest user: clear local cache and return empty cart
         await CacheService.instance.deleteKey(_cartCacheKey);
         return [];
       }
 
       // 1. Fetch user's saved cart from backend
-      final cust = await ApiService.instance.fetchCustomer(user.id);
+      final cust = await ApiService.instance.fetchCustomer(userId);
       if (cust != null && cust['cart'] != null && cust['cart'].toString().isNotEmpty) {
         try {
           final decoded = jsonDecode(cust['cart'].toString());
@@ -50,12 +51,10 @@ class CartRepository {
       final jsonList = items.map((i) => i.toJson()).toList();
       await CacheService.instance.putJson(_cartCacheKey, jsonList);
 
-      final user = SupabaseService.instance.currentUser;
-      if (user != null) {
-        final targetId = 'USR-${user.id}';
+      final userId = SessionStore.instance.userId;
+      if (userId != null) {
         await ApiService.instance.syncCustomerRecord({
-          'id': targetId,
-          'email': user.email ?? '',
+          'id': userId,
           'cart': jsonEncode(jsonList),
         });
       }
@@ -66,12 +65,10 @@ class CartRepository {
 
   Future<void> clearCart() async {
     await CacheService.instance.deleteKey(_cartCacheKey);
-    final user = SupabaseService.instance.currentUser;
-    if (user != null) {
-      final targetId = 'USR-${user.id}';
+    final userId = SessionStore.instance.userId;
+    if (userId != null) {
       await ApiService.instance.syncCustomerRecord({
-        'id': targetId,
-        'email': user.email ?? '',
+        'id': userId,
         'cart': '[]',
       });
     }

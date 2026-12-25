@@ -181,7 +181,7 @@ function UsersPage() {
 
   const remove = (u: PlatformUser) => {
     if (!confirm(`Delete ${u.firstName} ${u.lastName}?`)) return;
-    deleteUser(u.id);
+    deleteUser(u.id).catch((error: Error) => alert(error.message));
   };
 
   return (

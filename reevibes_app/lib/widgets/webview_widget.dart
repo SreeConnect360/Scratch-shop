@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../config/app_config.dart';
+import '../services/api_service.dart';
 import '../services/haptic_service.dart';
 import '../services/download_service.dart';
 import '../services/supabase_service.dart';
@@ -166,62 +168,42 @@ class ReeVibesWebViewState extends State<ReeVibesWebView> {
     widget.onControllerCreated?.call(_controller);
   }
 
+  /// Hands the backend session to the website, which loads the customer from it.
+  Future<void> _openWebsiteSession(String token) async {
+    final current = Uri.tryParse(await _controller.currentUrl() ?? '');
+    final website = Uri.parse(AppConfig.websiteUrl);
+    if (current == null || current.scheme != 'https' ||
+        (current.host != website.host && current.host != 'www.${website.host}')) {
+      throw StateError('The session can only be given to the ReeVibes website.');
+    }
+    await _controller.runJavaScript('''
+      (function() {
+        localStorage.setItem('reevibes_session_token', ${jsonEncode(token)});
+        var key = 'reevibes:portal:v3';
+        var data = JSON.parse(localStorage.getItem(key) || '{}');
+        data.user = null;
+        localStorage.setItem(key, JSON.stringify(data));
+        window.location.href = '/';
+      })();
+    ''');
+  }
+
   Future<void> _performNativeGoogleSignIn() async {
     try {
-      final response = await SupabaseService.instance.signInWithGoogleNative();
-      if (response != null && response['email'] != null) {
-        await HapticService.instance.success();
-
-        final email = (response['email'] ?? '').toString().replaceAll("'", "\\'");
-        final name = (response['name'] ?? 'ReeVibes Member').toString().replaceAll("'", "\\'");
-        final avatar = (response['avatar'] ?? '').toString().replaceAll("'", "\\'");
-        final id = (response['id'] ?? '').toString().replaceAll("'", "\\'");
-
-        final injectJs = '''
-          (function() {
-            try {
-              var key = 'reevibes:portal:v3';
-              var raw = localStorage.getItem(key);
-              var data = raw ? JSON.parse(raw) : {};
-              var nameStr = '$name';
-              var nameParts = nameStr.trim().split(/\\s+/);
-              var firstName = nameParts[0] || 'Member';
-              var lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'Customer';
-              var userObj = {
-                id: '$id',
-                firstName: firstName,
-                lastName: lastName,
-                email: '$email',
-                avatar: '$avatar',
-                roles: ['General']
-              };
-              data.currentUser = userObj;
-              if (!Array.isArray(data.users)) data.users = [];
-              var idx = data.users.findIndex(function(u) { return u.email && u.email.toLowerCase() === '$email'.toLowerCase(); });
-              if (idx >= 0) {
-                data.users[idx] = userObj;
-              } else {
-                data.users.push(userObj);
-              }
-              localStorage.setItem(key, JSON.stringify(data));
-              window.dispatchEvent(new Event('storage'));
-            } catch(e) {
-              console.error('Portal session injection error:', e);
-            }
-            window.location.href = '${AppConfig.websiteUrl}/';
-          })();
-        ''';
-
-        await _controller.runJavaScript(injectJs);
-        return;
-      }
+      final accessToken = await SupabaseService.instance.signInWithGoogleNative();
+      if (accessToken == null) return; // The customer closed the account picker.
+      final session = await ApiService.instance.signInWithSupabaseToken(accessToken);
+      if (session['success'] != true) throw Exception(session['message']);
+      await _openWebsiteSession(session['token'] as String);
+      await HapticService.instance.success();
+      return;
     } catch (e) {
       debugPrint('Google Sign-In trigger error: $e');
     }
 
     // Fallback: Open Google / Gmail account selector tab in external browser
     try {
-      final oauthUrl = '${AppConfig.websiteUrl}/_shop.login';
+      final oauthUrl = '${AppConfig.websiteUrl}/login';
       final uri = Uri.parse(oauthUrl);
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);

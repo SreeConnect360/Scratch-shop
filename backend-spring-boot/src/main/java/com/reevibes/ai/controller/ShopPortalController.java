@@ -2,12 +2,22 @@ package com.reevibes.ai.controller;
 
 import com.reevibes.ai.model.*;
 import com.reevibes.ai.repository.*;
+import com.reevibes.ai.security.ApiException;
+import com.reevibes.ai.security.AuthTokenService;
+import com.reevibes.ai.security.SessionPrincipal;
+import com.reevibes.ai.security.Signatures;
+import com.reevibes.ai.service.AccountService;
+import com.reevibes.ai.service.CheckoutService;
+import com.reevibes.ai.service.RazorpayClient;
 import com.reevibes.ai.service.SyncService;
+import com.reevibes.ai.service.WalletLedgerService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,6 +47,11 @@ public class ShopPortalController {
     private final SyncService syncService;
     private final com.reevibes.ai.service.ShiprocketService shiprocketService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private final CheckoutService checkoutService;
+    private final WalletLedgerService walletService;
+    private final RazorpayClient razorpayClient;
+    private final AccountService accountService;
+    private final AuthTokenService authTokenService;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
     private final org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
 
@@ -54,7 +69,12 @@ public class ShopPortalController {
             AdminProductCatalogRepository adminProductCatalogRepository,
             SyncService syncService,
             com.reevibes.ai.service.ShiprocketService shiprocketService,
-            org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
+            org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
+            CheckoutService checkoutService,
+            WalletLedgerService walletService,
+            RazorpayClient razorpayClient,
+            AccountService accountService,
+            AuthTokenService authTokenService) {
         this.bucketRepository = bucketRepository;
         this.userRepository = userRepository;
         this.authUserRepository = authUserRepository;
@@ -69,18 +89,17 @@ public class ShopPortalController {
         this.syncService = syncService;
         this.shiprocketService = shiprocketService;
         this.jdbcTemplate = jdbcTemplate;
+        this.checkoutService = checkoutService;
+        this.walletService = walletService;
+        this.razorpayClient = razorpayClient;
+        this.accountService = accountService;
+        this.authTokenService = authTokenService;
     }
 
-    @org.springframework.beans.factory.annotation.Value("${razorpay.key.id:}")
-    private String razorpayKeyId;
-
-    @org.springframework.beans.factory.annotation.Value("${razorpay.key.secret:}")
-    private String razorpayKeySecret;
-
-    @org.springframework.beans.factory.annotation.Value("${shiprocket.webhook.token:reevibes_ship_webhook_sec_892374923}")
+    @org.springframework.beans.factory.annotation.Value("${shiprocket.webhook.token}")
     private String shiprocketWebhookToken;
 
-    @org.springframework.beans.factory.annotation.Value("${razorpay.webhook.secret:reevibes_rzp_webhook_sec_2026}")
+    @org.springframework.beans.factory.annotation.Value("${razorpay.webhook.secret}")
     private String razorpayWebhookSecret;
 
     @GetMapping("/sync/version")
@@ -164,9 +183,16 @@ public class ShopPortalController {
     }
 
     // --- CUSTOMERS / PLATFORM USERS ---
+    private static final java.util.Set<String> ADMIN_ONLY_CUSTOMER_FIELDS =
+            java.util.Set.of("email", "status", "roles", "walletBalance");
+
     @GetMapping("/customers")
     @Transactional
-    public ResponseEntity<List<PlatformUser>> getCustomers() {
+    public ResponseEntity<List<PlatformUser>> getCustomers(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal) {
+        if (!principal.admin()) {
+            return ResponseEntity.ok(userRepository.findById(principal.userId()).stream().toList());
+        }
         List<User> authUsers = authUserRepository.findAll();
         List<PlatformUser> platformUsers = userRepository.findAll();
         
@@ -216,7 +242,13 @@ public class ShopPortalController {
 
     @PostMapping("/customers")
     @Transactional
-    public ResponseEntity<PlatformUser> createCustomer(@RequestBody PlatformUser user) {
+    public ResponseEntity<PlatformUser> createCustomer(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody PlatformUser user) {
+        if (!principal.admin()) {
+            // The account was created at sign-in; callers only get their own back.
+            return ResponseEntity.of(userRepository.findById(principal.userId()));
+        }
         PlatformUser existing = userRepository.findByEmailIgnoreCase(user.getEmail()).orElse(null);
         if (existing != null) {
             return ResponseEntity.ok(existing);
@@ -231,7 +263,13 @@ public class ShopPortalController {
 
     @PutMapping("/customers/{id}")
     @Transactional
-    public ResponseEntity<PlatformUser> updateCustomer(@PathVariable String id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<PlatformUser> updateCustomer(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @PathVariable String id, @RequestBody Map<String, Object> requestBody) {
+        Map<String, Object> body = new HashMap<>(requestBody);
+        if (!principal.admin()) {
+            body.keySet().removeAll(ADMIN_ONLY_CUSTOMER_FIELDS);
+        }
         PlatformUser user = userRepository.findById(id).orElse(null);
         if (user == null && body.containsKey("email")) {
             user = userRepository.findByEmailIgnoreCase(safeParseString(body.get("email"))).orElse(null);
@@ -278,42 +316,22 @@ public class ShopPortalController {
     }
 
     @PutMapping("/customers/change-email")
-    @Transactional
-    public ResponseEntity<PlatformUser> changeCustomerEmail(@RequestBody Map<String, String> body) {
-        String oldEmail = body.get("oldEmail");
-        String newEmail = body.get("newEmail");
-        if (oldEmail == null || newEmail == null || oldEmail.isEmpty() || newEmail.isEmpty()) {
-            return ResponseEntity.badRequest().build();
+    public ResponseEntity<PlatformUser> changeCustomerEmail(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody Map<String, String> body) {
+        String newEmail = AccountService.normalizeEmail(body.get("newEmail"));
+        if (!authTokenService.consumeEmailProof(newEmail, body.get("verificationToken"))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Please verify the code sent to your new email first.");
         }
-
-        PlatformUser user = userRepository.findByEmailIgnoreCase(oldEmail).orElse(null);
-        if (user == null) {
-            user = userRepository.findByEmailIgnoreCase(newEmail).orElse(null);
-        }
-        if (user == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        user.setEmail(newEmail.toLowerCase());
-        PlatformUser saved = userRepository.save(user);
-
-        // Preserve all past order activities linked to old email
-        List<ShopOrder> orders = orderRepository.findAll();
-        for (ShopOrder o : orders) {
-            if (oldEmail.equalsIgnoreCase(o.getUserId())) {
-                o.setUserId(newEmail.toLowerCase());
-                orderRepository.save(o);
-            }
-        }
-
+        accountService.changeEmail(principal.userId(), principal.email(), newEmail);
         syncService.bumpVersion();
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.of(userRepository.findById(principal.userId()));
     }
 
     @DeleteMapping("/customers/{id}")
     @Transactional
     public ResponseEntity<?> deleteCustomer(@PathVariable String id) {
-        userRepository.deleteById(id);
+        accountService.delete(id);
         syncService.bumpVersion();
         return ResponseEntity.ok(Map.of("message", "Customer deleted successfully"));
     }
@@ -587,25 +605,57 @@ public class ShopPortalController {
 
     // --- REVIEWS ---
     @GetMapping("/reviews")
-    public ResponseEntity<List<ProductReview>> getReviews() {
-        return ResponseEntity.ok(reviewRepository.findAll());
+    public ResponseEntity<List<Map<String, Object>>> getReviews(
+            @RequestAttribute(name = SessionPrincipal.REQUEST_ATTRIBUTE, required = false) SessionPrincipal principal) {
+        boolean admin = principal != null && principal.admin();
+        return ResponseEntity.ok(reviewRepository.findAll().stream()
+                .filter(r -> admin || "Approved".equalsIgnoreCase(r.getStatus()))
+                .map(r -> reviewView(r, admin))
+                .toList());
+    }
+
+    private static Map<String, Object> reviewView(ProductReview review, boolean admin) {
+        Map<String, Object> view = new HashMap<>();
+        view.put("id", review.getId());
+        view.put("productId", review.getProductId());
+        view.put("userName", review.getUserName());
+        view.put("productName", review.getProductName());
+        view.put("productImage", review.getProductImage());
+        view.put("rating", review.getRating());
+        view.put("comment", review.getComment());
+        view.put("images", review.getImages());
+        view.put("videos", review.getVideos());
+        view.put("reviewDate", review.getReviewDate());
+        view.put("status", review.getStatus());
+        if (admin) {
+            view.put("userId", review.getUserId());
+            view.put("userEmail", review.getUserEmail());
+            view.put("orderId", review.getOrderId());
+        }
+        return view;
     }
 
     @GetMapping("/reviews/product/{productId}")
-    public ResponseEntity<List<ProductReview>> getProductReviews(@PathVariable String productId) {
-        List<ProductReview> reviews = reviewRepository.findByProductId(productId);
-        List<ProductReview> approved = reviews.stream()
+    public ResponseEntity<List<Map<String, Object>>> getProductReviews(@PathVariable String productId) {
+        return ResponseEntity.ok(reviewRepository.findByProductId(productId).stream()
                 .filter(r -> "Approved".equalsIgnoreCase(r.getStatus()))
-                .toList();
-        return ResponseEntity.ok(approved);
+                .map(r -> reviewView(r, false))
+                .toList());
     }
 
     @PostMapping("/reviews")
     @Transactional
-    public ResponseEntity<ProductReview> createReview(@RequestBody ProductReview review) {
-        if (review.getId() == null || review.getId().isEmpty()) {
-            review.setId("REV-" + System.currentTimeMillis());
+    public ResponseEntity<ProductReview> createReview(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody ProductReview review) {
+        if (review.getId() == null || review.getId().isEmpty() || reviewRepository.existsById(review.getId())) {
+            review.setId("REV-" + java.util.UUID.randomUUID());
         }
+        if (review.getRating() == null || review.getRating() < 1 || review.getRating() > 5) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A rating must be between 1 and 5.");
+        }
+        review.setUserId(principal.userId());
+        review.setUserEmail(principal.email());
         if (review.getReviewDate() == null || review.getReviewDate().isEmpty()) {
             review.setReviewDate(new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
         }
@@ -640,46 +690,21 @@ public class ShopPortalController {
     }
 
     // --- RAZORPAY ORDERS API ---
+    private static final int MIN_PAYMENT_PAISE = 100;
 
     private org.springframework.http.HttpHeaders getRazorpayAuthHeaders() {
-        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        String key = (razorpayKeyId != null && !razorpayKeyId.isEmpty()) ? razorpayKeyId : "rzp_live_TD6rmV4Xstddju";
-        String secret = (razorpayKeySecret != null && !razorpayKeySecret.isEmpty()) ? razorpayKeySecret : "JjnPzWZTaeBWiYGfW7Lees6Y";
-        String auth = key + ":" + secret;
-        byte[] encodedAuth = java.util.Base64.getEncoder().encode(auth.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        headers.set("Authorization", "Basic " + new String(encodedAuth));
-        return headers;
+        return razorpayClient.authHeaders();
     }
 
-    private boolean verifyRazorpaySignature(String orderId, String paymentId, String signature) {
-        if (signature == null || signature.isEmpty()) return false;
-        try {
-            String secret = (razorpayKeySecret != null && !razorpayKeySecret.isEmpty()) ? razorpayKeySecret : "JjnPzWZTaeBWiYGfW7Lees6Y";
-            String data = orderId + "|" + paymentId;
-            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
-            javax.crypto.spec.SecretKeySpec secretKey = new javax.crypto.spec.SecretKeySpec(
-                    secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
-            mac.init(secretKey);
-            byte[] hash = mac.doFinal(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
-                hexString.append(hex);
-            }
-            return hexString.toString().equalsIgnoreCase(signature);
-        } catch (Exception e) {
-            System.err.println("Razorpay signature verification exception: " + e.getMessage());
-            return false;
-        }
-    }
+
 
     @PostMapping({"/create-order", "/razorpay/orders", "/v1/orders"})
     public ResponseEntity<Map<String, Object>> createRazorpayOrder(@RequestBody Map<String, Object> body) {
         try {
             int amount = safeParseInt(body.get("amount"));
-            if (amount <= 0) amount = 100000;
+            if (amount < MIN_PAYMENT_PAISE) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "A payment amount is required.");
+            }
             String currency = body.containsKey("currency") ? String.valueOf(body.get("currency")) : "INR";
             String receipt = body.containsKey("receipt") ? String.valueOf(body.get("receipt")) : "rcpt_" + System.currentTimeMillis();
 
@@ -700,25 +725,11 @@ public class ShopPortalController {
                 resBody.put("order_id", resBody.get("id"));
                 return ResponseEntity.ok(resBody);
             }
-        } catch (Exception e) {
+        } catch (org.springframework.web.client.RestClientException e) {
             System.err.println("Razorpay API create order error: " + e.getMessage());
         }
-
-        // Fallback response if offline or sandbox
-        String fallbackId = "order_" + System.currentTimeMillis();
-        Map<String, Object> fallbackRes = new HashMap<>();
-        fallbackRes.put("id", fallbackId);
-        fallbackRes.put("order_id", fallbackId);
-        fallbackRes.put("entity", "order");
-        fallbackRes.put("amount", body.getOrDefault("amount", 100000));
-        fallbackRes.put("amount_paid", 0);
-        fallbackRes.put("amount_due", body.getOrDefault("amount", 100000));
-        fallbackRes.put("currency", body.getOrDefault("currency", "INR"));
-        fallbackRes.put("receipt", body.getOrDefault("receipt", "rcpt_" + System.currentTimeMillis()));
-        fallbackRes.put("status", "created");
-        fallbackRes.put("attempts", 0);
-        fallbackRes.put("created_at", System.currentTimeMillis() / 1000);
-        return ResponseEntity.ok(fallbackRes);
+        // Never invent an order here: checkout must stop when the gateway cannot take the payment.
+        throw new ApiException(HttpStatus.BAD_GATEWAY, "The payment gateway is unavailable. Please try again.");
     }
 
     @GetMapping({"/razorpay/orders", "/v1/orders"})
@@ -796,63 +807,75 @@ public class ShopPortalController {
 
     // --- ORDERS TRACKER ---
     @GetMapping("/orders")
-    public ResponseEntity<List<ShopOrder>> getOrders() {
-        return ResponseEntity.ok(orderRepository.findAll());
+    public ResponseEntity<List<ShopOrder>> getOrders(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal) {
+        return ResponseEntity.ok(principal.admin()
+                ? orderRepository.findAll()
+                : orderRepository.findByUserIdOrderByOrderDateDesc(principal.userId()));
     }
 
     @PostMapping("/orders")
-    @Transactional
-    public ResponseEntity<ShopOrder> createOrder(@RequestBody ShopOrder order) {
-        if (order.getId() == null || order.getId().isEmpty()) {
-            order.setId("ORD-" + (int)(1000 + Math.random() * 9000));
-        }
-        if (order.getOrderDate() == null) {
-            order.setOrderDate(LocalDateTime.now());
-        }
-        if (order.getStatus() == null || order.getStatus().isEmpty()) {
-            order.setStatus("Processing");
-        }
+    public ResponseEntity<ShopOrder> createOrder(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody Map<String, Object> body) {
+        ShopOrder request = new ShopOrder();
+        request.setItemsJson(textOf(body.get("itemsJson")));
+        request.setAddress(textOf(body.get("address")));
+        request.setTotal(rupeesOf(body.get("total")));
+        request.setPaymentMethod(textOf(body.get("paymentMethod")));
+        request.setWalletAmountUsed(rupeesOf(body.get("walletAmountUsed")));
+        // Older app versions send only the total; the whole of it is then due online.
+        request.setRazorpayAmountPaid(body.get("razorpayAmountPaid") != null
+                ? rupeesOf(body.get("razorpayAmountPaid"))
+                : request.getTotal().subtract(request.getWalletAmountUsed()));
+        request.setRazorpayOrderId(textOf(body.get("razorpayOrderId")));
+        request.setRazorpayPaymentId(textOf(body.get("razorpayPaymentId")));
+        request.setRazorpaySignature(textOf(body.get("razorpaySignature")));
 
-        // Deduct ordered item quantities from vendor product stock
-        if (order.getItemsJson() != null && !order.getItemsJson().isEmpty()) {
-            try {
-                List<?> itemsList = objectMapper.readValue(order.getItemsJson(), List.class);
-                for (Object itemObj : itemsList) {
-                    if (itemObj instanceof Map) {
-                        Map<String, Object> itemMap = (Map<String, Object>) itemObj;
-                        String productId = String.valueOf(itemMap.get("productId"));
-                        int qty = safeParseInt(itemMap.get("qty"));
-                        if (qty <= 0) qty = 1;
-                        
-                        VendorProduct vp = vendorProductRepository.findById(productId).orElse(null);
-                        if (vp != null) {
-                            int currentStock = vp.getUnits() != null ? vp.getUnits() : 100;
-                            int newStock = Math.max(0, currentStock - qty);
-                            vp.setUnits(newStock);
-                            vendorProductRepository.save(vp);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("Failed to deduct product stock on order creation: " + e.getMessage());
-            }
+        ShopOrder order = checkoutService.place(principal.userId(), request, textOf(body.get("appliedCoupon")));
+        if (order.getShiprocketOrderId() == null) {
+            order = registerShipment(order);
         }
-
-        // Create order in Shiprocket platform
-        try {
-            Map<String, String> srDetails = shiprocketService.createShiprocketOrder(order);
-            if (srDetails != null) {
-                if (srDetails.containsKey("order_id")) order.setShiprocketOrderId(srDetails.get("order_id"));
-                if (srDetails.containsKey("shipment_id")) order.setShiprocketShipmentId(srDetails.get("shipment_id"));
-                if (srDetails.containsKey("pickup_location")) order.setPickupLocation(srDetails.get("pickup_location"));
-            }
-        } catch (Exception e) {
-            System.err.println("Failed to create Shiprocket shipment on order creation: " + e.getMessage());
-        }
-
-        ShopOrder saved = orderRepository.save(order);
         syncService.bumpVersion();
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(order);
+    }
+
+    private ShopOrder registerShipment(ShopOrder order) {
+        try {
+            Map<String, String> details = shiprocketService.createShiprocketOrder(order);
+            if (details == null) {
+                return order;
+            }
+            if (details.containsKey("order_id")) order.setShiprocketOrderId(details.get("order_id"));
+            if (details.containsKey("shipment_id")) order.setShiprocketShipmentId(details.get("shipment_id"));
+            if (details.containsKey("pickup_location")) order.setPickupLocation(details.get("pickup_location"));
+            return orderRepository.save(order);
+        } catch (Exception e) {
+            // The paid order is already saved; the store can accept it and create the shipment later.
+            System.err.println("Failed to create Shiprocket shipment on order creation: " + e.getMessage());
+            return order;
+        }
+    }
+
+    private static String textOf(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static BigDecimal rupeesOf(Object value) {
+        try {
+            return value == null ? BigDecimal.ZERO : new BigDecimal(value.toString());
+        } catch (NumberFormatException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "An amount in the order is not a number.");
+        }
+    }
+
+    @PostMapping("/wallet/redeem")
+    public ResponseEntity<Map<String, Object>> redeemWalletCode(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody Map<String, String> body) {
+        WalletLedgerService.Redemption redemption = walletService.redeem(principal.userId(), body.get("code"));
+        syncService.bumpVersion();
+        return ResponseEntity.ok(Map.of("amount", redemption.amount(), "walletBalance", redemption.balance()));
     }
 
     private void recordStatusChange(ShopOrder order, String newStatus, String source, String comments) {
@@ -940,62 +963,15 @@ public class ShopPortalController {
         return currentStatus != null ? currentStatus : "Pending Approval";
     }
 
-    private ShopOrder getOrHydrateOrder(String id) {
-        return orderRepository.findById(id).orElseGet(() -> {
-            try {
-                String supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvZmhjamVkbXZpd3p5c2lwbWF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDAzNjYxNjIsImV4cCI6MjA1NTk0MjE2Mn0.lTz9_1EaU-jHqQG9Yw0m8u2n7n0Y4X1Z0Y4X1Z0Y4X1";
-                String supabaseUrl = "https://rofhcjedmviwzysipmav.supabase.co/rest/v1/shop_orders?id=eq." + id + "&select=*";
-                org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
-                headers.set("apikey", supabaseKey);
-                headers.set("Authorization", "Bearer " + supabaseKey);
-                org.springframework.http.HttpEntity<Void> entity = new org.springframework.http.HttpEntity<>(headers);
-                ResponseEntity<List> res = restTemplate.exchange(supabaseUrl, org.springframework.http.HttpMethod.GET, entity, List.class);
-                if (res.getStatusCode().is2xxSuccessful() && res.getBody() != null && !res.getBody().isEmpty()) {
-                    Map<String, Object> row = (Map<String, Object>) res.getBody().get(0);
-                    ShopOrder order = new ShopOrder();
-                    order.setId(id);
-                    order.setUserId(String.valueOf(row.getOrDefault("user_id", "GUEST")));
-                    order.setTotal(row.get("total") != null ? new java.math.BigDecimal(String.valueOf(row.get("total"))) : java.math.BigDecimal.ZERO);
-                    order.setStatus(String.valueOf(row.getOrDefault("status", "Processing")));
-                    order.setAddress(String.valueOf(row.getOrDefault("address", "India")));
-                    order.setPaymentStatus(String.valueOf(row.getOrDefault("payment_status", "Paid")));
-                    order.setPaymentMethod(String.valueOf(row.getOrDefault("payment_method", "Razorpay Gateway")));
-                    if (row.get("items_json") != null) {
-                        order.setItemsJson(String.valueOf(row.get("items_json")));
-                    } else if (row.get("items") != null) {
-                        order.setItemsJson(objectMapper.writeValueAsString(row.get("items")));
-                    }
-                    if (row.get("tracking_number") != null) order.setTrackingNumber(String.valueOf(row.get("tracking_number")));
-                    if (row.get("awb_code") != null) order.setAwbCode(String.valueOf(row.get("awb_code")));
-                    if (row.get("courier_partner") != null) order.setCourierPartner(String.valueOf(row.get("courier_partner")));
-                    if (row.get("estimated_delivery_date") != null) order.setEstimatedDeliveryDate(String.valueOf(row.get("estimated_delivery_date")));
-                    if (row.get("shiprocket_order_id") != null) order.setShiprocketOrderId(String.valueOf(row.get("shiprocket_order_id")));
-                    if (row.get("shiprocket_shipment_id") != null) order.setShiprocketShipmentId(String.valueOf(row.get("shiprocket_shipment_id")));
-                    if (row.get("label_url") != null) order.setLabelUrl(String.valueOf(row.get("label_url")));
-                    if (row.get("invoice_url") != null) order.setInvoiceUrl(String.valueOf(row.get("invoice_url")));
-                    if (row.get("manifest_url") != null) order.setManifestUrl(String.valueOf(row.get("manifest_url")));
-                    return orderRepository.save(order);
-                }
-            } catch (Exception ex) {
-                System.err.println("Could not hydrate order " + id + " from Supabase: " + ex.getMessage());
-            }
-
-            // Shell order fallback so admin pipeline never crashes
-            ShopOrder shell = new ShopOrder();
-            shell.setId(id);
-            shell.setUserId("CUSTOMER");
-            shell.setTotal(java.math.BigDecimal.valueOf(1500));
-            shell.setStatus("Processing");
-            shell.setAddress("Customer Delivery Address, India - 560038");
-            shell.setItemsJson("[]");
-            return orderRepository.save(shell);
-        });
+    private ShopOrder getOrder(String id) {
+        return orderRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found."));
     }
 
     @PostMapping("/orders/{id}/accept")
     @Transactional
     public ResponseEntity<?> acceptOrder(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         recordStatusChange(order, "Accepted", "Admin", "Order accepted by merchant.");
         
@@ -1037,7 +1013,7 @@ public class ShopPortalController {
 
     @GetMapping("/orders/{id}/serviceability")
     public ResponseEntity<Map<String, Object>> getOrderServiceability(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         String pincode = extractPincode(order.getAddress());
         Map<String, Object> quotes = shiprocketService.getCourierQuotes(pincode);
@@ -1067,7 +1043,7 @@ public class ShopPortalController {
     @PostMapping("/orders/{id}/assign-awb")
     @Transactional
     public ResponseEntity<?> assignAWB(@PathVariable String id, @RequestBody Map<String, Object> body) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         String courierId = String.valueOf(body.get("courier_id"));
         String courierName = body.containsKey("courier_name") ? String.valueOf(body.get("courier_name")) : "Shiprocket Partner";
@@ -1127,7 +1103,7 @@ public class ShopPortalController {
     @PostMapping("/orders/{id}/schedule-pickup")
     @Transactional
     public ResponseEntity<?> schedulePickup(@PathVariable String id, @RequestBody Map<String, Object> body) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         String pickupDate = String.valueOf(body.getOrDefault("pickup_date", 
                 new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date())));
@@ -1151,7 +1127,7 @@ public class ShopPortalController {
     @RequestMapping(value = "/orders/{id}/label", method = {RequestMethod.GET, RequestMethod.POST})
     @Transactional
     public ResponseEntity<Map<String, String>> getOrderLabel(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         if (order.getLabelUrl() != null && !order.getLabelUrl().isEmpty()) {
             return ResponseEntity.ok(Map.of("labelUrl", order.getLabelUrl()));
@@ -1186,7 +1162,7 @@ public class ShopPortalController {
     @RequestMapping(value = "/orders/{id}/invoice", method = {RequestMethod.GET, RequestMethod.POST})
     @Transactional
     public ResponseEntity<Map<String, String>> getOrderInvoice(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         if (order.getInvoiceUrl() != null && !order.getInvoiceUrl().isEmpty()) {
             return ResponseEntity.ok(Map.of("invoiceUrl", order.getInvoiceUrl()));
@@ -1221,7 +1197,7 @@ public class ShopPortalController {
     @RequestMapping(value = "/orders/{id}/manifest", method = {RequestMethod.GET, RequestMethod.POST})
     @Transactional
     public ResponseEntity<Map<String, String>> getOrderManifest(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         if (order.getManifestUrl() != null && !order.getManifestUrl().isEmpty()) {
             return ResponseEntity.ok(Map.of("manifestUrl", order.getManifestUrl()));
@@ -1256,7 +1232,7 @@ public class ShopPortalController {
     @PostMapping("/orders/{id}/track-shiprocket")
     @Transactional
     public ResponseEntity<ShopOrder> trackOrderShiprocket(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         
         // If order was created on Shiprocket, attempt to sync live AWB and courier assigned in Shiprocket portal
         if (order.getShiprocketOrderId() != null && !order.getShiprocketOrderId().isEmpty()) {
@@ -1345,31 +1321,36 @@ public class ShopPortalController {
         return ResponseEntity.ok(saved);
     }
 
+    /** Order details are typed by customers, so they are escaped before going into a page. */
+    private static String html(String value) {
+        return org.springframework.web.util.HtmlUtils.htmlEscape(value);
+    }
+
     @GetMapping(value = "/orders/{id}/print-label", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> printOrderLabelHtml(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
 
-        String html = "<html><head><title>Shiprocket Shipping Label - " + order.getId() + "</title>"
+        String page = "<html><head><title>Shiprocket Shipping Label - " + html(order.getId()) + "</title>"
             + "<style>body{font-family:Arial,sans-serif;padding:30px;max-width:600px;margin:auto;border:2px solid #000;}"
             + ".header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;}"
             + ".title{font-size:22px;font-weight:bold;}.barcode{font-family:monospace;font-size:24px;letter-spacing:4px;background:#eee;padding:8px;text-align:center;margin:15px 0;}"
             + ".box{border:1px solid #ccc;padding:12px;margin-bottom:12px;border-radius:4px;}"
             + "</style></head><body>"
             + "<div class='header'><div class='title'>SHIPROCKET EXPRESS</div><div>PREPAID</div></div>"
-            + "<div class='barcode'>||||||||||||||||||||||||||||||<br>" + (order.getTrackingNumber() != null ? order.getTrackingNumber() : "AWB-SR-" + order.getId()) + "</div>"
-            + "<div class='box'><strong>DELIVER TO:</strong><br>" + (order.getAddress() != null ? order.getAddress() : "Customer Address") + "</div>"
+            + "<div class='barcode'>||||||||||||||||||||||||||||||<br>" + (order.getTrackingNumber() != null ? html(order.getTrackingNumber()) : "AWB-SR-" + html(order.getId())) + "</div>"
+            + "<div class='box'><strong>DELIVER TO:</strong><br>" + (order.getAddress() != null ? html(order.getAddress()) : "Customer Address") + "</div>"
             + "<div class='box'><strong>SHIPPER:</strong> ReeVibes Luxury Fashion, Indiranagar, Bangalore, Karnataka - 560038</div>"
-            + "<div class='box'><strong>ORDER DETAILS:</strong><br>Order ID: " + order.getId() + "<br>Date: " + order.getOrderDate() + "<br>Total: ₹" + order.getTotal() + "</div>"
+            + "<div class='box'><strong>ORDER DETAILS:</strong><br>Order ID: " + html(order.getId()) + "<br>Date: " + order.getOrderDate() + "<br>Total: ₹" + order.getTotal() + "</div>"
             + "<script>window.onload = function() { window.print(); };</script>"
             + "</body></html>";
-        return ResponseEntity.ok(html);
+        return ResponseEntity.ok(page);
     }
 
     @GetMapping(value = "/orders/{id}/print-invoice", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> printOrderInvoiceHtml(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
 
-        String html = "<html><head><title>Tax Invoice - " + order.getId() + "</title>"
+        String page = "<html><head><title>Tax Invoice - " + html(order.getId()) + "</title>"
             + "<style>body{font-family:Arial,sans-serif;padding:40px;max-width:750px;margin:auto;}"
             + ".header{display:flex;justify-content:space-between;border-bottom:2px solid #333;padding-bottom:15px;}"
             + "table{width:100%;border-collapse:collapse;margin-top:20px;}"
@@ -1377,22 +1358,22 @@ public class ShopPortalController {
             + "th{background:#f4f4f4;}.right{text-align:right;}"
             + "</style></head><body>"
             + "<div class='header'><div><h2>REEVIBES PRIVATE LIMITED</h2><p>GSTIN: 29AAAAA0000A1Z5<br>Bangalore, Karnataka, India</p></div>"
-            + "<div><h2>TAX INVOICE</h2><p>Invoice No: INV-" + order.getId() + "<br>Date: " + order.getOrderDate() + "</p></div></div>"
-            + "<div style='margin-top:20px;'><strong>Billed To:</strong><br>" + (order.getAddress() != null ? order.getAddress() : "Customer Address") + "</div>"
+            + "<div><h2>TAX INVOICE</h2><p>Invoice No: INV-" + html(order.getId()) + "<br>Date: " + order.getOrderDate() + "</p></div></div>"
+            + "<div style='margin-top:20px;'><strong>Billed To:</strong><br>" + (order.getAddress() != null ? html(order.getAddress()) : "Customer Address") + "</div>"
             + "<table><thead><tr><th>Description</th><th>Qty</th><th class='right'>Price</th><th class='right'>Total</th></tr></thead>"
-            + "<tbody><tr><td>Fashion Curation Item (" + order.getId() + ")</td><td>1</td><td class='right'>₹" + order.getTotal() + "</td><td class='right'>₹" + order.getTotal() + "</td></tr></tbody>"
+            + "<tbody><tr><td>Fashion Curation Item (" + html(order.getId()) + ")</td><td>1</td><td class='right'>₹" + order.getTotal() + "</td><td class='right'>₹" + order.getTotal() + "</td></tr></tbody>"
             + "<tfoot><tr><th colspan='3' class='right'>Grand Total:</th><th class='right'>₹" + order.getTotal() + "</th></tr></tfoot></table>"
             + "<p style='margin-top:30px;font-size:12px;color:#666;'>This is a computer generated tax invoice for Shiprocket fulfillment.</p>"
             + "<script>window.onload = function() { window.print(); };</script>"
             + "</body></html>";
-        return ResponseEntity.ok(html);
+        return ResponseEntity.ok(page);
     }
 
     @GetMapping(value = "/orders/{id}/print-manifest", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> printOrderManifestHtml(@PathVariable String id) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
 
-        String html = "<html><head><title>Shiprocket Pickup Manifest - " + order.getId() + "</title>"
+        String page = "<html><head><title>Shiprocket Pickup Manifest - " + html(order.getId()) + "</title>"
             + "<style>body{font-family:Arial,sans-serif;padding:30px;max-width:700px;margin:auto;border:1px solid #333;}"
             + ".header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:15px;}"
             + ".title{font-size:20px;font-weight:bold;}"
@@ -1401,21 +1382,21 @@ public class ShopPortalController {
             + "th{background:#eee;}"
             + ".sig{display:flex;justify-content:space-between;margin-top:40px;padding-top:20px;border-top:1px dashed #666;}"
             + "</style></head><body>"
-            + "<div class='header'><div class='title'>SHIPROCKET COURIER PICKUP MANIFEST</div><div>Order: " + order.getId() + "</div></div>"
-            + "<div><strong>Manifest No:</strong> MNF-" + order.getId() + " | <strong>Courier:</strong> " + (order.getCourierPartner() != null ? order.getCourierPartner() : "Shiprocket Partner") + "</div>"
-            + "<div><strong>Pickup Date:</strong> " + (order.getPickupScheduledDate() != null ? order.getPickupScheduledDate() : new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date())) + "</div>"
+            + "<div class='header'><div class='title'>SHIPROCKET COURIER PICKUP MANIFEST</div><div>Order: " + html(order.getId()) + "</div></div>"
+            + "<div><strong>Manifest No:</strong> MNF-" + html(order.getId()) + " | <strong>Courier:</strong> " + (order.getCourierPartner() != null ? html(order.getCourierPartner()) : "Shiprocket Partner") + "</div>"
+            + "<div><strong>Pickup Date:</strong> " + (order.getPickupScheduledDate() != null ? html(order.getPickupScheduledDate()) : new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date())) + "</div>"
             + "<table><thead><tr><th>#</th><th>AWB Number</th><th>Order ID</th><th>Customer Name</th><th>Destination</th><th>Pieces</th></tr></thead>"
-            + "<tbody><tr><td>1</td><td>" + (order.getTrackingNumber() != null ? order.getTrackingNumber() : "AWB-SR-" + order.getId()) + "</td><td>" + order.getId() + "</td><td>" + (order.getUserId() != null ? order.getUserId() : "Customer") + "</td><td>" + (order.getAddress() != null ? order.getAddress() : "India") + "</td><td>1</td></tr></tbody></table>"
+            + "<tbody><tr><td>1</td><td>" + (order.getTrackingNumber() != null ? html(order.getTrackingNumber()) : "AWB-SR-" + html(order.getId())) + "</td><td>" + html(order.getId()) + "</td><td>" + (order.getUserId() != null ? html(order.getUserId()) : "Customer") + "</td><td>" + (order.getAddress() != null ? html(order.getAddress()) : "India") + "</td><td>1</td></tr></tbody></table>"
             + "<div class='sig'><div><strong>Courier Executive Signature:</strong><br><br>_____________________</div><div><strong>Store Dispatcher Signature:</strong><br><br>_____________________</div></div>"
             + "<script>window.onload = function() { window.print(); };</script>"
             + "</body></html>";
-        return ResponseEntity.ok(html);
+        return ResponseEntity.ok(page);
     }
 
     @PutMapping("/orders/{id}/status")
     @Transactional
     public ResponseEntity<ShopOrder> updateOrderStatus(@PathVariable String id, @RequestBody Map<String, Object> body) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         if (body.containsKey("status")) {
             String newStatus = (String) body.get("status");
             recordStatusChange(order, newStatus, "Admin Manual Selection", "Status changed to " + newStatus);
@@ -1435,7 +1416,7 @@ public class ShopPortalController {
     @PutMapping("/orders/{id}/refund")
     @Transactional
     public ResponseEntity<ShopOrder> updateOrderRefund(@PathVariable String id, @RequestBody Map<String, Object> body) {
-        ShopOrder order = getOrHydrateOrder(id);
+        ShopOrder order = getOrder(id);
         if (body.containsKey("status")) {
             recordStatusChange(order, (String) body.get("status"), "Refund System", "Refund status updated");
         }
@@ -1448,8 +1429,14 @@ public class ShopPortalController {
 
     @PostMapping("/orders/{id}/cancel")
     @Transactional
-    public ResponseEntity<ShopOrder> cancelOrder(@PathVariable String id, @RequestBody(required = false) Map<String, String> body) {
-        ShopOrder order = getOrHydrateOrder(id);
+    public ResponseEntity<ShopOrder> cancelOrder(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @PathVariable String id, @RequestBody(required = false) Map<String, String> body) {
+        ShopOrder order = getOrder(id);
+        if ("Cancelled".equalsIgnoreCase(order.getStatus())) {
+            return ResponseEntity.ok(order);
+        }
+        checkoutService.cancel(order, principal.admin());
         
         String reason = body != null ? body.get("reason") : null;
         String note = body != null ? body.get("note") : null;
@@ -1486,7 +1473,7 @@ public class ShopPortalController {
                     .body(Map.of("error", "Missing required fields"));
         }
 
-        boolean isValid = verifyRazorpaySignature(orderId, paymentId, signature);
+        boolean isValid = razorpayClient.signatureMatches(orderId, paymentId, signature);
         if (isValid) {
             return ResponseEntity.ok(Map.of("status", "success", "message", "Payment verified successfully"));
         } else {
@@ -1497,17 +1484,44 @@ public class ShopPortalController {
 
     // --- RETURNS & REFUNDS ---
     @GetMapping("/returns")
-    public ResponseEntity<List<ReturnRequest>> getReturns() {
-        return ResponseEntity.ok(returnRequestRepository.findAll());
+    public ResponseEntity<List<ReturnRequest>> getReturns(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal) {
+        return ResponseEntity.ok(principal.admin()
+                ? returnRequestRepository.findAll()
+                : returnRequestRepository.findByCustomerId(principal.userId()));
     }
 
     @PostMapping("/returns")
     @Transactional
-    public ResponseEntity<ReturnRequest> createReturn(@RequestBody ReturnRequest request) {
-        if (request.getId() == null || request.getId().isEmpty()) {
-            request.setId("RET-" + (int)(100 + Math.random() * 900));
+    public ResponseEntity<ReturnRequest> createReturn(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody ReturnRequest request) {
+        ShopOrder order = getOrder(String.valueOf(request.getOrderId()));
+        if (!principal.admin() && !principal.userId().equals(order.getUserId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Order not found.");
         }
-        ReturnRequest saved = returnRequestRepository.save(request);
+        BigDecimal refund = request.getRefundAmount() == null ? BigDecimal.ZERO : request.getRefundAmount();
+        if (refund.signum() < 0 || refund.compareTo(order.getTotal()) > 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "The refund cannot be more than the order total.");
+        }
+        // Copy only what a customer decides; refund and courier details are set by the store.
+        ReturnRequest created = new ReturnRequest();
+        created.setId("RET-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+        created.setOrderId(order.getId());
+        created.setCustomerId(order.getUserId());
+        created.setCustomerName(request.getCustomerName());
+        created.setProductId(request.getProductId());
+        created.setProductName(request.getProductName());
+        created.setReason(request.getReason());
+        created.setComment(request.getComment());
+        created.setImages(request.getImages());
+        created.setVideos(request.getVideos());
+        created.setSelectedSize(request.getSelectedSize());
+        created.setQty(request.getQty());
+        created.setRefundMethod(request.getRefundMethod());
+        created.setRefundAmount(refund);
+        created.setStatus("Return Requested");
+        ReturnRequest saved = returnRequestRepository.save(created);
         syncService.bumpVersion();
         return ResponseEntity.ok(saved);
     }
@@ -1536,7 +1550,7 @@ public class ShopPortalController {
         ReturnRequest req = returnRequestRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Return not found: " + id));
 
-        ShopOrder order = getOrHydrateOrder(req.getOrderId());
+        ShopOrder order = getOrder(req.getOrderId());
         Map<String, String> srRes = shiprocketService.createReturnOrder(req, order);
         if (srRes != null && !srRes.isEmpty()) {
             if (srRes.containsKey("order_id")) req.setShiprocketReturnOrderId(srRes.get("order_id"));
@@ -1702,7 +1716,7 @@ public class ShopPortalController {
         ReturnRequest req = returnRequestRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Return not found: " + id));
 
-        ShopOrder order = getOrHydrateOrder(req.getOrderId());
+        ShopOrder order = getOrder(req.getOrderId());
         Map<String, String> srRes = shiprocketService.createReturnOrder(req, order);
         if (srRes != null && !srRes.isEmpty()) {
             if (srRes.containsKey("order_id")) req.setShiprocketReturnOrderId(srRes.get("order_id"));
@@ -1741,7 +1755,7 @@ public class ShopPortalController {
             return ResponseEntity.ok(req);
         }
 
-        ShopOrder order = getOrHydrateOrder(req.getOrderId());
+        ShopOrder order = getOrder(req.getOrderId());
         java.math.BigDecimal totalRefund = req.getRefundAmount() != null && req.getRefundAmount().compareTo(java.math.BigDecimal.ZERO) > 0
                 ? req.getRefundAmount()
                 : (order != null && order.getTotal() != null ? order.getTotal() : java.math.BigDecimal.ZERO);
@@ -2052,25 +2066,7 @@ public class ShopPortalController {
         }
     }
 
-    @PostMapping({"/webhooks/razorpay/simulate", "/api/webhooks/razorpay/simulate"})
-    public ResponseEntity<Map<String, Object>> simulateRazorpayWebhook(@RequestBody Map<String, Object> body) {
-        String eventType = String.valueOf(body.getOrDefault("event", "payment.captured"));
-        String entityId = String.valueOf(body.getOrDefault("entity_id", "pay_sim_" + System.currentTimeMillis()));
-        Double amount = body.containsKey("amount") ? Double.valueOf(String.valueOf(body.get("amount"))) : 2999.00;
-        String email = String.valueOf(body.getOrDefault("email", "customer@reevibes.com"));
-        String status = String.valueOf(body.getOrDefault("status", "processed"));
-        
-        try {
-            String insertSql = "INSERT INTO public.razorpay_webhook_events (id, event_id, event_type, entity_id, amount, currency, status, customer_email, payload_json, signature_valid, created_at) " +
-                               "VALUES (?, ?, ?, ?, ?, 'INR', ?, ?, ?::jsonb, true, NOW())";
-            String eventId = "evt_sim_" + System.currentTimeMillis();
-            String payloadJson = objectMapper.writeValueAsString(body);
-            jdbcTemplate.update(insertSql, "evt_" + System.currentTimeMillis(), eventId, eventType, entityId, amount, status, email, payloadJson);
-            return ResponseEntity.ok(Map.of("status", "ok", "simulated", true, "event", eventType, "entity_id", entityId));
-        } catch (Exception e) {
-            return ResponseEntity.ok(Map.of("status", "error", "message", e.getMessage()));
-        }
-    }
+
 
     @PostMapping({"/webhooks/razorpay", "/api/webhooks/razorpay", "/api/razorpay/webhook", "/razorpay/webhook"})
     public ResponseEntity<Map<String, Object>> handleRazorpayWebhook(
@@ -2078,34 +2074,9 @@ public class ShopPortalController {
             @RequestHeader(value = "X-Razorpay-Event-Id", required = false) String eventHeaderId,
             @RequestBody String rawBody) {
         
-        System.out.println("Received Razorpay Webhook. Signature: " + signature);
-
-        String secret = (razorpayWebhookSecret != null && !razorpayWebhookSecret.isEmpty()) 
-                ? razorpayWebhookSecret 
-                : "reevibes_rzp_webhook_sec_2026";
-        
-        boolean isValid = false;
-        if (signature != null && !signature.isEmpty()) {
-            try {
-                javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
-                javax.crypto.spec.SecretKeySpec secretKey = new javax.crypto.spec.SecretKeySpec(
-                        secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
-                mac.init(secretKey);
-                byte[] hash = mac.doFinal(rawBody.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                StringBuilder hexString = new StringBuilder();
-                for (byte b : hash) {
-                    String hex = Integer.toHexString(0xff & b);
-                    if (hex.length() == 1) hexString.append('0');
-                    hexString.append(hex);
-                }
-                isValid = hexString.toString().equalsIgnoreCase(signature.trim());
-            } catch (Exception e) {
-                System.err.println("Webhook HMAC verification exception: " + e.getMessage());
-            }
-        }
-
-        if (!isValid) {
-            System.err.println("Warning: Razorpay webhook signature mismatch or missing signature: " + signature);
+        if (!Signatures.hmacMatches(razorpayWebhookSecret, rawBody, signature)) {
+            System.err.println("Rejected a Razorpay webhook with a missing or wrong signature.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid signature"));
         }
 
         try {
@@ -2153,7 +2124,7 @@ public class ShopPortalController {
                 String eventId = eventHeaderId != null ? eventHeaderId : ("evt_" + System.currentTimeMillis());
                 String insertSql = "INSERT INTO public.razorpay_webhook_events (id, event_id, event_type, entity_id, amount, currency, status, customer_email, customer_contact, error_code, error_description, payload_json, signature_valid, created_at) " +
                                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, NOW()) ON CONFLICT (id) DO NOTHING";
-                jdbcTemplate.update(insertSql, "evt_" + System.currentTimeMillis() + "_" + ((int)(Math.random()*1000)), eventId, event, entityId, amount, currency, status, customerEmail, customerContact, errorCode, errorDescription, rawBody, isValid);
+                jdbcTemplate.update(insertSql, "evt_" + System.currentTimeMillis() + "_" + ((int)(Math.random()*1000)), eventId, event, entityId, amount, currency, status, customerEmail, customerContact, errorCode, errorDescription, rawBody, true);
             } catch (Exception dbErr) {
                 System.err.println("Could not persist razorpay webhook event to DB: " + dbErr.getMessage());
             }
@@ -2209,8 +2180,12 @@ public class ShopPortalController {
                         String rzpPaymentId = String.valueOf(paymentObj.get("id"));
                         for (ShopOrder o : orderRepository.findAll()) {
                             if (orderId.equalsIgnoreCase(o.getRazorpayOrderId()) || rzpPaymentId.equalsIgnoreCase(o.getRazorpayPaymentId())) {
-                                o.setPaymentStatus("Paid");
-                                orderRepository.save(o);
+                                boolean settledOtherwise = "Refunded".equalsIgnoreCase(o.getPaymentStatus())
+                                        || "Partially Paid".equalsIgnoreCase(o.getPaymentStatus());
+                                if (!settledOtherwise) {
+                                    o.setPaymentStatus("Paid");
+                                    orderRepository.save(o);
+                                }
                                 syncService.bumpVersion();
                                 break;
                             }
@@ -2260,6 +2235,14 @@ public class ShopPortalController {
             @RequestHeader(value = "anx-api-key", required = false) String anxApiKeyHeader,
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @RequestBody(required = false) String rawBody) {
+        String providedToken = java.util.stream.Stream.of(anxApiKeyHeader, apiKeyHeader,
+                        authHeader == null ? null : authHeader.replaceFirst("(?i)^Bearer\\s+", ""))
+                .filter(value -> value != null && !value.isBlank())
+                .findFirst().orElse(null);
+        if (!Signatures.secretMatches(shiprocketWebhookToken, providedToken)) {
+            System.err.println("Rejected a shipping webhook with a missing or wrong token.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid token"));
+        }
         Map<String, Object> payload = new HashMap<>();
         if (rawBody != null && !rawBody.trim().isEmpty()) {
             try {
@@ -2271,17 +2254,6 @@ public class ShopPortalController {
         System.out.println("Received Shiprocket Webhook: " + payload);
         
         try {
-            // Token security check (supports anx-api-key, x-api-key, and Authorization: Bearer <token>)
-            String incomingKey = (anxApiKeyHeader != null && !anxApiKeyHeader.isEmpty()) ? anxApiKeyHeader : apiKeyHeader;
-            if ((incomingKey == null || incomingKey.isEmpty()) && authHeader != null && !authHeader.isEmpty()) {
-                incomingKey = authHeader.replace("Bearer ", "").trim();
-            }
-            if (incomingKey != null && !incomingKey.isEmpty() && shiprocketWebhookToken != null && !shiprocketWebhookToken.isEmpty()) {
-                if (!shiprocketWebhookToken.trim().equalsIgnoreCase(incomingKey.trim())) {
-                    System.err.println("Shiprocket webhook security token warning: header=" + incomingKey);
-                }
-            }
-            
             String orderId = null;
             if (payload.containsKey("channel_order_id") && payload.get("channel_order_id") != null) {
                 orderId = String.valueOf(payload.get("channel_order_id")).trim();
@@ -2299,7 +2271,7 @@ public class ShopPortalController {
             
             // Find order by ID
             final String searchId = orderId;
-            ShopOrder order = getOrHydrateOrder(searchId);
+            ShopOrder order = orderRepository.findById(searchId).orElse(null);
             
             // Fallback 1: search by Shiprocket Order ID
             if (order == null && payload.containsKey("sr_order_id") && payload.get("sr_order_id") != null) {

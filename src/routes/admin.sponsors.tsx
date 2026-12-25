@@ -1,3 +1,4 @@
+import { adminAuthHeader } from "@/lib/auth-session";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -76,7 +77,7 @@ function SponsorsPage() {
   const remove = (id: string) => {
     fetch("/api/sponsors?action=delete-sponsor", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...adminAuthHeader(), "Content-Type": "application/json" },
       body: JSON.stringify({ id })
     })
       .then(res => res.json())
@@ -91,7 +92,7 @@ function SponsorsPage() {
   const save = (s: Sponsor) => {
     fetch("/api/sponsors?action=save-sponsor", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...adminAuthHeader(), "Content-Type": "application/json" },
       body: JSON.stringify(s)
     })
       .then(res => res.json())

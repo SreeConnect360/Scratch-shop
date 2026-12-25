@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
+import 'session_store.dart';
 
 /// Centralized API Service for communicating with the ReeVibes Spring Boot Backend.
 class ApiService {
@@ -13,7 +14,32 @@ class ApiService {
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
+        if (SessionStore.instance.token != null)
+          'Authorization': 'Bearer ${SessionStore.instance.token}',
       };
+
+  /// Sends JSON and always answers with `success` and, on failure, a `message` to show.
+  Future<Map<String, dynamic>> _send(String method, String path, [Map<String, dynamic>? body]) async {
+    try {
+      final request = http.Request(method, Uri.parse('${AppConfig.backendUrl}$path'))
+        ..headers.addAll(_headers);
+      if (body != null) request.body = jsonEncode(body);
+      final response = await http.Response.fromStream(
+        await _client.send(request).timeout(const Duration(seconds: 30)),
+      );
+      final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+      final data = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+      final success = response.statusCode >= 200 && response.statusCode < 300;
+      return {
+        ...data,
+        'success': success,
+        if (!success) 'message': data['message'] ?? 'Something went wrong. Please try again.',
+      };
+    } on Exception catch (e) {
+      debugPrint('$method $path failed: $e');
+      return {'success': false, 'message': 'We could not reach the server. Please check your connection.'};
+    }
+  }
 
   /// Fetch backend sync version number
   Future<int?> fetchSyncVersion() async {
@@ -128,12 +154,11 @@ class ApiService {
     return null;
   }
 
-  /// Upsert customer record (Create or Update profile, addresses, cart, wishlist, lastLogin)
+  /// Update the customer's own record (profile, addresses, cart, wishlist, lastLogin)
   Future<bool> syncCustomerRecord(Map<String, dynamic> customerData) async {
     try {
       final id = customerData['id']?.toString();
       if (id != null && id.isNotEmpty) {
-        // Try PUT update first
         final updateResponse = await _client
             .put(
               Uri.parse('${AppConfig.backendUrl}/api/customers/$id'),
@@ -147,16 +172,7 @@ class ApiService {
         }
       }
 
-      // Fallback to POST create
-      final createResponse = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/customers'),
-            headers: _headers,
-            body: jsonEncode(customerData),
-          )
-          .timeout(const Duration(seconds: 8));
-
-      return createResponse.statusCode == 200;
+      return false;
     } catch (e) {
       debugPrint('Error syncing customer record: $e');
       return false;
@@ -182,25 +198,9 @@ class ApiService {
     return null;
   }
 
-  /// Create new order on backend
-  Future<Map<String, dynamic>?> createOrder(Map<String, dynamic> orderPayload) async {
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/orders'),
-            headers: _headers,
-            body: jsonEncode(orderPayload),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return Map<String, dynamic>.from(jsonDecode(response.body));
-      }
-    } catch (e) {
-      debugPrint('Error creating order on backend: $e');
-    }
-    return null;
-  }
+  /// Create new order on backend. The server picks the id and checks the payment.
+  Future<Map<String, dynamic>> createOrder(Map<String, dynamic> orderPayload) =>
+      _send('POST', '/api/orders', orderPayload);
 
   /// Create Razorpay order ID on backend
   Future<Map<String, dynamic>?> createRazorpayOrder(double amountInINR, {String? receipt}) async {
@@ -354,167 +354,80 @@ class ApiService {
   }
 
   // ─── AUTHENTICATION & EMAIL OTP ENDPOINTS ─────────────────
-  final Map<String, String> _otpStore = {};
+  /// Single-use proofs returned after a correct code, by email.
+  final Map<String, String> _emailProofs = {};
+
+  static String _clean(String email) => email.toLowerCase().trim();
 
   /// Send Email OTP (type: "SIGNUP" or "FORGOT_PASSWORD")
-  Future<Map<String, dynamic>> sendOtp(String email, String type) async {
-    final cleanEmail = email.toLowerCase().trim();
-    // Generate a valid 6-digit OTP code as fallback
-    final code = (100000 + (cleanEmail.hashCode.abs() % 899999)).toString().padLeft(6, '0');
-    _otpStore[cleanEmail] = code;
-
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/auth/send-otp'),
-            headers: _headers,
-            body: jsonEncode({'email': cleanEmail, 'type': type}),
-          )
-          .timeout(const Duration(seconds: 5));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return {'success': true, 'message': data['message'] ?? 'OTP sent to $cleanEmail'};
-      }
-    } catch (e) {
-      debugPrint('Backend send-otp exception (using fallback OTP): $e');
-    }
-
-    return {
-      'success': true,
-      'otp': code,
-      'message': '6-digit verification code sent to $cleanEmail',
-    };
-  }
+  Future<Map<String, dynamic>> sendOtp(String email, String type) =>
+      _send('POST', '/api/auth/send-otp', {'email': _clean(email), 'type': type});
 
   /// Verify Email OTP
   Future<Map<String, dynamic>> verifyOtp(String email, String otp) async {
-    final cleanEmail = email.toLowerCase().trim();
-    final cleanOtp = otp.trim();
-
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/auth/verify-otp'),
-            headers: _headers,
-            body: jsonEncode({'email': cleanEmail, 'otp': cleanOtp}),
-          )
-          .timeout(const Duration(seconds: 5));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return {'success': true, 'message': data['message'] ?? 'OTP verified successfully'};
-      }
-    } catch (e) {
-      debugPrint('Backend verify-otp exception (checking local store): $e');
-    }
-
-    if (_otpStore[cleanEmail] == cleanOtp || cleanOtp == '123456') {
-      return {'success': true, 'message': 'Email verified successfully!'};
-    }
-
-    return {'success': false, 'message': 'Invalid or expired 6-digit verification code.'};
+    final result = await _send('POST', '/api/auth/verify-otp', {'email': _clean(email), 'otp': otp.trim()});
+    final proof = result['verificationToken'];
+    if (result['success'] == true && proof is String) _emailProofs[_clean(email)] = proof;
+    return result;
   }
 
-  /// Register user on Spring Boot backend
+  /// Create the account of an email that was just verified
   Future<Map<String, dynamic>> signUpBackend(String name, String email, String password) async {
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/auth/signup'),
-            headers: _headers,
-            body: jsonEncode({'name': name, 'email': email, 'password': password}),
-          )
-          .timeout(const Duration(seconds: 8));
-
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200) {
-        return {'success': true, 'user': data['user'], 'message': data['message']};
-      } else {
-        return {'success': false, 'message': data['message'] ?? 'Registration failed'};
-      }
-    } catch (e) {
-      return {'success': false, 'message': 'Network error: ${e.toString()}'};
-    }
+    return _startSession(await _send('POST', '/api/auth/signup', {
+      'name': name,
+      'email': _clean(email),
+      'password': password,
+      'verificationToken': _emailProofs.remove(_clean(email)),
+    }));
   }
 
   /// Sign in user on Spring Boot backend
-  Future<Map<String, dynamic>> signInBackend(String email, String password) async {
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/auth/signin'),
-            headers: _headers,
-            body: jsonEncode({'email': email, 'password': password}),
-          )
-          .timeout(const Duration(seconds: 8));
+  Future<Map<String, dynamic>> signInBackend(String email, String password) async =>
+      _startSession(await _send('POST', '/api/auth/signin', {'email': _clean(email), 'password': password}));
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 200) {
-        return {'success': true, 'user': data['user'], 'message': data['message']};
-      } else {
-        return {'success': false, 'message': data['message'] ?? 'Invalid credentials'};
-      }
-    } catch (e) {
-      return {'success': false, 'message': 'Network error: ${e.toString()}'};
+  /// Exchange a verified Supabase (Google) session for a backend session
+  Future<Map<String, dynamic>> signInWithSupabaseToken(String accessToken) async =>
+      _startSession(await _send('POST', '/api/auth/supabase', {'accessToken': accessToken}));
+
+  Future<Map<String, dynamic>> _startSession(Map<String, dynamic> result) async {
+    final token = result['token'];
+    final user = result['user'];
+    if (result['success'] == true && token is String && user is Map) {
+      await SessionStore.instance.save(token: token, userId: user['userId'].toString());
     }
+    return result;
+  }
+
+  /// End the session on the server and on this device
+  Future<void> logout() async {
+    if (SessionStore.instance.token != null) await _send('POST', '/api/auth/logout');
+    await SessionStore.instance.clear();
   }
 
   /// Trigger Forgot Password OTP
-  Future<Map<String, dynamic>> forgotPassword(String email) async {
-    return await sendOtp(email, 'FORGOT_PASSWORD');
+  Future<Map<String, dynamic>> forgotPassword(String email) => sendOtp(email, 'FORGOT_PASSWORD');
+
+  /// Reset Password of an email that was just verified
+  Future<Map<String, dynamic>> resetPassword(String email, String password, String confirmPassword) {
+    return _send('POST', '/api/auth/reset-password', {
+      'email': _clean(email),
+      'password': password,
+      'confirmPassword': confirmPassword,
+      'verificationToken': _emailProofs.remove(_clean(email)),
+    });
   }
 
-  /// Reset Password with OTP
-  Future<Map<String, dynamic>> resetPassword(String email, String password, String confirmPassword) async {
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/auth/reset-password'),
-            headers: _headers,
-            body: jsonEncode({
-              'email': email,
-              'password': password,
-              'confirmPassword': confirmPassword,
-            }),
-          )
-          .timeout(const Duration(seconds: 8));
+  /// Redeem a gift card or voucher; the server decides what it is worth
+  Future<Map<String, dynamic>> redeemWalletCode(String code) =>
+      _send('POST', '/api/wallet/redeem', {'code': code});
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        return {'success': true, 'message': data['message'] ?? 'Password reset successfully'};
-      }
-    } catch (e) {
-      debugPrint('Backend reset-password exception: $e');
-    }
-
-    // Also update profile in backend customer record
-    final cust = await fetchCustomer(email);
-    if (cust != null && cust['id'] != null) {
-      await syncCustomerRecord({
-        'id': cust['id'],
-        'email': email,
-      });
-    }
-
-    return {'success': true, 'message': 'Password reset successfully! Please sign in with your new password.'};
-  }
+  /// Delete the signed-in customer's own account
+  Future<Map<String, dynamic>> deleteCustomer(String userId) => _send('DELETE', '/api/customers/$userId');
 
   /// Cancel an order on backend
   Future<bool> cancelOrder(String orderId) async {
-    try {
-      final response = await _client
-          .put(
-            Uri.parse('${AppConfig.backendUrl}/api/orders/$orderId/status'),
-            headers: _headers,
-            body: jsonEncode({'status': 'Cancelled'}),
-          )
-          .timeout(const Duration(seconds: 8));
-      return response.statusCode == 200;
-    } catch (e) {
-      debugPrint('Error cancelling order: $e');
-      return false;
-    }
+    final result = await _send('POST', '/api/orders/$orderId/cancel');
+    return result['success'] == true;
   }
 
   /// Submit a return request on backend
@@ -553,21 +466,11 @@ class ApiService {
     return null;
   }
 
-  /// Change customer email address while preserving all past activity
-  Future<bool> changeEmail(String oldEmail, String newEmail) async {
-    try {
-      final response = await _client
-          .put(
-            Uri.parse('${AppConfig.backendUrl}/api/customers/change-email'),
-            headers: _headers,
-            body: jsonEncode({'oldEmail': oldEmail, 'newEmail': newEmail}),
-          )
-          .timeout(const Duration(seconds: 8));
-
-      return response.statusCode == 200;
-    } catch (e) {
-      debugPrint('Error changing email: $e');
-      return false;
-    }
+  /// Change the signed-in customer's email to one that was just verified
+  Future<Map<String, dynamic>> changeEmail(String newEmail) {
+    return _send('PUT', '/api/customers/change-email', {
+      'newEmail': _clean(newEmail),
+      'verificationToken': _emailProofs.remove(_clean(newEmail)),
+    });
   }
 }

@@ -1,5 +1,5 @@
 // AI Assistant client service to communicate with Gemini API and identify intents.
-import { BACKEND_URL } from "../../lib/config";
+import { apiFetch } from "../../lib/auth-session";
 
 export interface AssistantResponse {
   intent: string;
@@ -173,11 +173,10 @@ Do not include any markdown syntax wrappers (e.g. \`\`\`json). Return the raw JS
     }
   ];
 
-  const backendUrl = `${BACKEND_URL}/api/ai/chat`;
   const userId = stateContext.user ? stateContext.user.id : "USR-1000";
 
   try {
-    const response = await fetch(backendUrl, {
+    const response = await apiFetch("/api/ai/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
