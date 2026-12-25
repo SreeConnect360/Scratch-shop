@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
@@ -21,6 +22,10 @@ import java.util.Set;
 
 @Service
 public class RazorpayClient {
+
+    /** Razorpay finishes some refunds later and reports that by webhook. */
+    public record Refund(String id, boolean processed) {
+    }
 
     private static final Logger log = LoggerFactory.getLogger(RazorpayClient.class);
     private static final Set<String> PAID_STATES = Set.of("authorized", "captured");
@@ -55,6 +60,37 @@ public class RazorpayClient {
         if (!covers(payment, orderId, rupees)) {
             throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Payment does not match this order.");
         }
+    }
+
+    /**
+     * Sends money back to the card or account that paid. Razorpay makes one refund per key, so repeating a
+     * request that timed out is safe.
+     */
+    public Refund refund(String paymentId, BigDecimal rupees, String key, Map<String, String> notes) {
+        HttpHeaders headers = authHeaders();
+        headers.set("X-Refund-Idempotency", key);
+        long paise = rupees.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        try {
+            Map<?, ?> reply = http.exchange("https://api.razorpay.com/v1/payments/{id}/refund", HttpMethod.POST,
+                    new HttpEntity<>(Map.of("amount", paise, "notes", notes), headers), Map.class, paymentId).getBody();
+            if (reply == null || reply.get("id") == null) {
+                throw new ApiException(HttpStatus.FAILED_DEPENDENCY, "Razorpay did not confirm the refund.");
+            }
+            return new Refund(String.valueOf(reply.get("id")), "processed".equals(reply.get("status")));
+        } catch (RestClientResponseException e) {
+            log.error("Razorpay refused to refund payment {}: {}", paymentId, e.getResponseBodyAsString());
+            throw new ApiException(HttpStatus.FAILED_DEPENDENCY, "Razorpay refused the refund: " + reasonIn(e));
+        } catch (RestClientException e) {
+            log.error("Razorpay could not be reached to refund payment {}", paymentId, e);
+            throw new ApiException(HttpStatus.FAILED_DEPENDENCY,
+                    "Razorpay could not be reached. Try again; the money will not be sent twice.");
+        }
+    }
+
+    private static String reasonIn(RestClientResponseException e) {
+        Map<?, ?> body = e.getResponseBodyAs(Map.class);
+        return body != null && body.get("error") instanceof Map<?, ?> error && error.get("description") != null
+                ? error.get("description").toString() : "no reason was given.";
     }
 
     static boolean covers(Map<?, ?> payment, String orderId, BigDecimal rupees) {

@@ -417,24 +417,6 @@ function ShopHome() {
     }
   }, [goHero, layout.hero?.banners]);
 
-  // Live Purchase Alert Simulation
-  const [activeFeedIdx, setActiveFeedIdx] = useState(0);
-  const demoPurchases = [
-    { name: "Priya", item: "Oversized Hoodie", time: "2 minutes ago" },
-    { name: "Rahul", item: "Black Maxi Dress", time: "5 minutes ago" },
-    { name: "Ananya", item: "Tailored Linen Blazer", time: "12 minutes ago" },
-    { name: "Kabir", item: "Cashmere Cape", time: "15 minutes ago" }
-  ];
-
-  useEffect(() => {
-    if (layout?.liveFeed?.enabled) {
-      const feedInterval = setInterval(() => {
-        setActiveFeedIdx(prev => (prev + 1) % demoPurchases.length);
-      }, 5000);
-      return () => clearInterval(feedInterval);
-    }
-  }, [layout]);
-
   // Flash Sale Timer
   const [timeLeft, setTimeLeft] = useState({ hours: 12, minutes: 22, seconds: 30 });
   useEffect(() => {
@@ -1059,19 +1041,6 @@ function ShopHome() {
           </section>
         );
 
-      case "liveFeed":
-        const activeFeed = demoPurchases[activeFeedIdx];
-        return (
-          <div key={sectionId} className="fixed bottom-6 left-6 z-40 animate-in slide-in-from-bottom-5 duration-300">
-            <div className="liquid-glass border border-white/20 px-4 py-3 rounded-full flex items-center gap-3 bg-black/85 shadow-2xl max-w-sm">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <div className="text-[10px] text-muted-foreground leading-normal pr-2">
-                <span className="font-bold text-foreground">{activeFeed.name}</span> from Mumbai purchased <span className="font-semibold text-accent">{activeFeed.item}</span> <span className="italic">{activeFeed.time}</span>
-              </div>
-            </div>
-          </div>
-        );
-
       case "bestSellers":
         const bsConfig = layout?.bestSellers || {};
         let bsProducts = [];
@@ -1171,19 +1140,11 @@ function ShopHome() {
         const allRevs = Object.entries(state.productReviews || {}).flatMap(([pId, list]) =>
           (list || []).map((r: any) => ({ ...r, productId: pId }))
         );
-        let selectedRevs = featuredIds.length > 0
-          ? allRevs.filter(r => featuredIds.includes(r.id))
-          : allRevs;
+        const approvedRevs = allRevs.filter(r => !r.status || r.status === "Approved");
+        const featuredRevs = approvedRevs.filter(r => featuredIds.includes(r.id));
+        const selectedRevs = featuredRevs.length > 0 ? featuredRevs : approvedRevs;
 
-        if (selectedRevs.length === 0) {
-          selectedRevs = [
-            { id: "rev-s1", rating: 5, comment: "Exquisite craftsmanship and premium silhouette. The attention to detail in the fabric and stitching is truly exceptional.", userName: "Aarav S.", productId: products[0]?.id },
-            { id: "rev-s2", rating: 5, comment: "Pure luxury. The drape and feel of the materials exceeded all my expectations. Absolutely stunning piece.", userName: "Meera K.", productId: products[1]?.id },
-            { id: "rev-s3", rating: 5, comment: "Fast shipping and royal packaging. The fit is perfection and everyone was asking where I got it.", userName: "Rohan D.", productId: products[2]?.id },
-            { id: "rev-s4", rating: 5, comment: "ReeVibes continues to define modern festive and streetwear elegance. A prized addition to my wardrobe.", userName: "Ananya P.", productId: products[3]?.id },
-            { id: "rev-s5", rating: 5, comment: "Unparalleled quality. Wore it to a high-profile gala and felt confident all night.", userName: "Vikram N.", productId: products[4]?.id || products[0]?.id },
-          ];
-        }
+        if (selectedRevs.length === 0) return null;
 
         return (
           <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">

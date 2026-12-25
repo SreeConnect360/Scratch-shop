@@ -41,7 +41,7 @@ const FLAG_COUNTRIES = [
 ];
 
 function UsersPage() {
-  const { state, updateUser, deleteUser, setUserRoles, registerUser, updateOrderStatus } = useAppStore();
+  const { state, updateUser, deleteUser, setUserRoles, registerUser } = useAppStore();
   const users = state.users;
   const [filter, setFilter] = useState<"All" | Role>("All");
   const [q, setQ] = useState("");
@@ -600,19 +600,7 @@ function UsersPage() {
                             <span className="font-mono text-accent">{order.id} ({order.date})</span>
                             <div className="flex items-center gap-1.5">
                               <span className="text-[10px] uppercase text-muted-foreground">Status:</span>
-                              <select
-                                value={order.status}
-                                onChange={e => {
-                                  updateOrderStatus(viewing.id, order.id, e.target.value);
-                                  alert(`Updated ${order.id} status to ${e.target.value}`);
-                                }}
-                                className="bg-background border border-border-subtle text-xs px-1 py-0.5 rounded outline-none text-foreground"
-                              >
-                                <option>Processing</option>
-                                <option>Shipped</option>
-                                <option>Delivered</option>
-                                <option>Cancelled</option>
-                              </select>
+                              <span className="font-semibold text-foreground">{order.status}</span>
                             </div>
                           </div>
                           <div className="space-y-1">

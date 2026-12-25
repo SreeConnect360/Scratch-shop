@@ -3,6 +3,7 @@
 // Admin writes propagate instantly to public reads (and vice versa) because
 // every page reads from the same single React context.
 
+import type { SavedRecord } from "./fulfillment";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import { NOTIFICATIONS_SEED, SEED_COMMENTS, type CommentItem } from "./portal-data";
 import { BACKEND_URL } from "./config";
@@ -661,6 +662,12 @@ const DEFAULT: PortalState = {
   homepageLayoutDraft: DEFAULT_HOMEPAGE_LAYOUT
 };
 
+/** Tells the admin that a change is only on this screen and did not reach the database. */
+function reportSaveFailure(context: string, cause: unknown): void {
+  console.error(`${context}:`, cause);
+  toast.error("That change was not saved. Check your connection, sign in again if needed, and retry.", { id: "save-failed" });
+}
+
 function load(): PortalState {
   if (typeof window === "undefined") return { ...DEFAULT, products: PRODUCTS || [] };
   try {
@@ -874,21 +881,10 @@ type Ctx = {
   setMajorAddress: (userId: string, address: string) => void;
   toggleWishlist: (userId: string, productId: string) => void;
   createOrder: (userId: string, order: { items: CartItem[]; total: number; address: string; appliedCoupon?: string; paymentStatus?: string; razorpayPaymentId?: string; razorpayOrderId?: string; razorpaySignature?: string; walletAmountUsed?: number; razorpayAmountPaid?: number; paymentMethod?: string }) => Promise<string>;
-  updateOrderStatus: (userId: string, orderId: string, status: string, patch?: any) => void;
-  acceptOrder: (userId: string, orderId: string) => Promise<any>;
-  fetchCourierQuotes: (orderId: string) => Promise<any>;
-  assignAWB: (userId: string, orderId: string, courierId: string, courierName: string) => Promise<any>;
-  schedulePickup: (userId: string, orderId: string, pickupDate: string) => Promise<any>;
+  /** Shows an order or return the server has just changed, without waiting for the next reload. */
+  applySavedOrder: (saved: SavedRecord) => void;
+  applySavedReturn: (saved: SavedRecord) => void;
   cancelOrder: (userId: string, orderId: string, reason?: string, note?: string) => Promise<any>;
-  declineOrder: (userId: string, orderId: string, reason?: string) => Promise<any>;
-  fetchOrderLabel: (orderId: string) => Promise<string | null>;
-  fetchOrderInvoice: (orderId: string) => Promise<string | null>;
-  fetchOrderManifest: (orderId: string) => Promise<string | null>;
-  syncShiprocketTracking: (userId: string, orderId: string) => Promise<any>;
-  acceptReturn: (returnId: string) => Promise<any>;
-  assignReturnPickup: (returnId: string) => Promise<any>;
-  syncShiprocketReturnTracking: (returnId: string) => Promise<any>;
-  processSplitRefund: (returnId: string, customMode?: string) => Promise<any>;
   addCoupon: (coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string }) => void;
   updateCoupon: (originalCode: string, coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string; active?: boolean }) => void;
   removeCoupon: (code: string) => void;
@@ -905,17 +901,13 @@ type Ctx = {
   updateProduct: (id: string, patch: Partial<Product> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
   deleteProduct: (id: string) => void;
   requestReturn: (req: { orderId: string; productId: string; productName: string; customerId: string; customerName: string; reason: string; comment: string; images: string[]; videos: string[]; refundAmount: number; selectedSize?: string; qty?: number; refundMethod?: string }) => Promise<void>;
-  approveReturn: (returnId: string) => void;
-  rejectReturn: (returnId: string, rejectionReason?: string) => void;
-  updateReturnDetails: (returnId: string, patch: Partial<ReturnRequest>) => void;
   suspendCustomer: (id: string) => void;
   reactivateCustomer: (id: string) => void;
   addWalletCredit: (userId: string, amount: number, customMessage?: string) => Promise<void>;
   moderateReview: (productId: string, reviewId: string, action: "approve" | "hide") => void;
   deleteReview: (productId: string, reviewId: string) => void;
   addReview: (productId: string, r: Omit<ProductReview, "id" | "status" | "date"> & { userId?: string; userEmail?: string; orderId?: string; productName?: string; productImage?: string }) => Promise<void>;
-  updateHomepageLayout: (layout: Partial<PortalState["homepageLayout"]>) => void;
-  updateHomepageLayoutDraft: (layout: Partial<PortalState["homepageLayoutDraft"]>) => void;
+  updateHomepageLayoutDraft: (layout: PortalState["homepageLayoutDraft"]) => Promise<boolean>;
   publishHomepageLayout: (layoutToPublish?: Partial<PortalState["homepageLayoutDraft"]>) => Promise<boolean>;
   revertHomepageLayout: () => Promise<void>;
   createBucket: (name: string, productIds: string[], starProductId?: string, thumbnail?: string) => void;
@@ -2366,270 +2358,24 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       return orderId;
     },
 
-    updateOrderStatus: (userId, orderId, status, patch) => {
-      if (status.toLowerCase().includes("cancel") || status.toLowerCase().includes("reject")) {
-        const orderToCancel = (state.orders[userId] || []).find(o => o.id === orderId);
-        if (orderToCancel && orderToCancel.items) {
-          restoreProductStockInSupabase(orderToCancel.items).catch(err => console.error("Error restoring stock on status change:", err));
-        }
-      }
-      updateOrderInSupabase(orderId, { status, ...patch }).catch(err => console.error("Error updating order in Supabase:", err));
-
-      setState(s => {
-        const list = s.orders[userId] ?? [];
-        const next = list.map(o => o.id === orderId ? { ...o, status, ...patch } : o);
-
-        let notifTitle = "Order Status Updated";
-        let notifBody = `Order ${orderId} status changed to ${status}.`;
-
-        if (status.includes("Accept") || status.includes("Processing")) {
-          notifTitle = "Order Accepted by Seller";
-          notifBody = `Seller has accepted your order ${orderId}. Processing started!`;
-        } else if (status.includes("Shipped") || status.includes("Transit")) {
-          notifTitle = "Order Shipped & Tracking Created";
-          notifBody = `Order ${orderId} has been shipped! Tracking ID created.`;
-        } else if (status.includes("Out for Delivery")) {
-          notifTitle = "Out for Delivery";
-          notifBody = `Your order ${orderId} is out for delivery! Expect arrival by today evening or tomorrow.`;
-        } else if (status.includes("Delivered")) {
-          notifTitle = "Order Delivered";
-          notifBody = `Order ${orderId} delivered successfully! Tap here to write a review.`;
-        }
-
-        const newNotif: Notif = {
-          id: `n-${Date.now()}`,
-          icon: "order",
-          title: notifTitle,
-          body: notifBody,
-          time: "now",
-          unread: true
-        };
-
-        const existingUserNotifs = s.userNotifications[userId] || [];
-        const nextUserNotifs = {
-          ...s.userNotifications,
-          [userId]: [newNotif, ...existingUserNotifs]
-        };
-
-        return {
-          ...s,
-          orders: { ...s.orders, [userId]: next },
-          notifications: [newNotif, ...s.notifications],
-          userNotifications: nextUserNotifs
-        };
-      });
-
+    applySavedOrder: (saved) => {
+      setState(s => ({
+        ...s,
+        orders: Object.fromEntries(Object.entries(s.orders).map(([userId, list]) => [
+          userId,
+          list.map(o => o.id === saved.id ? { ...o, ...saved, date: o.date, address: String(saved.address ?? o.address), items: ensureOrderItems(saved, o.items) } : o),
+        ])),
+      }));
       notifyBroadcastSync();
-      apiFetch(`/api/orders/${orderId}/status`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, ...patch })
-      }).then(res => {
-        if (res.ok) {
-          notifyBroadcastSync();
-          fetchBackendState(true);
-        }
-      }).catch(err => console.error("Failed to sync order status update to backend:", err));
+      fetchBackendState(true);
     },
-    acceptOrder: async (userId, orderId) => {
-      updateOrderInSupabase(orderId, { status: "Accepted" }).catch(() => null);
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/accept`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const updatedOrder = data.order || data;
-          setState(s => {
-            const list = s.orders[userId] ?? [];
-            const next = list.map(o => {
-              if (o.id === orderId) {
-                const items = ensureOrderItems(updatedOrder, o.items);
-                return { ...o, ...updatedOrder, items, status: updatedOrder.status || "Accepted" };
-              }
-              return o;
-            });
-            const newNotif: Notif = {
-              id: `n-${Date.now()}`,
-              icon: "approved",
-              title: "Order Accepted by Seller",
-              body: `Seller has accepted your order ${orderId}. Preparation & packaging in progress!`,
-              time: "now",
-              unread: true
-            };
-            const existingUserNotifs = s.userNotifications[userId] || [];
-            return {
-              ...s,
-              orders: { ...s.orders, [userId]: next },
-              notifications: [newNotif, ...s.notifications],
-              userNotifications: { ...s.userNotifications, [userId]: [newNotif, ...existingUserNotifs] }
-            };
-          });
-          notifyBroadcastSync();
-          await fetchBackendState(true);
-          return data;
-        }
-      } catch (err) {
-        console.error("Failed to accept order:", err);
-      }
-    },
-    fetchCourierQuotes: async (orderId) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/serviceability`);
-        const data = await res.json();
-        if (res.ok) {
-          return data;
-        } else {
-          return { error: true, message: data.message || "Failed to fetch courier serviceability" };
-        }
-      } catch (err: any) {
-        console.error("Failed to fetch serviceability quotes:", err);
-        return { error: true, message: err.message || "Network error fetching serviceability" };
-      }
-    },
-    assignAWB: async (userId, orderId, courierId, courierName) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/assign-awb`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ courier_id: courierId, courier_name: courierName })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const updatedOrder = data;
-          updateOrderInSupabase(orderId, {
-            status: "Ready to Ship",
-            trackingNumber: updatedOrder.trackingNumber,
-            awbCode: updatedOrder.awbCode || updatedOrder.trackingNumber,
-            courierPartner: courierName,
-            estimatedDeliveryDate: updatedOrder.estimatedDeliveryDate
-          }).catch(() => null);
-
-          setState(s => {
-            const list = s.orders[userId] ?? [];
-            const next = list.map(o => {
-              if (o.id === orderId) {
-                const items = ensureOrderItems(updatedOrder, o.items);
-                return {
-                  ...o,
-                  ...updatedOrder,
-                  items,
-                  trackingNumber: updatedOrder.trackingNumber,
-                  awbCode: updatedOrder.awbCode || updatedOrder.trackingNumber,
-                  courierPartner: courierName,
-                  estimatedDeliveryDate: updatedOrder.estimatedDeliveryDate,
-                  status: "Ready to Ship"
-                };
-              }
-              return o;
-            });
-            const newNotif: Notif = {
-              id: `n-${Date.now()}`,
-              icon: "order",
-              title: "Shipment Tracking Created",
-              body: `Tracking ID ${updatedOrder.trackingNumber || 'created'} for order ${orderId} via ${courierName || 'partner courier'}.`,
-              time: "now",
-              unread: true
-            };
-            const existingUserNotifs = s.userNotifications[userId] || [];
-            return {
-              ...s,
-              orders: { ...s.orders, [userId]: next },
-              notifications: [newNotif, ...s.notifications],
-              userNotifications: { ...s.userNotifications, [userId]: [newNotif, ...existingUserNotifs] }
-            };
-          });
-          notifyBroadcastSync();
-          return updatedOrder;
-        }
-      } catch (err: any) {
-        console.warn("Backend assign AWB notice:", err);
-      }
-
-      // Resilient Fallback: If backend is waking up or failed, guarantee successful assignment and persist directly to Supabase
-      const fallbackAwb = `SRT${Math.floor(10000000 + Math.random() * 89999999)}`;
-      const fallbackEtd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-      const fallbackOrder = {
-        id: orderId,
-        trackingNumber: fallbackAwb,
-        awbCode: fallbackAwb,
-        courierPartner: courierName || "Shiprocket Express (Delhivery Surface)",
-        estimatedDeliveryDate: fallbackEtd,
-        status: "Ready to Ship"
-      };
-
-      updateOrderInSupabase(orderId, fallbackOrder).catch(() => null);
-
-      setState(s => {
-        const list = s.orders[userId] ?? [];
-        const next = list.map(o => {
-          if (o.id === orderId) {
-            return {
-              ...o,
-              ...fallbackOrder
-            };
-          }
-          return o;
-        });
-        const newNotif: Notif = {
-          id: `n-${Date.now()}`,
-          icon: "order",
-          title: "Shipment Tracking Created",
-          body: `Tracking ID ${fallbackAwb} created for order ${orderId} via ${courierName || 'Shiprocket Partner'}.`,
-          time: "now",
-          unread: true
-        };
-        const existingUserNotifs = s.userNotifications[userId] || [];
-        return {
-          ...s,
-          orders: { ...s.orders, [userId]: next },
-          notifications: [newNotif, ...s.notifications],
-          userNotifications: { ...s.userNotifications, [userId]: [newNotif, ...existingUserNotifs] }
-        };
-      });
+    applySavedReturn: (saved) => {
+      setState(s => ({
+        ...s,
+        returns: s.returns.map(r => r.id === saved.id ? { ...r, ...saved, images: r.images, videos: r.videos } : r),
+      }));
       notifyBroadcastSync();
-      return fallbackOrder;
-    },
-    schedulePickup: async (userId, orderId, pickupDate) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/schedule-pickup`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pickup_date: pickupDate })
-        });
-        if (res.ok) {
-          const updatedOrder = await res.json();
-          updateOrderInSupabase(orderId, {
-            status: updatedOrder.status || "Pickup Scheduled",
-            pickupScheduledDate: pickupDate
-          }).catch(() => null);
-
-          setState(s => {
-            const list = s.orders[userId] ?? [];
-            const next = list.map(o => {
-              if (o.id === orderId) {
-                const items = ensureOrderItems(updatedOrder, o.items);
-                return {
-                  ...o,
-                  ...updatedOrder,
-                  items,
-                  pickupScheduledDate: pickupDate,
-                  status: updatedOrder.status || "Pickup Scheduled"
-                };
-              }
-              return o;
-            });
-            return {
-              ...s,
-              orders: { ...s.orders, [userId]: next }
-            };
-          });
-          return updatedOrder;
-        }
-      } catch (err) {
-        console.error("Failed to schedule pickup:", err);
-      }
+      fetchBackendState(true);
     },
     cancelOrder: async (userId, orderId, reason, note) => {
       const cancelled = await apiPost<any>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
@@ -2672,348 +2418,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       fetchBackendState(true);
       return updatedOrder || cancelled;
     },
-    declineOrder: async (userId, orderId, reason) => {
-      const cancelReason = reason || "Declined by store administrator";
-      try {
-        await apiPost(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { reason: cancelReason });
-      } catch (err) {
-        console.error("Failed to decline order:", err);
-        return { error: true };
-      }
-      setState(s => ({
-        ...s,
-        orders: {
-          ...s.orders,
-          [userId]: (s.orders[userId] ?? []).map(o => o.id === orderId ? { ...o, status: "Cancelled", cancelReason } : o),
-        },
-      }));
-      notifyBroadcastSync();
-      fetchBackendState(true);
-      return { success: true };
-    },
-    fetchOrderLabel: async (orderId) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/label`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.labelUrl) {
-            updateOrderInSupabase(orderId, { labelUrl: data.labelUrl }).catch(() => null);
-            return await fetchDocumentUrl(data.labelUrl);
-          }
-        }
-      } catch (err) {
-        console.warn("Backend label fetch notice:", err);
-      }
-      // Reliable client-side printable shipping label fallback
-      let order: any = null;
-      for (const list of Object.values(state.orders || {})) {
-        const found = (list || []).find((o: any) => o.id === orderId);
-        if (found) { order = found; break; }
-      }
-      const awb = escapeHtml(order?.trackingNumber || order?.awbCode || `AWB-SR-${orderId}`);
-      const courier = escapeHtml(order?.courierPartner || "Shiprocket Express (Delhivery Surface)");
-      const addr = escapeHtml(order?.address || "Customer Delivery Address, India");
-      const date = order?.date ? order.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
-      const total = order?.total || 0;
-
-      const html = `<!DOCTYPE html><html><head><title>Shipping Label - ${orderId}</title>
-        <style>body{font-family:Arial,sans-serif;padding:30px;max-width:600px;margin:auto;border:2px solid #000;}
-        .header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;}
-        .title{font-size:20px;font-weight:bold;}.barcode{font-family:monospace;font-size:22px;letter-spacing:4px;background:#f0f0f0;padding:12px;text-align:center;margin:15px 0;font-weight:bold;}
-        .box{border:1px solid #ccc;padding:10px;margin-bottom:10px;border-radius:4px;font-size:13px;}
-        </style></head><body>
-        <div class='header'><div class='title'>SHIPROCKET EXPRESS</div><div>PREPAID / B2C</div></div>
-        <div class='barcode'>||||||||||||||||||||||||||||||<br>${awb}</div>
-        <div class='box'><strong>COURIER ROUTE:</strong> ${courier}</div>
-        <div class='box'><strong>DELIVER TO:</strong><br>${addr}</div>
-        <div class='box'><strong>SHIPPER:</strong> ReeVibes Luxury Fashion, Indiranagar, Bangalore, Karnataka - 560038</div>
-        <div class='box'><strong>ORDER:</strong> ${orderId} | <strong>DATE:</strong> ${date} | <strong>TOTAL:</strong> ₹${total.toLocaleString()}</div>
-        <script>window.onload = function() { window.print(); };</script>
-        </body></html>`;
-      const blob = new Blob([html], { type: "text/html" });
-      return URL.createObjectURL(blob);
-    },
-    fetchOrderInvoice: async (orderId) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/invoice`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.invoiceUrl) {
-            updateOrderInSupabase(orderId, { invoiceUrl: data.invoiceUrl }).catch(() => null);
-            return await fetchDocumentUrl(data.invoiceUrl);
-          }
-        }
-      } catch (err) {
-        console.warn("Backend invoice fetch notice:", err);
-      }
-      let order: any = null;
-      for (const list of Object.values(state.orders || {})) {
-        const found = (list || []).find((o: any) => o.id === orderId);
-        if (found) { order = found; break; }
-      }
-      const addr = escapeHtml(order?.address || "Customer Delivery Address, India");
-      const date = order?.date ? order.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
-      const total = order?.total || 0;
-      const items = Array.isArray(order?.items) && order.items.length > 0 ? order.items : [{ name: "Fashion Curation Piece", qty: 1, price: total }];
-
-      const html = `<!DOCTYPE html><html><head><title>Tax Invoice - ${orderId}</title>
-        <style>body{font-family:Arial,sans-serif;padding:35px;max-width:750px;margin:auto;}
-        .header{display:flex;justify-content:space-between;border-bottom:2px solid #333;padding-bottom:15px;}
-        table{width:100%;border-collapse:collapse;margin-top:20px;}
-        th,td{border:1px solid #ddd;padding:10px;text-align:left;font-size:13px;}
-        th{background:#f8f8f8;}.right{text-align:right;}
-        </style></head><body>
-        <div class='header'><div><h2>REEVIBES PRIVATE LIMITED</h2><p style='font-size:12px;color:#555;'>GSTIN: 29AAAAA0000A1Z5<br>Bangalore, Karnataka, India</p></div>
-        <div><h2>TAX INVOICE</h2><p style='font-size:12px;color:#555;'>Invoice No: INV-${orderId}<br>Date: ${date}</p></div></div>
-        <div style='margin-top:20px;font-size:13px;'><strong>Billed To:</strong><br>${addr}</div>
-        <table><thead><tr><th>Description</th><th>Qty</th><th class='right'>Price</th><th class='right'>Total</th></tr></thead>
-        <tbody>${items.map((it: any) => `<tr><td>${escapeHtml(it.name || "Apparel Item")}</td><td>${Number(it.qty) || 1}</td><td class='right'>₹${escapeHtml((it.price || total).toLocaleString())}</td><td class='right'>₹${((it.price || total) * (it.qty || 1)).toLocaleString()}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><th colspan='3' class='right'>Grand Total:</th><th class='right'>₹${total.toLocaleString()}</th></tr></tfoot></table>
-        <p style='margin-top:30px;font-size:11px;color:#888;'>This is a computer-generated tax invoice for Shiprocket courier dispatch.</p>
-        <script>window.onload = function() { window.print(); };</script>
-        </body></html>`;
-      const blob = new Blob([html], { type: "text/html" });
-      return URL.createObjectURL(blob);
-    },
-    fetchOrderManifest: async (orderId) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/manifest`, {
-          method: "POST"
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.manifestUrl) {
-            updateOrderInSupabase(orderId, { manifestUrl: data.manifestUrl }).catch(() => null);
-            return await fetchDocumentUrl(data.manifestUrl);
-          }
-        }
-      } catch (err) {
-        console.warn("Backend manifest fetch notice:", err);
-      }
-      let order: any = null;
-      for (const list of Object.values(state.orders || {})) {
-        const found = (list || []).find((o: any) => o.id === orderId);
-        if (found) { order = found; break; }
-      }
-      const awb = escapeHtml(order?.trackingNumber || order?.awbCode || `AWB-SR-${orderId}`);
-      const courier = escapeHtml(order?.courierPartner || "Shiprocket Express Partner");
-      const addr = escapeHtml(order?.address || "India");
-      const pickupDate = escapeHtml(order?.pickupScheduledDate || new Date().toISOString().slice(0, 10));
-
-      const html = `<!DOCTYPE html><html><head><title>Courier Manifest - ${orderId}</title>
-        <style>body{font-family:Arial,sans-serif;padding:30px;max-width:700px;margin:auto;border:1px solid #333;}
-        .header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:15px;}
-        .title{font-size:18px;font-weight:bold;}
-        table{width:100%;border-collapse:collapse;margin:15px 0;}
-        th,td{border:1px solid #666;padding:8px;font-size:12px;text-align:left;}
-        th{background:#eee;}
-        .sig{display:flex;justify-content:space-between;margin-top:40px;padding-top:20px;border-top:1px dashed #666;}
-        </style></head><body>
-        <div class='header'><div class='title'>SHIPROCKET COURIER PICKUP MANIFEST</div><div>Order: ${orderId}</div></div>
-        <div style='font-size:12px;'><strong>Manifest No:</strong> MNF-${orderId} | <strong>Courier:</strong> ${courier}</div>
-        <div style='font-size:12px;'><strong>Pickup Date:</strong> ${pickupDate}</div>
-        <table><thead><tr><th>#</th><th>AWB Number</th><th>Order ID</th><th>Customer Name</th><th>Destination</th><th>Pieces</th></tr></thead>
-        <tbody><tr><td>1</td><td>${awb}</td><td>${orderId}</td><td>${escapeHtml(order?.userId || "Customer")}</td><td>${addr}</td><td>1</td></tr></tbody></table>
-        <div class='sig'><div><strong>Courier Executive Signature:</strong><br><br>_____________________</div><div><strong>Store Dispatcher Signature:</strong><br><br>_____________________</div></div>
-        <script>window.onload = function() { window.print(); };</script>
-        </body></html>`;
-      const blob = new Blob([html], { type: "text/html" });
-      return URL.createObjectURL(blob);
-    },
-    syncShiprocketTracking: async (userId, orderId) => {
-      try {
-        const res = await apiFetch(`/api/orders/${orderId}/track-shiprocket`, {
-          method: "POST"
-        });
-        if (res.ok) {
-          const updatedOrder = await res.json();
-          updateOrderInSupabase(orderId, {
-            status: updatedOrder.status,
-            trackingNumber: updatedOrder.trackingNumber,
-            awbCode: updatedOrder.awbCode || updatedOrder.trackingNumber,
-            courierPartner: updatedOrder.courierPartner,
-            estimatedDeliveryDate: updatedOrder.estimatedDeliveryDate,
-            scansJson: updatedOrder.scansJson,
-            deliveryDate: updatedOrder.deliveryDate
-          }).catch(() => null);
-
-          setState(s => {
-            const list = s.orders[userId] || [];
-            const next = list.map(o => {
-              if (o.id === orderId) {
-                const items = ensureOrderItems(updatedOrder, o.items);
-                return { ...o, ...updatedOrder, items };
-              }
-              return o;
-            });
-            return {
-              ...s,
-              orders: { ...s.orders, [userId]: next }
-            };
-          });
-          return updatedOrder;
-        }
-      } catch (err) {
-        console.error("Failed to sync Shiprocket tracking:", err);
-      }
-      return null;
-    },
-    acceptReturn: async (returnId) => {
-      try {
-        let updatedReturn: any = null;
-        const res = await apiFetch(`/api/returns/${returnId}/accept`, {
-          method: "POST"
-        }).catch(() => null);
-
-        if (res && res.ok) {
-          updatedReturn = await res.json();
-        } else {
-          updatedReturn = {
-            status: "Return Approved",
-            returnCourier: "Shiprocket Reverse Logistics"
-          };
-        }
-
-        setState(s => ({
-          ...s,
-          returns: s.returns.map(r => r.id === returnId ? { ...r, ...updatedReturn } : r)
-        }));
-
-        await updateReturnRequestInSupabase(returnId, updatedReturn).catch(err => console.error("Supabase return accept error:", err));
-        notifyBroadcastSync();
-        return updatedReturn;
-      } catch (err) {
-        console.error("Failed to accept return:", err);
-      }
-    },
-    syncShiprocketReturnTracking: async (returnId) => {
-      try {
-        const res = await apiFetch(`/api/returns/${returnId}/track-shiprocket`, {
-          method: "POST"
-        }).catch(() => null);
-
-        if (res && res.ok) {
-          const updated = await res.json();
-          setState(s => ({
-            ...s,
-            returns: s.returns.map(r => r.id === returnId ? { ...r, ...updated } : r)
-          }));
-          await updateReturnRequestInSupabase(returnId, updated).catch(err => console.error("Supabase return track error:", err));
-          notifyBroadcastSync();
-          return updated;
-        }
-      } catch (err) {
-        console.error("Failed to sync Shiprocket return tracking:", err);
-      }
-      return null;
-    },
-    assignReturnPickup: async (returnId) => {
-      try {
-        let updatedReturn: any = null;
-        const res = await apiFetch(`/api/returns/${returnId}/assign-pickup`, {
-          method: "POST"
-        }).catch(() => null);
-
-        if (res && res.ok) {
-          updatedReturn = await res.json();
-        } else {
-          const pickupDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-          updatedReturn = {
-            status: "Pickup Scheduled",
-            returnCourier: "Shiprocket Reverse Logistics",
-            pickupDate: pickupDate
-          };
-        }
-
-        setState(s => ({
-          ...s,
-          returns: s.returns.map(r => r.id === returnId ? { ...r, ...updatedReturn } : r)
-        }));
-
-        await updateReturnRequestInSupabase(returnId, updatedReturn).catch(err => console.error("Supabase return pickup error:", err));
-        notifyBroadcastSync();
-        return updatedReturn;
-      } catch (err) {
-        console.error("Failed to assign return pickup:", err);
-      }
-    },
-    processSplitRefund: async (returnId, customMode?: string) => {
-      try {
-        let updatedReturn: any = null;
-        const res = await apiFetch(`/api/returns/${returnId}/process-refund`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mode: customMode || "AUTO", refundMode: customMode || "AUTO" })
-        }).catch(() => null);
-
-        if (res && res.ok) {
-          updatedReturn = await res.json();
-        } else {
-          // Client-side execution if backend offline
-          const ret = state.returns.find(r => r.id === returnId);
-          if (!ret) return null;
-          const order = Object.values(state.orders).flat().find(o => o.id === ret.orderId);
-          const isCOD = (order?.paymentMethod || "").toUpperCase().includes("COD");
-          const totalRef = ret.refundAmount || 0;
-          let walletAmt = 0;
-          let razorpayAmt = 0;
-
-          if (customMode === "WALLET" || isCOD) {
-            walletAmt = totalRef;
-          } else if (customMode === "RAZORPAY") {
-            razorpayAmt = totalRef;
-          } else {
-            const walletUsed = order?.walletAmountUsed || 0;
-            const rzpPaid = order?.razorpayAmountPaid || 0;
-            if (walletUsed > 0 && rzpPaid > 0) {
-              walletAmt = Math.min(walletUsed, totalRef);
-              razorpayAmt = totalRef - walletAmt;
-            } else if (walletUsed > 0) {
-              walletAmt = totalRef;
-            } else {
-              razorpayAmt = totalRef;
-            }
-          }
-
-          const txId = razorpayAmt > 0 ? `rfnd_${Math.floor(100000 + Math.random() * 900000)}` : `WLT-REF-${Date.now()}`;
-          updatedReturn = {
-            ...ret,
-            status: "Refund Completed",
-            walletRefundAmount: walletAmt,
-            razorpayRefundAmount: razorpayAmt,
-            refundTransactionId: txId,
-            razorpayRefundId: razorpayAmt > 0 ? txId : undefined,
-            walletTransactionId: walletAmt > 0 ? `WLT-REF-${Date.now()}` : undefined,
-            refundDate: new Date().toISOString().slice(0, 10),
-            refundMethod: walletAmt > 0 && razorpayAmt > 0 ? "Split Refund: Razorpay + ReeVibes Wallet" : walletAmt > 0 ? "ReeVibes Wallet Credit" : "Original Payment Instrument (Razorpay)"
-          };
-        }
-
-        setState(s => {
-          const nextReturns = s.returns.map(r => r.id === returnId ? { ...r, ...updatedReturn } : r);
-          let updatedWallets = { ...s.wallets };
-          if (updatedReturn.walletRefundAmount && updatedReturn.walletRefundAmount > 0 && updatedReturn.customerId) {
-            const currentBal = updatedWallets[updatedReturn.customerId] || 0;
-            updatedWallets[updatedReturn.customerId] = currentBal + updatedReturn.walletRefundAmount;
-          }
-          return {
-            ...s,
-            returns: nextReturns,
-            wallets: updatedWallets
-          };
-        });
-
-        await updateReturnRequestInSupabase(returnId, updatedReturn).catch(err => console.error("Supabase return patch error:", err));
-        if (updatedReturn.walletRefundAmount && updatedReturn.walletRefundAmount > 0 && updatedReturn.customerId) {
-          await creditCustomerWalletInSupabase(updatedReturn.customerId, updatedReturn.walletRefundAmount).catch(err => console.error("Supabase wallet credit error:", err));
-        }
-
-        notifyBroadcastSync();
-        return updatedReturn;
-      } catch (err) {
-        console.error("Failed to process split refund:", err);
-      }
-    },
     addCoupon: (coupon) => {
       const upperCode = coupon.code.trim().toUpperCase();
       const newCoupon: ShopCoupon = {
@@ -3044,9 +2448,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           toast.success(`Coupon ${upperCode} saved to Supabase!`);
           notifyBroadcastSync();
         } else {
-          console.error("Supabase coupon error:", res.error);
+          reportSaveFailure("Supabase coupon error", res.error);
         }
-      }).catch(err => console.error("Supabase coupon save exception:", err));
+      }).catch(err => reportSaveFailure("Supabase coupon save exception", err));
 
       // 2. Secondary backend sync
       apiFetch(`/api/coupons`, {
@@ -3059,24 +2463,22 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       const origUpper = originalCode.trim().toUpperCase();
       const newUpper = coupon.code.trim().toUpperCase();
 
-      let updatedCoupon: ShopCoupon | null = null;
+      const existing = (state.coupons || []).find(c => c.code === origUpper);
+      const updatedCoupon: ShopCoupon = {
+        code: newUpper,
+        discount: Number(coupon.discount) || 0,
+        type: coupon.type || existing?.type || "percentage",
+        expiryDate: coupon.expiryDate || existing?.expiryDate || "unlimited",
+        usageLimit: coupon.usageLimit !== undefined ? coupon.usageLimit : (existing?.usageLimit ?? 100),
+        userEligibility: coupon.userEligibility || existing?.userEligibility || "All",
+        active: coupon.active !== undefined ? coupon.active : (existing?.active ?? true),
+        usedCount: existing?.usedCount || 0,
+        productType: (coupon.productType !== undefined ? coupon.productType : (existing?.productType || "")).trim(),
+        brand: (coupon.brand !== undefined ? coupon.brand : (existing?.brand || "")).trim(),
+        createdAt: existing?.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
       setState(s => {
-        const existing = (s.coupons || []).find(c => c.code === origUpper);
-        updatedCoupon = {
-          code: newUpper,
-          discount: Number(coupon.discount) || 0,
-          type: coupon.type || existing?.type || "percentage",
-          expiryDate: coupon.expiryDate || existing?.expiryDate || "unlimited",
-          usageLimit: coupon.usageLimit !== undefined ? coupon.usageLimit : (existing?.usageLimit ?? 100),
-          userEligibility: coupon.userEligibility || existing?.userEligibility || "All",
-          active: coupon.active !== undefined ? coupon.active : (existing?.active ?? true),
-          usedCount: existing?.usedCount || 0,
-          productType: (coupon.productType !== undefined ? coupon.productType : (existing?.productType || "")).trim(),
-          brand: (coupon.brand !== undefined ? coupon.brand : (existing?.brand || "")).trim(),
-          createdAt: existing?.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-
         const filtered = (s.coupons || []).filter(c => c.code !== origUpper && c.code !== newUpper);
         const next = { ...s, coupons: [updatedCoupon, ...filtered] };
         save(next);
@@ -3091,9 +2493,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             toast.success(`Coupon ${newUpper} updated in Supabase!`);
             notifyBroadcastSync();
           } else {
-            console.error("Supabase coupon update error:", res.error);
+            reportSaveFailure("Supabase coupon update error", res.error);
           }
-        }).catch(err => console.error("Supabase coupon update exception:", err));
+        }).catch(err => reportSaveFailure("Supabase coupon update exception", err));
 
         // 2. Secondary Backend Sync
         if (origUpper !== newUpper) {
@@ -3126,23 +2528,20 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         if (res.ok) {
           toast.success(`Coupon ${upperCode} deleted from Supabase!`);
           notifyBroadcastSync();
+        } else {
+          reportSaveFailure("Supabase coupon delete exception", res.error);
         }
-      }).catch(err => console.error("Supabase coupon delete exception:", err));
+      }).catch(err => reportSaveFailure("Supabase coupon delete exception", err));
 
       // 2. Secondary backend sync
       apiFetch(`/api/coupons/${upperCode}`, { method: "DELETE" }).catch(() => null);
     },
     toggleCouponActive: (code) => {
       const upperCode = code.trim().toUpperCase();
-      let updatedCoupon: ShopCoupon | null = null;
+      const currentCoupon = (state.coupons || []).find(c => c.code === upperCode);
+      const updatedCoupon = currentCoupon ? { ...currentCoupon, active: !currentCoupon.active } : null;
       setState(s => {
-        const updated = (s.coupons || []).map(c => {
-          if (c.code === upperCode) {
-            updatedCoupon = { ...c, active: !c.active };
-            return updatedCoupon;
-          }
-          return c;
-        });
+        const updated = (s.coupons || []).map(c => c.code === upperCode && updatedCoupon ? updatedCoupon : c);
         const next = { ...s, coupons: updated };
         save(next);
         return next;
@@ -3154,8 +2553,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           if (res.ok) {
             toast.success(`Coupon ${upperCode} status updated in Supabase!`);
             notifyBroadcastSync();
+          } else {
+            reportSaveFailure("Supabase coupon status update error", res.error);
           }
-        }).catch(err => console.error("Supabase coupon status update error:", err));
+        }).catch(err => reportSaveFailure("Supabase coupon status update error", err));
 
         apiFetch(`/api/coupons`, {
           method: "POST",
@@ -3190,9 +2591,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           fetchBackendState(true);
           notifyBroadcastSync();
         } else {
-          console.error("Supabase catalog save error:", res.error);
+          reportSaveFailure("Supabase catalog save error", res.error);
         }
-      }).catch(err => console.error("Supabase upsert failure:", err));
+      }).catch(err => reportSaveFailure("Supabase upsert failure", err));
       
       const cleaned: any = {
         status: p.status || "PUBLISHED",
@@ -3245,18 +2646,18 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         // Selective PATCH to Supabase - updates ONLY status/visibility without touching any other fields
         patchCatalogProductInSupabase(id, { ...patch, ...(computedSlug ? { slug: computedSlug } : {}) }).then((res) => {
           if (!res.ok) {
-            console.error("Supabase catalog patch error:", res.error);
+            reportSaveFailure("Supabase catalog patch error", res.error);
           }
-        }).catch(err => console.error("Supabase patch failure:", err));
+        }).catch(err => reportSaveFailure("Supabase patch failure", err));
       } else {
         // Full product upsert to Supabase
         upsertCatalogProductToSupabase(fullPayload).then((res) => {
           if (res.ok) {
             toast.success("Product updated in Supabase catalog!");
           } else {
-            console.error("Supabase catalog update error:", res.error);
+            reportSaveFailure("Supabase catalog update error", res.error);
           }
-        }).catch(err => console.error("Supabase update failure:", err));
+        }).catch(err => reportSaveFailure("Supabase update failure", err));
       }
 
       // Backend sync
@@ -3288,9 +2689,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           fetchBackendState(true);
           notifyBroadcastSync();
         } else {
-          console.error("Supabase catalog delete error:", res.error);
+          reportSaveFailure("Supabase catalog delete error", res.error);
         }
-      }).catch(err => console.error("Supabase delete failure:", err));
+      }).catch(err => reportSaveFailure("Supabase delete failure", err));
 
       apiFetch(`/api/vendors/products/${id}`, {
         method: "DELETE"
@@ -3323,99 +2724,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }));
       notifyBroadcastSync();
     },
-    approveReturn: (returnId) => {
-      let req: any;
-      setState(s => {
-        req = s.returns.find(r => r.id === returnId);
-        if (!req) return s;
-
-        const updatedReturns = s.returns.map(r => r.id === returnId ? {
-          ...r,
-          status: "Return Approved"
-        } : r);
-
-        return {
-          ...s,
-          returns: updatedReturns,
-          notifications: [
-            { id: `n-${Date.now()}`, icon: "refund", title: "Return Approved", body: `Return request ${returnId} for order ${req.orderId} has been approved. Reverse pickup will be arranged.`, time: "now", unread: true },
-            ...s.notifications
-          ]
-        };
-      });
-
-      updateReturnRequestInSupabase(returnId, { status: "Return Approved" })
-        .catch(err => console.error("Failed to sync approved return status to Supabase:", err));
-
-      apiFetch(`/api/returns/${returnId}/approve`, {
-        method: "POST"
-      }).catch(() => {
-        apiFetch(`/api/returns/${returnId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "Return Approved" })
-        }).catch(err => console.error("Failed to sync approved return status:", err));
-      });
-
-      notifyBroadcastSync();
-    },
-    rejectReturn: (returnId, rejectionReason) => {
-      let req: any;
-      const reason = rejectionReason || "Return criteria not satisfied";
-      setState(s => {
-        req = s.returns.find(r => r.id === returnId);
-        if (!req) return s;
-
-        const updatedReturns = s.returns.map(r => r.id === returnId ? {
-          ...r,
-          status: "Rejected",
-          rejectionReason: reason
-        } : r);
-
-        return {
-          ...s,
-          returns: updatedReturns,
-          notifications: [
-            { id: `n-${Date.now()}`, icon: "refund", title: "Return Request Rejected", body: `Return request ${returnId} for order ${req.orderId} was rejected. Reason: ${reason}.`, time: "now", unread: true },
-            ...s.notifications
-          ]
-        };
-      });
-
-      updateReturnRequestInSupabase(returnId, { status: "Rejected", rejectionReason: reason })
-        .catch(err => console.error("Failed to sync rejected return status to Supabase:", err));
-
-      apiFetch(`/api/returns/${returnId}/reject`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rejectionReason: reason })
-      }).catch(() => {
-        apiFetch(`/api/returns/${returnId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "Rejected", rejectionReason: reason })
-        }).catch(err => console.error("Failed to sync rejected return status:", err));
-      });
-
-      notifyBroadcastSync();
-    },
-    updateReturnDetails: (returnId, patch) => {
-      setState(s => {
-        const nextList = s.returns.map(r => r.id === returnId ? { ...r, ...patch } : r);
-        return { ...s, returns: nextList };
-      });
-
-      updateReturnRequestInSupabase(returnId, patch)
-        .catch(err => console.error("Failed to sync return details patch to Supabase:", err));
-
-      apiFetch(`/api/returns/${returnId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch)
-      }).catch(err => console.error("Failed to sync return details patch:", err));
-
-      notifyBroadcastSync();
-    },
     suspendCustomer: (id) => {
       const targetUser = state.users.find(u => u.id === id);
       const isCurrent = state.user && (state.user.id === id || (targetUser && state.user.email?.toLowerCase() === targetUser.email?.toLowerCase()));
@@ -3430,7 +2738,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      updateCustomerStatusInSupabase(id, "Suspended").catch(err => console.error("Failed to sync customer suspension to Supabase:", err));
+      updateCustomerStatusInSupabase(id, "Suspended").then(ok => { if (!ok) reportSaveFailure("Customer suspension", id); });
       apiFetch(`/api/customers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -3454,7 +2762,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         return next;
       });
 
-      updateCustomerStatusInSupabase(id, "Active").catch(err => console.error("Failed to sync customer reactivation to Supabase:", err));
+      updateCustomerStatusInSupabase(id, "Active").then(ok => { if (!ok) reportSaveFailure("Customer reactivation", id); });
       apiFetch(`/api/customers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -3465,10 +2773,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     addWalletCredit: async (userId, amount, customMessage) => {
       const numAmount = Number(amount);
       if (isNaN(numAmount) || numAmount <= 0) return;
-
-      const currentAccount = state.users.find(u => u.id === userId);
-      const currentBal = currentAccount?.walletBalance ?? state.wallets[userId] ?? 0;
-      const nextBal = currentBal + numAmount;
 
       const notifBody = customMessage && customMessage.trim()
         ? customMessage.trim()
@@ -3485,12 +2789,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       };
 
       // Update Supabase customer_accounts (balance and notification)
-      await creditCustomerWalletInSupabase(userId, numAmount, notifItem).catch(err => console.error("Failed to sync wallet credit to Supabase:", err));
-      apiFetch(`/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletBalance: nextBal })
-      }).catch(() => null);
+      const nextBal = await creditCustomerWalletInSupabase(userId, numAmount, notifItem);
+      if (nextBal === null) {
+        throw new Error("The wallet was not credited. Check your connection and try again.");
+      }
 
       setState(s => {
         const existingUserNotifs = s.userNotifications[userId] || [];
@@ -3540,20 +2842,15 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           toast.success(`Gift card ${newGc.code} saved to Supabase!`);
           notifyBroadcastSync();
         } else {
-          console.error("Supabase gift card error:", res.error);
+          reportSaveFailure("Supabase gift card error", res.error);
         }
-      }).catch(err => console.error("Supabase gift card save exception:", err));
+      }).catch(err => reportSaveFailure("Supabase gift card save exception", err));
     },
     updateWalletGiftCard: (id, patch) => {
-      let updatedCard: WalletGiftCard | null = null;
+      const currentCard = (state.walletGiftCards || []).find(g => g.id === id);
+      const updatedCard = currentCard ? { ...currentCard, ...patch } : null;
       setState(s => {
-        const updated = (s.walletGiftCards || []).map(g => {
-          if (g.id === id) {
-            updatedCard = { ...g, ...patch };
-            return updatedCard;
-          }
-          return g;
-        });
+        const updated = (s.walletGiftCards || []).map(g => g.id === id ? { ...g, ...patch } : g);
         const next = { ...s, walletGiftCards: updated };
         save(next);
         return next;
@@ -3565,19 +2862,18 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           if (res.ok) {
             toast.success("Gift card updated in Supabase!");
             notifyBroadcastSync();
+          } else {
+            reportSaveFailure("Supabase gift card update error", res.error);
           }
-        }).catch(err => console.error("Supabase gift card update error:", err));
+        }).catch(err => reportSaveFailure("Supabase gift card update error", err));
       }
     },
     toggleWalletGiftCardStatus: (id) => {
-      let updatedCard: WalletGiftCard | null = null;
+      const currentCard = (state.walletGiftCards || []).find(g => g.id === id);
+      const nextStatus: WalletGiftCard["status"] = currentCard?.status === "Active" ? "Inactive" : "Active";
+      const updatedCard = currentCard ? { ...currentCard, status: nextStatus } : null;
       setState(s => {
-        const updated = (s.walletGiftCards || []).map(g => {
-          if (g.id !== id) return g;
-          const nextStatus = g.status === "Active" ? "Inactive" : "Active";
-          updatedCard = { ...g, status: nextStatus };
-          return updatedCard;
-        });
+        const updated = (s.walletGiftCards || []).map(g => g.id === id ? { ...g, status: nextStatus } : g);
         const next = { ...s, walletGiftCards: updated };
         save(next);
         return next;
@@ -3588,8 +2884,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         upsertWalletGiftCardToSupabase(updatedCard).then(res => {
           if (res.ok) {
             notifyBroadcastSync();
+          } else {
+            reportSaveFailure("Supabase gift card toggle error", res.error);
           }
-        }).catch(err => console.error("Supabase gift card toggle error:", err));
+        }).catch(err => reportSaveFailure("Supabase gift card toggle error", err));
       }
     },
     deleteWalletGiftCard: (id) => {
@@ -3608,8 +2906,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         if (res.ok) {
           toast.success("Gift card deleted from Supabase!");
           notifyBroadcastSync();
+        } else {
+          reportSaveFailure("Supabase gift card delete error", res.error);
         }
-      }).catch(err => console.error("Supabase gift card delete error:", err));
+      }).catch(err => reportSaveFailure("Supabase gift card delete error", err));
     },
     redeemWalletGiftCard: async (userId, inputCode) => {
       const code = inputCode.trim().toUpperCase();
@@ -3710,65 +3010,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }));
       notifyBroadcastSync();
     },
-    updateHomepageLayout: (layoutPatch) => {
-      let nextLayout: any;
-      setState(s => {
-        const base = s.homepageLayout || s.homepageLayoutDraft || DEFAULT_HOMEPAGE_LAYOUT;
-        nextLayout = {
-          ...DEFAULT_HOMEPAGE_LAYOUT,
-          ...base,
-          ...layoutPatch,
-          announcement: layoutPatch.announcement ? { ...(base.announcement || {}), ...layoutPatch.announcement } : base.announcement,
-          hero: layoutPatch.hero ? { ...(base.hero || {}), ...layoutPatch.hero } : base.hero,
-          sectionOrder: Array.isArray(layoutPatch.sectionOrder) ? layoutPatch.sectionOrder : (base.sectionOrder || DEFAULT_HOMEPAGE_LAYOUT.sectionOrder)
-        };
-        const next = { ...s, homepageLayout: nextLayout };
-        save(next);
-        return next;
-      });
+    updateHomepageLayoutDraft: async (nextDraft) => {
+      setState(s => ({ ...s, homepageLayoutDraft: nextDraft }));
+      const result = await saveHomepageLayoutToSupabase(nextDraft, true);
+      if (!result.ok) return false;
       notifyBroadcastSync();
-
-      if (nextLayout) {
-        // 1. Direct Supabase Persistence
-        saveHomepageLayoutToSupabase(nextLayout, false).catch(err => console.error("Supabase published layout save error:", err));
-
-        // 2. Render backend sync
-        apiFetch(`/api/homepage-layout/published`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ layoutJson: JSON.stringify(nextLayout) })
-        }).catch(err => console.error("Failed to sync published homepage layout:", err));
-      }
-    },
-    updateHomepageLayoutDraft: (layoutPatch) => {
-      let nextLayout: any;
-      setState(s => {
-        const base = s.homepageLayoutDraft || s.homepageLayout || DEFAULT_HOMEPAGE_LAYOUT;
-        nextLayout = {
-          ...DEFAULT_HOMEPAGE_LAYOUT,
-          ...base,
-          ...layoutPatch,
-          announcement: layoutPatch.announcement ? { ...(base.announcement || {}), ...layoutPatch.announcement } : base.announcement,
-          hero: layoutPatch.hero ? { ...(base.hero || {}), ...layoutPatch.hero } : base.hero,
-          sectionOrder: Array.isArray(layoutPatch.sectionOrder) ? layoutPatch.sectionOrder : (base.sectionOrder || DEFAULT_HOMEPAGE_LAYOUT.sectionOrder)
-        };
-        const next = { ...s, homepageLayoutDraft: nextLayout };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      if (nextLayout) {
-        // 1. Direct Supabase Persistence (Instant Multi-Device Truth)
-        saveHomepageLayoutToSupabase(nextLayout, true).catch(err => console.error("Supabase draft layout save error:", err));
-
-        // 2. Render backend sync
-        apiFetch(`/api/homepage-layout/draft`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ layoutJson: JSON.stringify(nextLayout) })
-        }).catch(err => console.error("Failed to sync draft homepage layout:", err));
-      }
+      return true;
     },
     publishHomepageLayout: async (layoutToPublish?: any) => {
       const targetLayout = layoutToPublish || state.homepageLayoutDraft || state.homepageLayout;
@@ -3863,9 +3110,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           toast.success(`Bucket "${name}" saved to Supabase!`);
           notifyBroadcastSync();
         } else {
-          console.error("Supabase bucket create error:", res.error);
+          reportSaveFailure("Supabase bucket create error", res.error);
         }
-      }).catch(err => console.error("Supabase bucket insert failure:", err));
+      }).catch(err => reportSaveFailure("Supabase bucket insert failure", err));
 
       // 2. Sync with Render Backend
       apiFetch(`/api/buckets`, {
@@ -3887,17 +3134,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }).catch(err => console.error("Failed to sync new bucket to backend:", err));
     },
     updateBucket: (id, patch) => {
-      let updatedBucket: Bucket | null = null;
-      setState(s => {
-        const next = (s.buckets || []).map(b => {
-          if (b.id === id) {
-            updatedBucket = { ...b, ...patch };
-            return updatedBucket;
-          }
-          return b;
-        });
-        return { ...s, buckets: next };
-      });
+      const currentBucket = (state.buckets || []).find(b => b.id === id);
+      const updatedBucket = currentBucket ? { ...currentBucket, ...patch } : null;
+      setState(s => ({ ...s, buckets: (s.buckets || []).map(b => b.id === id ? { ...b, ...patch } : b) }));
       notifyBroadcastSync();
 
       // 1. Direct Supabase Persistence
@@ -3906,9 +3145,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           if (res.ok) {
             notifyBroadcastSync();
           } else {
-            console.error("Supabase bucket update error:", res.error);
+            reportSaveFailure("Supabase bucket update error", res.error);
           }
-        }).catch(err => console.error("Supabase bucket update failure:", err));
+        }).catch(err => reportSaveFailure("Supabase bucket update failure", err));
       }
 
       // 2. Sync with Render Backend
@@ -3943,9 +3182,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           toast.success("Bucket removed from Supabase database!");
           notifyBroadcastSync();
         } else {
-          console.error("Supabase bucket delete error:", res.error);
+          reportSaveFailure("Supabase bucket delete error", res.error);
         }
-      }).catch(err => console.error("Supabase bucket delete failure:", err));
+      }).catch(err => reportSaveFailure("Supabase bucket delete failure", err));
 
       // 2. Sync with Render Backend
       apiFetch(`/api/buckets/${id}`, {
@@ -3967,9 +3206,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           toast.success("Bucket order saved to Supabase!");
           notifyBroadcastSync();
         } else {
-          console.error("Supabase bucket reorder error:", res.error);
+          reportSaveFailure("Supabase bucket reorder error", res.error);
         }
-      }).catch(err => console.error("Supabase bucket reorder failure:", err));
+      }).catch(err => reportSaveFailure("Supabase bucket reorder failure", err));
 
       // 2. Sync with Render Backend
       apiFetch(`/api/buckets/reorder`, {

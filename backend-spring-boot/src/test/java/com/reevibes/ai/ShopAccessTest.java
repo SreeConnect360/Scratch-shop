@@ -173,6 +173,8 @@ class ShopAccessTest extends ApiTestBase {
                 "status", "Refund Completed"));
 
         assertThat(post("/api/returns", other.token(), request).status()).isEqualTo(404);
+        assertThat(post("/api/returns", customer.token(), request).status()).as("not delivered yet").isEqualTo(409);
+        jdbc.update("update shop_orders set status = 'Delivered' where id = ?", id);
         Response created = post("/api/returns", customer.token(), request);
         assertThat(created.json().get("status").asText()).isEqualTo("Return Requested");
         assertThat(created.json().get("customerId").asText()).isEqualTo(customer.id());

@@ -1,3 +1,5 @@
+import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
+import { getOrderTimeline, getReturnTimeline } from "@/lib/customer-timeline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { fetchDocumentUrl } from "@/lib/auth-session";
 import { usePortal, isReturnEligible } from "@/lib/portal-state";
@@ -623,57 +625,7 @@ function ShopOrdersPage() {
                 </span>
               </div>
 
-              {(() => {
-                const steps = [
-                  { label: "Order Confirmed", desc: "Verified in system" },
-                  { label: "Ready for Dispatch", desc: "AWB generated" },
-                  { label: "In Transit", desc: "With carrier partner" },
-                  { label: "Out for Delivery", desc: "Arriving with agent" },
-                  { label: "Delivered", desc: "Successfully completed" }
-                ];
-                const status = (selectedOrderDetails.status || "").toLowerCase();
-                let activeIdx = 0;
-                if (selectedOrderDetails.courierPartner || selectedOrderDetails.trackingNumber || selectedOrderDetails.awbCode || status.includes("ready") || status.includes("scheduled") || status.includes("accepted")) activeIdx = 1;
-                if (status.includes("shipped") || status.includes("transit") || status.includes("in-transit") || status.includes("dispatched")) activeIdx = 2;
-                if (status.includes("out") || status.includes("delivery") || status.includes("tomorrow") || status.includes("today")) activeIdx = 3;
-                if (status.includes("delivered") || status.includes("completed")) activeIdx = 4;
-
-                return (
-                  <div className="py-2">
-                    <div className="relative flex items-center justify-between w-full mt-2">
-                      <div className="absolute left-0 right-0 top-2.5 h-1 bg-black/10 dark:bg-white/10 -z-10 rounded-full" />
-                      <div
-                        className="absolute left-0 top-2.5 h-1 bg-accent transition-all duration-500 -z-10 rounded-full shadow-[0_0_12px_rgba(212,175,55,0.6)]"
-                        style={{ width: `${(activeIdx / (steps.length - 1)) * 100}%` }}
-                      />
-                      {steps.map((st, sIdx) => {
-                        const isCompleted = sIdx <= activeIdx;
-                        const isActive = sIdx === activeIdx;
-                        return (
-                          <div key={sIdx} className="flex flex-col items-center">
-                            <div
-                              className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-                                isCompleted
-                                  ? "bg-accent border-accent text-white shadow-[0_0_12px_rgba(212,175,55,0.7)]"
-                                  : "bg-white dark:bg-zinc-950 border-black/20 dark:border-white/20 text-muted-foreground"
-                              }`}
-                            >
-                              {isCompleted ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <span className="text-[10px] font-mono">{sIdx + 1}</span>}
-                            </div>
-                            <span
-                              className={`text-[9px] uppercase tracking-wider mt-2 font-bold text-center leading-tight max-w-[70px] transition-colors ${
-                                isActive ? "text-accent" : isCompleted ? "text-foreground" : "text-muted-foreground"
-                              }`}
-                            >
-                              {st.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
+              <ProgressTimeline label="Delivery progress" timeline={getOrderTimeline(selectedOrderDetails.status)} />
 
               {/* Logistics Details Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-black/10 dark:border-white/10 text-xs">
@@ -681,7 +633,7 @@ function ShopOrdersPage() {
                   <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">Courier Partner</span>
                   <span className="font-semibold text-foreground flex items-center gap-1 mt-0.5">
                     <Truck className="w-3 h-3 text-accent shrink-0" />
-                    <span className="truncate">{selectedOrderDetails.courierPartner || "Shiprocket Express"}</span>
+                    <span className="truncate">{selectedOrderDetails.courierPartner || "Not assigned yet"}</span>
                   </span>
                 </div>
                 <div>
@@ -824,7 +776,7 @@ function ShopOrdersPage() {
                     </div>
                     <p className="text-[11px] leading-relaxed">
                       {isDispatched
-                        ? `Airway Bill (AWB) has been generated via ${selectedOrderDetails.courierPartner || "Shiprocket Express"}. Real-time physical scan events will display here as your parcel passes through regional sorting and fulfillment hubs.`
+                        ? `Airway Bill (AWB) has been generated via ${selectedOrderDetails.courierPartner || "Not assigned yet"}. Real-time physical scan events will display here as your parcel passes through regional sorting and fulfillment hubs.`
                         : "Your order is confirmed and currently being prepared by the atelier. Airway Bill assignment and live transit scans will activate upon courier handover."}
                     </p>
                   </div>
@@ -1039,17 +991,7 @@ function ShopOrdersPage() {
               </div>
 
               {(() => {
-                const RETURN_TIMELINE_STEPS = [
-                  "Return Requested",
-                  "Under Review",
-                  "Approved",
-                  "Pickup Scheduled",
-                  "Item Received",
-                  "Refund Processed",
-                  "Refund Completed"
-                ];
                 const isRejected = selectedReturnDetails.status === "Rejected";
-                const currentStepIndex = RETURN_TIMELINE_STEPS.indexOf(selectedReturnDetails.status);
 
                 if (isRejected) {
                   return (
@@ -1063,47 +1005,7 @@ function ShopOrdersPage() {
                   );
                 }
 
-                return (
-                  <div className="py-2">
-                    <div className="relative flex items-center justify-between w-full mt-2">
-                      <div className="absolute left-0 right-0 top-2.5 h-1 bg-black/10 dark:bg-white/10 -z-10 rounded-full" />
-                      <div
-                        className="absolute left-0 top-2.5 h-1 bg-accent transition-all duration-500 -z-10 rounded-full"
-                        style={{ width: `${Math.max(0, (currentStepIndex / (RETURN_TIMELINE_STEPS.length - 1)) * 100)}%` }}
-                      />
-                      {RETURN_TIMELINE_STEPS.map((step, idx) => {
-                        const isCompleted = idx <= currentStepIndex;
-                        const isCurrent = idx === currentStepIndex;
-                        return (
-                          <div key={step} className="flex flex-col items-center flex-1">
-                            <div
-                              className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all ${
-                                isCurrent
-                                  ? "bg-accent border-accent text-white scale-110 shadow-[0_0_10px_rgba(212,175,55,0.6)]"
-                                  : isCompleted
-                                  ? "bg-accent border-accent text-white"
-                                  : "bg-white dark:bg-zinc-950 border-black/20 dark:border-white/20"
-                              }`}
-                            >
-                              {isCompleted && !isCurrent ? (
-                                <Check className="w-2.5 h-2.5" />
-                              ) : (
-                                <span className="text-[7px] font-mono font-bold">{idx + 1}</span>
-                              )}
-                            </div>
-                            <span
-                              className={`text-[8px] uppercase tracking-wider mt-2 font-bold text-center leading-tight transition-colors ${
-                                isCurrent ? "text-accent" : isCompleted ? "text-foreground" : "text-muted-foreground"
-                              }`}
-                            >
-                              {step}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
+                return <ProgressTimeline label="Return progress" timeline={getReturnTimeline(selectedReturnDetails.status)} />;
               })()}
             </div>
 

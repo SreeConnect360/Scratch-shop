@@ -5,6 +5,8 @@ import { useTheme } from "@/hooks/use-theme";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { ArrowLeft, Mail, Lock, CheckCircle2, ShieldCheck, X, AlertCircle, ShieldAlert, Clock, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
+import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
+import { getPasswordError, PASSWORD_MAX_LENGTH } from "@/lib/password-rules";
 import { apiPost, verifyEmailCode } from "@/lib/auth-session";
 import { z } from "zod";
 
@@ -127,34 +129,9 @@ function ShopForgotPasswordPage() {
 
   const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const hasLowercase = /[a-z]/.test(password);
-    const hasUppercase = /[A-Z]/.test(password);
-    const hasNumber = /[0-9]/.test(password);
-    const hasSymbol = /[^A-Za-z0-9]/.test(password);
-    const isLessThan16 = password.length > 0 && password.length < 16;
-
-    if (!isLessThan16) {
-      toast.error("Password must be less than 16 characters.");
-      return;
-    }
-    if (!hasLowercase) {
-      toast.error("Password must include at least one lowercase letter.");
-      return;
-    }
-    if (!hasUppercase) {
-      toast.error("Password must include at least one uppercase letter.");
-      return;
-    }
-    if (!hasNumber) {
-      toast.error("Password must include at least one number.");
-      return;
-    }
-    if (!hasSymbol) {
-      toast.error("Password must include at least one symbol.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      toast.error("Passwords do not match.");
+    const passwordError = getPasswordError(password, confirmPassword);
+    if (passwordError) {
+      toast.error(passwordError);
       return;
     }
 
@@ -170,6 +147,8 @@ function ShopForgotPasswordPage() {
     } catch (err: any) {
       toast.error(err.message);
       setError(err.message);
+      // The one-time proof can expire while the form is open; the typed password is kept.
+      if (/verif/i.test(err.message)) setStep("email");
     } finally {
       setIsResetting(false);
     }
@@ -333,10 +312,10 @@ function ShopForgotPasswordPage() {
                       <div className="relative mt-2">
                         <input
                           type={showPassword ? "text" : "password"}
-                          placeholder="•••••••• (Min 6 characters)"
+                          placeholder="••••••••"
                           value={password}
                           onChange={e => setPassword(e.target.value)}
-                          maxLength={16}
+                          maxLength={PASSWORD_MAX_LENGTH}
                           className="w-full bg-white/5 border border-white/10 pl-4 pr-12 py-3 text-xs outline-none focus:border-accent rounded-full text-foreground transition-all"
                           required
                         />
@@ -350,40 +329,7 @@ function ShopForgotPasswordPage() {
                       </div>
                     </label>
 
-                    {password.length > 0 && (
-                      <div className="mt-3 p-3 bg-white/5 border border-white/10 rounded-xl space-y-1.5 transition-all text-left">
-                        {password.length >= 16 && (
-                          <p className="text-[10px] text-rose-400 flex items-center gap-1.5">
-                            • Maximum 16 characters reached
-                          </p>
-                        )}
-                        {password.length >= 16 && (
-                          <p className="text-[10px] text-rose-400 flex items-center gap-1.5">
-                            • Must be less than 16 characters
-                          </p>
-                        )}
-                        {!/[a-z]/.test(password) && (
-                          <p className="text-[10px] text-rose-400 flex items-center gap-1.5">
-                            • Must include at least one lowercase letter
-                          </p>
-                        )}
-                        {!/[A-Z]/.test(password) && (
-                          <p className="text-[10px] text-rose-400 flex items-center gap-1.5">
-                            • Must include at least one uppercase/capital letter
-                          </p>
-                        )}
-                        {!/[0-9]/.test(password) && (
-                          <p className="text-[10px] text-rose-400 flex items-center gap-1.5">
-                            • Must include at least one number
-                          </p>
-                        )}
-                        {!/[^A-Za-z0-9]/.test(password) && (
-                          <p className="text-[10px] text-rose-400 flex items-center gap-1.5">
-                            • Must include at least one symbol
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    <PasswordChecklist password={password} />
                   </div>
 
                   <label className="block relative">
@@ -396,7 +342,7 @@ function ShopForgotPasswordPage() {
                         placeholder="••••••••"
                         value={confirmPassword}
                         onChange={e => setConfirmPassword(e.target.value)}
-                        maxLength={16}
+                        maxLength={PASSWORD_MAX_LENGTH}
                         className="w-full bg-white/5 border border-white/10 pl-4 pr-12 py-3 text-xs outline-none focus:border-accent rounded-full text-foreground transition-all"
                         required
                       />

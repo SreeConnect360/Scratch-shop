@@ -52,14 +52,15 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   return response;
 }
 
-/** Sends JSON and returns the parsed reply; throws an Error with the server's message on failure. */
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+/** Returns the parsed reply; throws an Error with the server's message on failure. */
+async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await apiFetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      method,
+      ...(body === undefined
+        ? {}
+        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new Error("We couldn't reach the server. Please check your connection and try again.");
@@ -67,6 +68,18 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.message || "Something went wrong. Please try again.");
   return data as T;
+}
+
+export function apiGet<T>(path: string): Promise<T> {
+  return apiSend("GET", path);
+}
+
+export function apiPost<T>(path: string, body: unknown = {}): Promise<T> {
+  return apiSend("POST", path, body);
+}
+
+export function apiPut<T>(path: string, body: unknown): Promise<T> {
+  return apiSend("PUT", path, body);
 }
 
 export function signInWithPassword(email: string, password: string): Promise<AuthSession> {

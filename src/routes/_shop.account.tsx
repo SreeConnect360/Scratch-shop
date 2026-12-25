@@ -1,3 +1,5 @@
+import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
+import { getOrderTimeline } from "@/lib/customer-timeline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { usePortal, useCartTotal } from "@/lib/portal-state";
 import { apiFetch, sendEmailCode, verifyEmailCode } from "@/lib/auth-session";
@@ -2040,65 +2042,21 @@ function ShopDashboard() {
                   </span>
                 </div>
 
-                {(() => {
-                  const steps = ["Order Placed", "Processing", "Shipped", "Out for Delivery", "Delivered"];
-                  const status = selectedOrderDetails.status || "Order Placed";
-                  let activeIdx = 0;
-                  if (status.includes("Confirmed") || status.includes("Accept") || status.includes("Prepare") || status.includes("Processing")) activeIdx = 1;
-                  else if (status.includes("Ship") || status.includes("Ready")) activeIdx = 2;
-                  else if (status.includes("Transit") || status.includes("Delivery") || status.includes("Out")) activeIdx = 3;
-                  else if (status.includes("Deliver")) activeIdx = 4;
-
-                  return (
-                    <div className="py-2">
-                      <div className="relative flex items-center justify-between w-full mt-2">
-                        <div className="absolute left-0 right-0 top-2.5 h-1 bg-black/10 dark:bg-white/10 -z-10 rounded-full" />
-                        <div
-                          className="absolute left-0 top-2.5 h-1 bg-accent transition-all duration-500 -z-10 rounded-full"
-                          style={{ width: `${(activeIdx / (steps.length - 1)) * 100}%` }}
-                        />
-                        {steps.map((st, sIdx) => {
-                          const isCompleted = sIdx <= activeIdx;
-                          const isActive = sIdx === activeIdx;
-                          return (
-                            <div key={sIdx} className="flex flex-col items-center">
-                              <div
-                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                                  isCompleted
-                                    ? "bg-accent border-accent text-white shadow-[0_0_10px_rgba(212,175,55,0.6)]"
-                                    : "bg-white dark:bg-zinc-950 border-black/20 dark:border-white/20"
-                                }`}
-                              >
-                                {isCompleted && <Check className="w-3 h-3 stroke-[3]" />}
-                              </div>
-                              <span
-                                className={`text-[9px] uppercase tracking-wider mt-2 font-bold text-center leading-tight transition-colors ${
-                                  isActive ? "text-accent" : isCompleted ? "text-foreground" : "text-muted-foreground"
-                                }`}
-                              >
-                                {st}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
+                <ProgressTimeline label="Delivery progress" timeline={getOrderTimeline(selectedOrderDetails.status)} />
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3 border-t border-black/10 dark:border-white/10 text-xs">
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">Courier Partner</span>
-                    <span className="font-medium text-foreground">{selectedOrderDetails.courierPartner || "Delhivery Express"}</span>
+                    <span className="font-medium text-foreground">{selectedOrderDetails.courierPartner || "Not assigned yet"}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">Tracking ID</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-accent font-bold">{selectedOrderDetails.trackingNumber || `TRK-${selectedOrderDetails.id.replace("ORD-", "")}`}</span>
+                      <span className="font-mono text-accent font-bold">{selectedOrderDetails.trackingNumber || "Not assigned yet"}</span>
                       <button
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(selectedOrderDetails.trackingNumber || `TRK-${selectedOrderDetails.id.replace("ORD-", "")}`);
+                          navigator.clipboard.writeText(selectedOrderDetails.trackingNumber || "");
                           toast.success("Tracking ID copied!");
                         }}
                         className="text-[9px] text-muted-foreground hover:text-accent underline cursor-pointer"

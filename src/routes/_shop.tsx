@@ -90,7 +90,7 @@ export const Route = createFileRoute("/_shop")({
 });
 
 function ShopLayout() {
-  const { state, toggleShopWishlist, removeFromShopCart, updateHomepageLayout, updateHomepageLayoutDraft, addToShopCart, markNotificationsRead, dismissNotification, signOut, reloadHomepageLayout } = usePortal();
+  const { state, toggleShopWishlist, removeFromShopCart, addToShopCart, markNotificationsRead, dismissNotification, signOut, reloadHomepageLayout } = usePortal();
 
   // Fresh load latest layout directly from Supabase on mount
   useEffect(() => {

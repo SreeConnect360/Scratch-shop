@@ -104,12 +104,18 @@ public class CheckoutService {
             throw new ApiException(HttpStatus.CONFLICT, "This order can no longer be cancelled.");
         }
         BigDecimal refund = walletShare(order);
-        if (refund.signum() > 0 && !"Refunded".equalsIgnoreCase(order.getPaymentStatus())) {
+        if (refund.signum() > 0 && !String.valueOf(order.getPaymentStatus()).toLowerCase(Locale.ROOT).contains("refunded")) {
             wallet.credit(order.getUserId(), refund);
-            order.setPaymentStatus("Refunded");
+            boolean onlinePartRemains = amount(order.getRazorpayAmountPaid()).signum() > 0;
+            order.setPaymentStatus(onlinePartRemains ? "Partially Refunded" : "Refunded");
         }
         changeStock(readItems(order.getItemsJson()), 1);
         return order;
+    }
+
+    /** Puts returned goods back on sale. */
+    public void restock(String productId, String size, int units) {
+        changeStock(List.of(Map.of("productId", productId, "selectedSize", size == null ? "" : size, "qty", units)), 1);
     }
 
     private static boolean isCashOnDelivery(String paymentMethod) {
@@ -264,7 +270,7 @@ public class CheckoutService {
         }
     }
 
-    private List<Map<String, Object>> readItems(String itemsJson) {
+    List<Map<String, Object>> readItems(String itemsJson) {
         if (itemsJson == null || itemsJson.isBlank()) {
             return List.of();
         }

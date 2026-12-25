@@ -1,3 +1,4 @@
+import { getOrderStage } from "@/components/admin/fulfillment/fulfillment-view";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
 import { supabaseSessionHeader } from "./auth-session";
 /**
@@ -71,6 +72,8 @@ export function isWithinTimeframe(dateStr: string | undefined | null, timeframe:
   return true;
 }
 
+const CLOSED_UNSOLD = ["cancelled", "declined", "rejected"];
+
 /**
  * Computes live metrics across orders, returns, users, and catalog products
  */
@@ -85,21 +88,22 @@ export function computeOverviewMetrics(
   const scopedOrders = ordersList.filter(o => isWithinTimeframe(o.date || o.orderDate || o.created_at, timeframe));
 
   // 2. Filter Returns by Timeframe
-  const scopedReturns = returnsList.filter(r => isWithinTimeframe(r.refundDate || r.created_at || r.pickup_date, timeframe));
+  const scopedReturns = returnsList.filter(r => isWithinTimeframe(r.refundDate || r.createdAt || r.created_at, timeframe));
 
   // 3. Filter New Users by Timeframe
   const scopedUsers = usersList.filter(u => isWithinTimeframe(u.registeredAt || u.created_at, timeframe));
 
-  // 4. Financial Calculations
-  const totalOrdersCount = scopedOrders.length;
-  const turnoverAmount = scopedOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  // 4. Financial Calculations. Cancelled orders are not sales.
+  const soldOrders = scopedOrders.filter(o => !CLOSED_UNSOLD.includes((o.status || "").toLowerCase()));
+  const totalOrdersCount = soldOrders.length;
+  const turnoverAmount = soldOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
 
   // Payment Breakdown
   let razorpayPaymentsAmount = 0;
   let walletPaymentsAmount = 0;
   let codPaymentsAmount = 0;
 
-  scopedOrders.forEach(o => {
+  soldOrders.forEach(o => {
     const total = Number(o.total) || 0;
     const isCod = (o.paymentMethod || "").toLowerCase().includes("cash") || (o.paymentMethod || "").toLowerCase().includes("cod");
     const rzpPaid = o.razorpayAmountPaid !== undefined ? Number(o.razorpayAmountPaid) : 0;
@@ -123,17 +127,16 @@ export function computeOverviewMetrics(
   let deliveredOrdersCount = 0;
   let declinedOrdersCount = 0;
 
+  // Work that is still waiting counts whatever its age; finished work counts within the chosen period.
+  ordersList.forEach(o => {
+    const stage = getOrderStage(o);
+    if (stage === "confirm") pendingApprovalCount++;
+    else if (stage === "book" || stage === "moving") inShippingCount++;
+  });
   scopedOrders.forEach(o => {
-    const st = (o.status || "").toLowerCase().trim();
-    if (["pending approval", "pending", "order placed", "placed"].includes(st)) {
-      pendingApprovalCount++;
-    } else if (["ready to ship", "pickup scheduled", "shipped", "in transit", "in-transit", "out for delivery"].includes(st)) {
-      inShippingCount++;
-    } else if (["delivered"].includes(st)) {
-      deliveredOrdersCount++;
-    } else if (["cancelled", "declined", "rejected"].includes(st)) {
-      declinedOrdersCount++;
-    }
+    const stage = getOrderStage(o);
+    if (stage === "delivered") deliveredOrdersCount++;
+    else if (stage === "closed") declinedOrdersCount++;
   });
 
   // 6. Returns & Refunds Calculations
@@ -165,7 +168,7 @@ export function computeOverviewMetrics(
   // 7. Top Selling Products Leaderboard
   const productSalesMap = new Map<string, { unitsSold: number; revenue: number; item: any }>();
 
-  scopedOrders.forEach(o => {
+  soldOrders.forEach(o => {
     let items: any[] = [];
     if (Array.isArray(o.items) && o.items.length > 0) {
       items = o.items;
@@ -180,7 +183,7 @@ export function computeOverviewMetrics(
       if (!item) return;
       const prodId = String(item.productId || item.id || item.name).trim();
       const qty = Number(item.qty) || 1;
-      const price = Number(item.price) || (Number(o.total) / Math.max(1, items.length));
+      const price = Number(String(item.price ?? "").replace(/[^0-9.]/g, "")) || (Number(o.total) / Math.max(1, items.length));
       const rev = price * qty;
 
       if (productSalesMap.has(prodId)) {
@@ -214,22 +217,6 @@ export function computeOverviewMetrics(
     })
     .sort((a, b) => b.unitsSold - a.unitsSold || b.revenue - a.revenue)
     .slice(0, 5);
-
-  // Fallback top products from catalog if no orders in timeframe
-  if (topProducts.length === 0 && productsList.length > 0) {
-    productsList.slice(0, 4).forEach((p, idx) => {
-      topProducts.push({
-        id: p.id || `pr-${idx}`,
-        name: p.name || "Curated Editorial",
-        house: p.house || "ReeVibes Atelier",
-        image: p.image || "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=400&q=80",
-        unitsSold: 0,
-        revenue: 0,
-        stockLeft: p.stockQuantity ?? p.units ?? 50,
-        inStock: (p.stockQuantity ?? p.units ?? 50) > 0
-      });
-    });
-  }
 
   return {
     id: `metric_${timeframe}`,

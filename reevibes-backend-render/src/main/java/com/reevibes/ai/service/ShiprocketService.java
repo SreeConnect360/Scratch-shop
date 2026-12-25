@@ -1,776 +1,260 @@
 package com.reevibes.ai.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.reevibes.ai.model.ReturnRequest;
 import com.reevibes.ai.model.ShopOrder;
-import com.reevibes.ai.model.PlatformUser;
-import com.reevibes.ai.repository.PlatformUserRepository;
-import lombok.RequiredArgsConstructor;
+import com.reevibes.ai.security.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+/**
+ * Talks to Shiprocket. Every method either returns what Shiprocket said or throws an ApiException that tells
+ * the store owner why it failed; it never fills gaps with example data.
+ */
 @Service
-@RequiredArgsConstructor
-@SuppressWarnings({"null", "unchecked", "rawtypes"})
 public class ShiprocketService {
 
-    private final PlatformUserRepository userRepository;
-    private final RestTemplate restTemplate = new RestTemplate();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    /** Weight in kilograms, sides in centimetres. */
+    public record Parcel(double weight, double length, double breadth, double height) {
+        public static final Parcel DEFAULT = new Parcel(0.5, 10, 10, 10);
 
-    @Value("${shiprocket.email}")
-    private String email;
-
-    @Value("${shiprocket.password}")
-    private String password;
-
-    private String cachedToken = null;
-    private long tokenExpiryTime = 0;
-
-    /**
-     * Authenticates with Shiprocket API to get JWT token.
-     */
-    public synchronized String getAuthToken() {
-        if (cachedToken != null && System.currentTimeMillis() < tokenExpiryTime) {
-            return cachedToken;
+        public Parcel {
+            if (!(weight > 0 && length > 0 && breadth > 0 && height > 0)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "The parcel weight and size must be above zero.");
+            }
         }
+    }
 
+    public record Registration(String orderId, String shipmentId) {
+    }
+
+    /** Fields are null until Shiprocket knows them. */
+    public record Progress(String status, String awb, String courier, String estimatedDelivery, List<?> scans) {
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(ShiprocketService.class);
+    private static final String BASE_URL = "https://apiv2.shiprocket.in/v1/external";
+    /** Tokens last ten days. */
+    private static final Duration TOKEN_LIFETIME = Duration.ofDays(9);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(25);
+    /** 502 and 503 can be replaced by the host's own error page, which would hide the message. */
+    private static final HttpStatus UPSTREAM_FAILED = HttpStatus.FAILED_DEPENDENCY;
+
+    private final RestTemplate http;
+    private final ObjectMapper json;
+    private final String email;
+    private final String password;
+    private final String warehouseNickname;
+    private String token;
+    private Instant tokenExpiry = Instant.EPOCH;
+
+    public ShiprocketService(ObjectMapper json,
+                             @Value("${shiprocket.email}") String email,
+                             @Value("${shiprocket.password}") String password,
+                             @Value("${shiprocket.pickup.location:warehouse}") String warehouseNickname) {
+        this.json = json;
+        this.email = email;
+        this.password = password;
+        this.warehouseNickname = warehouseNickname;
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout((int) CONNECT_TIMEOUT.toMillis());
+        factory.setReadTimeout((int) READ_TIMEOUT.toMillis());
+        this.http = new RestTemplate(factory);
+    }
+
+    RestTemplate http() {
+        return http;
+    }
+
+    /** Puts the order under "New" in Shiprocket, where the owner chooses a courier. */
+    public Registration createOrder(ShopOrder order, String reference, List<Map<String, Object>> items,
+                                    DeliveryAddress to, String customerEmail, Parcel parcel) {
+        Map<String, Object> body = ShiprocketPayloads.order(order, reference, items, to, customerEmail, parcel,
+                text(warehouse().get("pickup_location")));
+        return registration(send(HttpMethod.POST, "/orders/create/adhoc", body));
+    }
+
+    /** Puts the return under "Return Orders", where the owner books the pickup. */
+    public Registration createReturn(ReturnRequest request, String reference, DeliveryAddress from,
+                                     String customerEmail, Parcel parcel) {
+        return registration(send(HttpMethod.POST, "/orders/create/return",
+                ShiprocketPayloads.customerReturn(request, reference, from, customerEmail, warehouse(), parcel)));
+    }
+
+    public void cancelOrder(String shiprocketOrderId) {
+        send(HttpMethod.POST, "/orders/cancel", Map.of("ids", List.of(shiprocketOrderId)));
+    }
+
+    /** Where the parcel is now, from the order itself and, once a courier has it, from its tracking page. */
+    public Progress progress(String shiprocketOrderId) {
+        Map<?, ?> order = map(send(HttpMethod.GET, "/orders/show/" + shiprocketOrderId, null).get("data"));
+        Map<?, ?> shipment = firstMap(order.get("shipments"));
+        String awb = firstText(shipment.get("awb"), shipment.get("awb_code"), map(order.get("awb_data")).get("awb"),
+                order.get("awb_code"));
+        String courier = firstText(shipment.get("courier"), shipment.get("courier_name"), order.get("courier_name"));
+        String eta = firstText(shipment.get("etd"), order.get("etd"));
+        String status = text(order.get("status"));
+        if (awb == null) {
+            return new Progress(status, null, courier, eta, List.of());
+        }
+        Map<?, ?> tracking = map(send(HttpMethod.GET, "/courier/track/awb/" + awb, null).get("tracking_data"));
+        Map<?, ?> track = firstMap(tracking.get("shipment_track"));
+        List<?> scans = tracking.get("shipment_track_activities") instanceof List<?> list ? list : List.of();
+        return new Progress(firstText(track.get("current_status"), status), awb,
+                firstText(track.get("courier_name"), courier),
+                firstText(tracking.get("etd"), track.get("edd"), eta), scans);
+    }
+
+    public String labelUrl(String shipmentId) {
+        Map<?, ?> reply = send(HttpMethod.POST, "/courier/generate/label", Map.of("shipment_id", List.of(shipmentId)));
+        return documentUrl(reply, "label_url", "The label is ready only after you choose a courier in Shiprocket.");
+    }
+
+    public String invoiceUrl(String shiprocketOrderId) {
+        Map<?, ?> reply = send(HttpMethod.POST, "/orders/print/invoice", Map.of("ids", List.of(shiprocketOrderId)));
+        return documentUrl(reply, "invoice_url", "Shiprocket has not made an invoice for this order yet.");
+    }
+
+    /** The warehouse saved in Shiprocket is the only copy of that address. */
+    private Map<String, Object> warehouse() {
+        Object list = map(send(HttpMethod.GET, "/settings/company/pickup", null).get("data")).get("shipping_address");
+        List<Map<String, Object>> addresses = list instanceof List<?> found
+                ? found.stream().filter(Map.class::isInstance).map(ShiprocketService::map).toList() : List.of();
+        return addresses.stream()
+                .filter(address -> warehouseNickname.equalsIgnoreCase(text(address.get("pickup_location"))))
+                .findFirst().or(() -> addresses.stream().findFirst())
+                .orElseThrow(() -> failed("Add a pickup address in Shiprocket under Settings first."));
+    }
+
+    private Registration registration(Map<String, Object> reply) {
+        Map<?, ?> source = reply.get("order_id") == null ? map(reply.get("payload")) : reply;
+        String orderId = text(source.get("order_id"));
+        if (orderId == null) {
+            throw failed("Shiprocket did not accept it: " + reasonIn(reply));
+        }
+        return new Registration(orderId, text(source.get("shipment_id")));
+    }
+
+    private Map<String, Object> send(HttpMethod method, String path, Object body) {
         try {
-            String url = "https://apiv2.shiprocket.in/v1/external/auth/login";
-            Map<String, String> requestBody = new HashMap<>();
-            requestBody.put("email", email);
-            requestBody.put("password", password);
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-
-            HttpEntity<Map<String, String>> entity = new HttpEntity<>(requestBody, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful()) {
-                Map body = response.getBody();
-                if (body != null) {
-                    String token = (String) body.get("token");
-                    if (token != null) {
-                        cachedToken = token;
-                        // Token is usually valid for 10 days, we set expiry to 9 days to be safe
-                        tokenExpiryTime = System.currentTimeMillis() + (9 * 24 * 60 * 60 * 1000L);
-                        return token;
-                    }
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Shiprocket Login failed: " + e.getMessage());
-        }
-        return null;
-    }
-
-    /**
-     * Discovers registered pickup location nickname in Shiprocket (defaults to "warehouse").
-     */
-    public String getPrimaryPickupLocation() {
-        String token = getAuthToken();
-        if (token != null) {
+            return exchange(method, path, body, token(false));
+        } catch (HttpClientErrorException.Unauthorized expired) {
             try {
-                String url = "https://apiv2.shiprocket.in/v1/external/settings/company/pickup";
-                HttpHeaders headers = new HttpHeaders();
-                headers.set("Authorization", "Bearer " + token);
-                HttpEntity<Void> entity = new HttpEntity<>(headers);
-                ResponseEntity<Map> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, Map.class);
-                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                    Map body = response.getBody();
-                    if (body.containsKey("data") && body.get("data") instanceof Map) {
-                        Map data = (Map) body.get("data");
-                        if (data.containsKey("shipping_address") && data.get("shipping_address") instanceof List) {
-                            List addresses = (List) data.get("shipping_address");
-                            for (Object addrObj : addresses) {
-                                if (addrObj instanceof Map) {
-                                    Map addrMap = (Map) addrObj;
-                                    Object loc = addrMap.get("pickup_location");
-                                    if (loc != null && !String.valueOf(loc).trim().isEmpty()) {
-                                        return String.valueOf(loc).trim();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("Failed to fetch pickup location from Shiprocket: " + e.getMessage());
+                return exchange(method, path, body, token(true));
+            } catch (RestClientException e) {
+                throw explain(path, e);
             }
+        } catch (RestClientException e) {
+            throw explain(path, e);
         }
-        return "warehouse";
     }
 
-    /**
-     * Creates an adhoc order in Shiprocket for a placed order.
-     */
-    public Map<String, String> createShiprocketOrder(ShopOrder order) {
-        String token = getAuthToken();
+    private Map<String, Object> exchange(HttpMethod method, String path, Object body, String bearer) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (bearer != null) headers.setBearerAuth(bearer);
+        return map(http.exchange(BASE_URL + path, method, new HttpEntity<>(body, headers), Map.class).getBody());
+    }
+
+    private synchronized String token(boolean renew) {
+        if (!renew && token != null && Instant.now().isBefore(tokenExpiry)) {
+            return token;
+        }
+        try {
+            token = text(exchange(HttpMethod.POST, "/auth/login",
+                    Map.of("email", email, "password", password), null).get("token"));
+        } catch (RestClientResponseException e) {
+            log.error("Shiprocket refused the sign-in with status {}", e.getStatusCode());
+            token = null;
+        }
         if (token == null) {
-            System.err.println("Could not create Shiprocket order: auth token is null");
-            return Collections.emptyMap();
+            throw failed("Shiprocket refused the store's sign-in. SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD on Render "
+                    + "must belong to an API user created in Shiprocket under Settings > API.");
         }
+        tokenExpiry = Instant.now().plus(TOKEN_LIFETIME);
+        return token;
+    }
 
+    private ApiException explain(String path, RestClientException error) {
+        if (error instanceof RestClientResponseException refused) {
+            log.error("Shiprocket refused {} with status {}", path, refused.getStatusCode());
+            return failed("Shiprocket did not accept it: " + reasonIn(parse(refused.getResponseBodyAsString())));
+        }
+        log.error("Shiprocket could not be reached for {}", path, error);
+        return failed("Shiprocket could not be reached. Please try again in a minute.");
+    }
+
+    private Map<String, Object> parse(String body) {
         try {
-            String userId = order.getUserId();
-            PlatformUser user = null;
-            if (userId != null) {
-                user = userRepository.findById(userId).orElse(null);
-            }
-            
-            // Parse shipping details
-            String billingName = "Customer";
-            String billingLastName = "ReeVibes";
-            String billingEmail = "hello@reevibes.com";
-            String billingPhone = "9999999999";
-            
-            if (user != null) {
-                billingName = user.getFirstName() != null && !user.getFirstName().isEmpty() ? user.getFirstName() : billingName;
-                billingLastName = user.getLastName() != null && !user.getLastName().isEmpty() ? user.getLastName() : billingLastName;
-                billingEmail = user.getEmail() != null && !user.getEmail().isEmpty() ? user.getEmail() : billingEmail;
-                billingPhone = user.getPhone() != null ? user.getPhone().replaceAll("[^0-9]", "") : billingPhone;
-                if (billingPhone.isEmpty()) billingPhone = "9999999999";
-            }
-
-            // Parse address components
-            String rawAddress = order.getAddress() != null ? order.getAddress() : "";
-            String street = "Indiranagar";
-            String landmark = "";
-            String city = "Bangalore";
-            String state = "Karnataka";
-            String pincode = "560038";
-            
-            if (rawAddress.trim().startsWith("{")) {
-                try {
-                    Map<String, Object> addrMap = objectMapper.readValue(rawAddress, Map.class);
-                    if (addrMap.containsKey("name") && addrMap.get("name") != null) {
-                        String fullName = String.valueOf(addrMap.get("name")).trim();
-                        String[] nameParts = fullName.split(" ", 2);
-                        billingName = nameParts[0];
-                        if (nameParts.length > 1) billingLastName = nameParts[1];
-                    }
-                    if (addrMap.containsKey("phone") && addrMap.get("phone") != null) {
-                        String p = String.valueOf(addrMap.get("phone")).replaceAll("[^0-9]", "");
-                        if (!p.isEmpty()) billingPhone = p;
-                    }
-                    if (addrMap.containsKey("street") && addrMap.get("street") != null) street = String.valueOf(addrMap.get("street"));
-                    if (addrMap.containsKey("landmark") && addrMap.get("landmark") != null) landmark = String.valueOf(addrMap.get("landmark"));
-                    if (addrMap.containsKey("city") && addrMap.get("city") != null) city = String.valueOf(addrMap.get("city"));
-                    if (addrMap.containsKey("state") && addrMap.get("state") != null) state = String.valueOf(addrMap.get("state"));
-                    if (addrMap.containsKey("pincode") && addrMap.get("pincode") != null) pincode = String.valueOf(addrMap.get("pincode")).replaceAll("[^0-9]", "");
-                } catch (Exception e) {
-                    System.err.println("Failed to parse address JSON: " + e.getMessage());
-                }
-            } else {
-                String[] parts = rawAddress.split(",");
-                if (parts.length >= 4) {
-                    street = parts[0].trim();
-                    city = parts[1].trim();
-                    state = parts[parts.length - 2].trim();
-                    pincode = parts[parts.length - 1].trim().replaceAll("[^0-9]", "");
-                } else {
-                    Pattern pinPattern = Pattern.compile("\\b\\d{6}\\b");
-                    Matcher matcher = pinPattern.matcher(rawAddress);
-                    if (matcher.find()) {
-                        pincode = matcher.group();
-                    }
-                    if (!rawAddress.isEmpty()) {
-                        street = rawAddress;
-                    }
-                }
-            }
-
-            // Payment method
-            String paymentMethod = "Prepaid";
-            if (order.getPaymentMethod() != null && order.getPaymentMethod().toUpperCase().contains("COD")) {
-                paymentMethod = "COD";
-            }
-
-            // Parse items json
-            List<Map<String, Object>> orderItems = new ArrayList<>();
-            try {
-                List<?> itemsList = objectMapper.readValue(order.getItemsJson(), List.class);
-                for (Object itemObj : itemsList) {
-                    if (itemObj instanceof Map) {
-                        Map<String, Object> itemMap = (Map<String, Object>) itemObj;
-                        Map<String, Object> orderItem = new HashMap<>();
-                        orderItem.put("name", itemMap.getOrDefault("name", "Fashion Piece"));
-                        orderItem.put("sku", itemMap.getOrDefault("productId", "SKU-" + System.currentTimeMillis()));
-                        
-                        Object qtyVal = itemMap.get("qty");
-                        int units = qtyVal instanceof Number ? ((Number) qtyVal).intValue() : 1;
-                        orderItem.put("units", units);
-                        
-                        Object priceVal = itemMap.get("price");
-                        double price = 1000.0;
-                        if (priceVal != null) {
-                            String priceStr = String.valueOf(priceVal).replaceAll("[^0-9]", "");
-                            if (!priceStr.isEmpty()) {
-                                price = Double.parseDouble(priceStr);
-                            }
-                        }
-                        orderItem.put("selling_price", price);
-                        orderItem.put("discount", 0);
-                        orderItem.put("tax", 0);
-                        orderItem.put("hsn", 610910);
-                        orderItems.add(orderItem);
-                    }
-                }
-            } catch (Exception e) {
-                Map<String, Object> orderItem = new HashMap<>();
-                orderItem.put("name", "Fashion Piece Curation");
-                orderItem.put("sku", "CUR-01");
-                orderItem.put("units", 1);
-                orderItem.put("selling_price", order.getTotal().doubleValue());
-                orderItem.put("discount", 0);
-                orderItem.put("tax", 0);
-                orderItem.put("hsn", 610910);
-                orderItems.add(orderItem);
-            }
-
-            // Primary warehouse nickname in Shiprocket (Kakinada 533001)
-            String pickupLocation = (order.getPickupLocation() != null && !order.getPickupLocation().trim().isEmpty() && !"Primary".equalsIgnoreCase(order.getPickupLocation()))
-                    ? order.getPickupLocation().trim()
-                    : getPrimaryPickupLocation();
-
-            // Build payload
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("order_id", order.getId());
-            payload.put("order_date", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new java.util.Date()));
-            payload.put("pickup_location", pickupLocation);
-            payload.put("billing_customer_name", billingName);
-            payload.put("billing_last_name", billingLastName);
-            payload.put("billing_address", street);
-            if (landmark != null && !landmark.isEmpty()) {
-                payload.put("billing_address_2", landmark);
-            }
-            payload.put("billing_city", city);
-            payload.put("billing_pincode", pincode);
-            payload.put("billing_state", state);
-            payload.put("billing_country", "India");
-            payload.put("billing_email", billingEmail);
-            payload.put("billing_phone", billingPhone);
-            payload.put("shipping_is_billing", true);
-            payload.put("order_items", orderItems);
-            payload.put("payment_method", paymentMethod);
-            payload.put("sub_total", order.getTotal().doubleValue());
-            payload.put("length", 10);
-            payload.put("breadth", 10);
-            payload.put("height", 10);
-            payload.put("weight", 0.5);
-
-            String url = "https://apiv2.shiprocket.in/v1/external/orders/create/adhoc";
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful()) {
-                Map body = response.getBody();
-                if (body != null) {
-                    System.out.println("Shiprocket order created successfully: " + body);
-                    Map<String, String> res = new HashMap<>();
-                    if (body.containsKey("order_id")) {
-                        res.put("order_id", String.valueOf(body.get("order_id")));
-                    }
-                    if (body.containsKey("shipment_id")) {
-                        res.put("shipment_id", String.valueOf(body.get("shipment_id")));
-                    }
-                    res.put("pickup_location", pickupLocation);
-                    return res;
-                }
-            } else {
-                System.err.println("Failed to create Shiprocket order: " + response.getStatusCode() + " - " + response.getBody());
-            }
-        } catch (Exception e) {
-            System.err.println("Exception while creating Shiprocket order: " + e.getMessage());
+            return map(json.readValue(body, Object.class));
+        } catch (JsonProcessingException e) {
+            return Map.of();
         }
-        return Collections.emptyMap();
     }
 
-    /**
-     * Gets available couriers, delivery ETA, cost, and ratings for serviceability.
-     */
-    public Map<String, Object> getCourierQuotes(String destinationPincode) {
-        String token = getAuthToken();
-        if (token != null) {
-            try {
-                String url = String.format(
-                    "https://apiv2.shiprocket.in/v1/external/courier/serviceability/?pickup_postcode=%s&delivery_postcode=%s&weight=%s&cod=%d",
-                    "533001", destinationPincode, "0.5", 0
-                );
-
-                HttpHeaders headers = new HttpHeaders();
-                headers.set("Authorization", "Bearer " + token);
-
-                HttpEntity<Void> entity = new HttpEntity<>(headers);
-                ResponseEntity<Map> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, Map.class);
-
-                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                    Map<String, Object> body = (Map<String, Object>) response.getBody();
-                    if (body.containsKey("data")) {
-                        return body;
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("Live Shiprocket serviceability error: " + e.getMessage());
-            }
-        }
-
-        Map<String, Object> fallback = new HashMap<>();
-        Map<String, Object> data = new HashMap<>();
-        List<Map<String, Object>> companies = new ArrayList<>();
-        companies.add(Map.of("courier_company_id", 1, "courier_name", "Blue Dart Surface", "rate", 85.0, "etd", "3-4 Days", "rating", 4.7));
-        companies.add(Map.of("courier_company_id", 2, "courier_name", "Delhivery Surface", "rate", 68.0, "etd", "2-3 Days", "rating", 4.8));
-        companies.add(Map.of("courier_company_id", 3, "courier_name", "Shadowfax Express", "rate", 55.0, "etd", "2-3 Days", "rating", 4.5));
-        companies.add(Map.of("courier_company_id", 4, "courier_name", "DTDC Air Express", "rate", 95.0, "etd", "1-2 Days", "rating", 4.6));
-        data.put("available_courier_companies", companies);
-        fallback.put("data", data);
-        fallback.put("status", 200);
-        return fallback;
+    /** Joins the main message with the messages for each field. */
+    private static String reasonIn(Map<String, Object> reply) {
+        Set<String> reasons = new LinkedHashSet<>();
+        if (text(reply.get("message")) != null) reasons.add(text(reply.get("message")));
+        map(reply.get("errors")).values().forEach(value -> {
+            if (value instanceof List<?> list) list.forEach(entry -> reasons.add(String.valueOf(entry)));
+            else reasons.add(String.valueOf(value));
+        });
+        return reasons.isEmpty() ? "no reason was given." : String.join(" ", reasons);
     }
 
-    /**
-     * Assigns the courier and generates the AWB number for a shipment.
-     */
-    public Map<String, Object> assignAWB(String shipmentId, String courierId) {
-        String token = getAuthToken();
-        if (token != null) {
-            try {
-                String url = "https://apiv2.shiprocket.in/v1/external/courier/assign/awb";
-                Map<String, Object> payload = new HashMap<>();
-                payload.put("shipment_id", shipmentId);
-                payload.put("courier_id", courierId);
-
-                HttpHeaders headers = new HttpHeaders();
-                headers.setContentType(MediaType.APPLICATION_JSON);
-                headers.set("Authorization", "Bearer " + token);
-
-                HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-                ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                    Map body = response.getBody();
-                    if (body.containsKey("response")) {
-                        return (Map<String, Object>) body;
-                    }
-                }
-            } catch (Exception e) {
-                System.err.println("Exception assigning AWB: " + e.getMessage());
-            }
+    private static String documentUrl(Map<?, ?> reply, String key, String notReady) {
+        String url = text(reply.get(key));
+        if (url == null || !url.startsWith("http")) {
+            throw new ApiException(HttpStatus.CONFLICT, notReady);
         }
-
-        // Return informative response without fake mock AWB
-        Map<String, Object> response = new HashMap<>();
-        response.put("awb_assign_status", 0);
-        response.put("error", true);
-        response.put("message", "AWB pending courier payment. Please open the Shiprocket Dashboard (app.shiprocket.in/orders) to pay delivery charges and book the courier, then click 'Sync from Shiprocket'.");
-        return response;
+        return url;
     }
 
-    /**
-     * Schedules the pickup for a shipment.
-     */
-    public Map<String, Object> schedulePickup(String shipmentId, String pickupDate) {
-        String token = getAuthToken();
-        if (token != null) {
-            try {
-                String url = "https://apiv2.shiprocket.in/v1/external/courier/generate/pickup";
-                Map<String, Object> payload = new HashMap<>();
-                payload.put("shipment_id", Collections.singletonList(shipmentId));
-                payload.put("pickup_date", pickupDate);
-
-                HttpHeaders headers = new HttpHeaders();
-                headers.setContentType(MediaType.APPLICATION_JSON);
-                headers.set("Authorization", "Bearer " + token);
-
-                HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-                ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                    return (Map<String, Object>) response.getBody();
-                }
-            } catch (Exception e) {
-                System.err.println("Exception scheduling pickup: " + e.getMessage());
-            }
-        }
-
-        Map<String, Object> fallback = new HashMap<>();
-        fallback.put("pickup_status", 0);
-        fallback.put("message", "Pickup scheduling can also be completed directly on the Shiprocket Dashboard once courier is confirmed.");
-        return fallback;
+    private static ApiException failed(String message) {
+        return new ApiException(UPSTREAM_FAILED, message);
     }
 
-    /**
-     * Fetches live order details directly from Shiprocket by Shiprocket Order ID.
-     */
-    public Map<String, Object> getShiprocketOrder(String shiprocketOrderId) {
-        String token = getAuthToken();
-        if (token == null || shiprocketOrderId == null || shiprocketOrderId.isEmpty()) return Collections.emptyMap();
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/orders/show/" + shiprocketOrderId;
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-            ResponseEntity<Map> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                return (Map<String, Object>) response.getBody();
-            }
-        } catch (Exception e) {
-            System.err.println("Exception fetching Shiprocket order: " + e.getMessage());
-        }
-        return Collections.emptyMap();
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> map(Object value) {
+        return value instanceof Map<?, ?> found ? (Map<String, Object>) found : Map.of();
     }
 
-    /**
-     * Cancels an order in Shiprocket before dispatch.
-     */
-    public Map<String, Object> cancelShiprocketOrder(String shiprocketOrderId) {
-        String token = getAuthToken();
-        if (token == null || shiprocketOrderId == null || shiprocketOrderId.isEmpty()) return Collections.emptyMap();
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/orders/cancel";
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("ids", Collections.singletonList(shiprocketOrderId));
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                return (Map<String, Object>) response.getBody();
-            }
-        } catch (Exception e) {
-            System.err.println("Exception canceling Shiprocket order: " + e.getMessage());
-        }
-        return Collections.emptyMap();
+    private static Map<String, Object> firstMap(Object value) {
+        return value instanceof List<?> list ? list.isEmpty() ? Map.of() : map(list.get(0)) : map(value);
     }
 
-    /**
-     * Generates shipping label PDF URL for a shipment.
-     */
-    public String generateLabel(String shipmentId) {
-        String token = getAuthToken();
-        if (token == null || shipmentId == null || shipmentId.isEmpty()) return null;
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/courier/generate/label?shipment_id=" + shipmentId;
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-            ResponseEntity<Map> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map body = response.getBody();
-                if (body.containsKey("label_created") && ((Number) body.get("label_created")).intValue() == 1) {
-                    if (body.containsKey("label_url")) return String.valueOf(body.get("label_url"));
-                } else if (body.containsKey("label_url")) {
-                    return String.valueOf(body.get("label_url"));
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Exception generating label: " + e.getMessage());
+    private static String firstText(Object... values) {
+        for (Object value : values) {
+            String found = text(value);
+            if (found != null) return found;
         }
         return null;
     }
 
-    /**
-     * Generates invoice PDF URL for an order.
-     */
-    public String generateInvoice(String orderId) {
-        String token = getAuthToken();
-        if (token == null || orderId == null || orderId.isEmpty()) return null;
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/orders/print/invoice";
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("ids", Collections.singletonList(orderId));
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map body = response.getBody();
-                if (body.containsKey("invoice_url")) {
-                    return String.valueOf(body.get("invoice_url"));
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Exception generating invoice: " + e.getMessage());
-        }
-        return null;
-    }
-
-    /**
-     * Generates manifest PDF URL for a shipment.
-     */
-    public String generateManifest(String shipmentId) {
-        String token = getAuthToken();
-        if (token == null || shipmentId == null || shipmentId.isEmpty()) return null;
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/manifests/generate";
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("shipment_id", Collections.singletonList(shipmentId));
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map body = response.getBody();
-                if (body.containsKey("manifest_url")) {
-                    return String.valueOf(body.get("manifest_url"));
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Exception generating manifest: " + e.getMessage());
-        }
-        return null;
-    }
-
-    /**
-     * Prints manifest PDF URL for an order ID.
-     */
-    public String printManifest(String orderId) {
-        String token = getAuthToken();
-        if (token == null || orderId == null || orderId.isEmpty()) return null;
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/manifests/print";
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("order_ids", Collections.singletonList(orderId));
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map body = response.getBody();
-                if (body.containsKey("manifest_url")) {
-                    return String.valueOf(body.get("manifest_url"));
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Exception printing manifest: " + e.getMessage());
-        }
-        return null;
-    }
-
-    /**
-     * Fetches live tracking status and scan timeline for an AWB tracking number.
-     */
-    public Map<String, Object> trackShipment(String trackingNumber) {
-        String token = getAuthToken();
-        if (token == null || trackingNumber == null || trackingNumber.isEmpty()) return Collections.emptyMap();
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/courier/track/awb/" + trackingNumber;
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-            ResponseEntity<Map> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                return (Map<String, Object>) response.getBody();
-            }
-        } catch (Exception e) {
-            System.err.println("Exception tracking shipment: " + e.getMessage());
-        }
-        return Collections.emptyMap();
-    }
-
-    /**
-     * Creates a reverse return order in Shiprocket from Customer pickup location to Warehouse.
-     */
-     public Map<String, String> createReturnOrder(com.reevibes.ai.model.ReturnRequest returnReq, ShopOrder order) {
-        String token = getAuthToken();
-        if (token == null) {
-            System.err.println("Could not create return order: Shiprocket token is null");
-            return Collections.emptyMap();
-        }
-
-        try {
-            String customerName = returnReq.getCustomerName() != null ? returnReq.getCustomerName().trim() : "Customer";
-            String firstName = customerName;
-            String lastName = "Customer";
-            if (customerName.contains(" ")) {
-                String[] nameParts = customerName.split(" ", 2);
-                firstName = nameParts[0];
-                lastName = nameParts[1];
-            }
-
-            String rawAddress = order != null && order.getAddress() != null ? order.getAddress() : "";
-            String street = "Customer Pickup Address";
-            String city = "Bangalore";
-            String state = "Karnataka";
-            String pincode = "560038";
-            String phone = "9999999999";
-
-            if (rawAddress.trim().startsWith("{")) {
-                try {
-                    Map<String, Object> addrMap = objectMapper.readValue(rawAddress, Map.class);
-                    if (addrMap.containsKey("name") && addrMap.get("name") != null) {
-                        String fullName = String.valueOf(addrMap.get("name")).trim();
-                        String[] nameParts = fullName.split(" ", 2);
-                        firstName = nameParts[0];
-                        if (nameParts.length > 1) lastName = nameParts[1];
-                    }
-                    if (addrMap.containsKey("phone") && addrMap.get("phone") != null) {
-                        String p = String.valueOf(addrMap.get("phone")).replaceAll("[^0-9]", "");
-                        if (!p.isEmpty()) phone = p;
-                    }
-                    if (addrMap.containsKey("street") && addrMap.get("street") != null) street = String.valueOf(addrMap.get("street"));
-                    if (addrMap.containsKey("city") && addrMap.get("city") != null) city = String.valueOf(addrMap.get("city"));
-                    if (addrMap.containsKey("state") && addrMap.get("state") != null) state = String.valueOf(addrMap.get("state"));
-                    if (addrMap.containsKey("pincode") && addrMap.get("pincode") != null) pincode = String.valueOf(addrMap.get("pincode")).replaceAll("[^0-9]", "");
-                } catch (Exception e) {
-                    System.err.println("Failed to parse address JSON in createReturnOrder: " + e.getMessage());
-                }
-            } else if (!rawAddress.isEmpty()) {
-                street = rawAddress;
-                java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?:\\+91|91|0)?[6-9]\\d{9}").matcher(rawAddress);
-                if (pm.find()) {
-                    phone = pm.group();
-                }
-                java.util.regex.Matcher pinm = java.util.regex.Pattern.compile("\\b[1-9][0-9]{5}\\b").matcher(rawAddress);
-                if (pinm.find()) {
-                    pincode = pinm.group();
-                }
-                String[] parts = rawAddress.split(",");
-                if (parts.length >= 3) {
-                    street = parts[0].trim();
-                    city = parts[parts.length - 2].trim().replaceAll("[^a-zA-Z ]", "");
-                    state = parts[parts.length - 1].trim().replaceAll("[^a-zA-Z ]", "");
-                }
-            }
-
-            String cleanPhone = phone.replaceAll("[^0-9]", "");
-            if (cleanPhone.startsWith("0")) cleanPhone = cleanPhone.replaceFirst("^0+", "");
-            if (cleanPhone.startsWith("91") && cleanPhone.length() == 12) cleanPhone = cleanPhone.substring(2);
-            if (cleanPhone.length() > 10) cleanPhone = cleanPhone.substring(cleanPhone.length() - 10);
-            if (cleanPhone.length() < 10) cleanPhone = "9876543210";
-
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("order_id", "RET-" + returnReq.getId());
-            payload.put("order_date", new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new java.util.Date()));
-            payload.put("channel_id", "");
-            payload.put("pickup_customer_name", firstName);
-            payload.put("pickup_last_name", lastName);
-            payload.put("pickup_address", street);
-            payload.put("pickup_city", city);
-            payload.put("pickup_state", state);
-            payload.put("pickup_pincode", pincode);
-            payload.put("pickup_phone", cleanPhone);
-
-            // Warehouse Destination (Admin Warehouse: 17-6-20, Sanjay Nagar, Dairy Farm Center, Kakinada, 533001)
-            payload.put("pickup_location", "warehouse");
-            payload.put("delivery_customer_name", "ReeVibes Atelier Warehouse");
-            payload.put("delivery_address", "17-6-20, Sanjay Nagar, Dairy Farm Center");
-            payload.put("delivery_city", "Kakinada");
-            payload.put("delivery_state", "Andhra Pradesh");
-            payload.put("delivery_pincode", "533001");
-            payload.put("delivery_phone", "6301519997");
-
-            List<Map<String, Object>> orderItems = new ArrayList<>();
-            Map<String, Object> item = new HashMap<>();
-            item.put("name", returnReq.getProductName() != null ? returnReq.getProductName() : "Returned Item");
-            item.put("sku", returnReq.getProductId() != null ? returnReq.getProductId() : "SKU-RET");
-            item.put("units", returnReq.getQty() != null ? returnReq.getQty() : 1);
-            item.put("selling_price", returnReq.getRefundAmount() != null ? returnReq.getRefundAmount().doubleValue() : 1000.0);
-            item.put("discount", 0);
-            item.put("qc_enable", true);
-            orderItems.add(item);
-
-            payload.put("order_items", orderItems);
-            payload.put("sub_total", returnReq.getRefundAmount() != null ? returnReq.getRefundAmount().doubleValue() : 1000.0);
-            payload.put("length", 10);
-            payload.put("breadth", 10);
-            payload.put("height", 10);
-            payload.put("weight", 0.5);
-
-            String url = "https://apiv2.shiprocket.in/v1/external/orders/create/return";
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("Authorization", "Bearer " + token);
-
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map body = response.getBody();
-                Map<String, String> res = new HashMap<>();
-                if (body.containsKey("order_id")) res.put("order_id", String.valueOf(body.get("order_id")));
-                if (body.containsKey("shipment_id")) res.put("shipment_id", String.valueOf(body.get("shipment_id")));
-                if (body.containsKey("awb_code")) res.put("awb_code", String.valueOf(body.get("awb_code")));
-                if (body.containsKey("courier_name")) res.put("courier_name", String.valueOf(body.get("courier_name")));
-                return res;
-            }
-        } catch (Exception e) {
-            System.err.println("Exception creating return order in Shiprocket: " + e.getMessage());
-        }
-        return Collections.emptyMap();
-    }
-
-    /**
-     * Tracks a return order by Return AWB or Shiprocket Order/Shipment ID.
-     */
-    public Map<String, Object> getReturnTracking(String returnAwbOrOrderId) {
-        String token = getAuthToken();
-        if (token == null || returnAwbOrOrderId == null || returnAwbOrOrderId.trim().isEmpty()) {
-            return Collections.emptyMap();
-        }
-
-        try {
-            String url = "https://apiv2.shiprocket.in/v1/external/courier/track/awb/" + returnAwbOrOrderId.trim();
-            HttpHeaders headers = new HttpHeaders();
-            headers.set("Authorization", "Bearer " + token);
-            HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-            ResponseEntity<Map> response = restTemplate.exchange(url, org.springframework.http.HttpMethod.GET, entity, Map.class);
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                return (Map<String, Object>) response.getBody();
-            }
-        } catch (Exception e) {
-            System.err.println("Could not track return via AWB (" + returnAwbOrOrderId + "): " + e.getMessage());
-        }
-
-        try {
-            return getShiprocketOrder(returnAwbOrOrderId.trim());
-        } catch (Exception e) {
-            System.err.println("Could not fetch return order show for (" + returnAwbOrOrderId + "): " + e.getMessage());
-        }
-
-        return Collections.emptyMap();
+    private static String text(Object value) {
+        String found = value == null ? "" : value.toString().trim();
+        return found.isEmpty() || "null".equalsIgnoreCase(found) ? null : found;
     }
 }
