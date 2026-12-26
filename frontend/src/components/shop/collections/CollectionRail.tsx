@@ -16,8 +16,12 @@ import { createRailController } from "./rail-controller";
 import { selectRailProducts, type RailCollection, type RailProduct } from "./rail-products";
 import { moveFocusAlongRow, useRailInput } from "./use-rail-input";
 
-// three.js is only fetched on this view, in the browser.
-const RailScene = lazy(() => import("./RailScene"));
+// three.js is only fetched on this view, in the browser. The server build must not contain it at all:
+// Netlify's packer turns it into a require() that crashes every page. `npm run check:server` tests this.
+const RailScene = lazy(async (): Promise<typeof import("./RailScene")> => {
+  if (import.meta.env.SSR) throw new Error("The 3D rail is only drawn in the browser.");
+  return import("./RailScene");
+});
 
 /** A graphics driver reset or waking from sleep drops the 3D view; it is rebuilt this many times. */
 const MAX_REBUILDS = 3;
