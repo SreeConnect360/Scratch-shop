@@ -10,6 +10,7 @@ import { QuickAddContext, useShopNotification } from "./_shop";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { ProductCard } from "@/components/public/ProductCard";
+import { CollectionsShowroom } from "@/components/shop/collections/CollectionsShowroom";
 
 const categoriesSearchSchema = z.object({
   gender: z.enum(["Men", "Women", "Unisex", "All"]).optional(),
@@ -589,6 +590,25 @@ function CategoriesPage() {
 
   return (
     <div className="space-y-8 pb-16 public-layout">
+      {showCollectionsGrid && unhiddenBuckets.length > 0 ? (
+        <CollectionsShowroom
+          collections={unhiddenBuckets}
+          products={products}
+          renderFallback={(ids) => (
+            <div className="px-4 sm:px-6 lg:px-16 py-10 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 items-start">
+              {products.filter((p) => ids.includes(p.id)).map((p) => (
+                <ProductCard
+                  key={p.id}
+                  p={p}
+                  toggleShopWishlist={toggleShopWishlist}
+                  addToShopCart={addToShopCart}
+                  wishlist={userWishlist}
+                />
+              ))}
+            </div>
+          )}
+        />
+      ) : (
       <header className="px-6 lg:px-16 pt-12 pb-12 border border-white/10 dark:border-white/10 bg-white/5 backdrop-blur-md rounded-3xl mx-4 lg:mx-8 relative overflow-hidden grain shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
         <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-transparent opacity-60 pointer-events-none" />
         <FadeUp><p className="editorial-eyebrow text-accent flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-accent" /> {pageEyebrow}</p></FadeUp>
@@ -623,6 +643,7 @@ function CategoriesPage() {
           </div>
         )}
       </header>
+      )}
 
       {/* Dynamic Filter Chips Section */}
       {!showCollectionsGrid && activeChips.length > 0 && (
@@ -730,7 +751,10 @@ function CategoriesPage() {
 
       {/* Main Content Area: Collections Grid OR New Arrivals Multi-Row View OR Standard Product Grid */}
       {showCollectionsGrid ? (
-        <section className="px-4 sm:px-6 lg:px-16 py-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 bg-transparent">
+        <section aria-label="Shop by collection" className="px-4 sm:px-6 lg:px-16 py-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 bg-transparent">
+          {unhiddenBuckets.length > 0 && (
+            <h2 className="col-span-full pb-2 font-serif text-2xl font-bold text-foreground">Shop by collection</h2>
+          )}
           {unhiddenBuckets.length === 0 ? (
             <div className="col-span-full py-24 text-center text-sm text-muted-foreground italic bg-white/5 border border-white/10 rounded-3xl p-6">
               No collections are currently published by the admin.
