@@ -7,6 +7,8 @@ import { ReturnDetailsDialog } from "./ReturnDetailsDialog";
 import { ActionButton, SearchBox, StageTabs } from "./shared";
 
 interface ReturnsPanelProps {
+  /** Stage named in the address, when a link asks for one. */
+  initialStage?: string;
   returns: ReturnRequest[];
   orders: AdminOrder[];
   onSaved: (saved: SavedRecord) => void;
@@ -14,8 +16,8 @@ interface ReturnsPanelProps {
 
 const NEXT_STEP: Record<ReturnStage, string> = { review: "Review", collect: "Update", refund: "Refund", done: "Details" };
 
-export function ReturnsPanel({ returns, orders, onSaved }: ReturnsPanelProps) {
-  const [stage, setStage] = useState<ReturnStage>("review");
+export function ReturnsPanel({ initialStage, returns, orders, onSaved }: ReturnsPanelProps) {
+  const [stage, setStage] = useState<ReturnStage>(RETURN_STAGES.find(({ id }) => id === initialStage)?.id ?? "review");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 

@@ -4,6 +4,7 @@
 // every page reads from the same single React context.
 
 import type { SavedRecord } from "./fulfillment";
+import type { SavedStock } from "./supabase-size-stock";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import { BACKEND_URL } from "./config";
 import {
@@ -774,6 +775,7 @@ type Ctx = {
   /** Shows an order or return the server has just changed, without waiting for the next reload. */
   applySavedOrder: (saved: SavedRecord) => void;
   applySavedReturn: (saved: SavedRecord) => void;
+  applySavedStock: (id: string, stock: SavedStock) => void;
   cancelOrder: (userId: string, orderId: string, reason?: string, note?: string) => Promise<any>;
   addCoupon: (coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string }) => void;
   updateCoupon: (originalCode: string, coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string; active?: boolean }) => void;
@@ -1942,6 +1944,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }));
       notifyBroadcastSync();
       fetchBackendState(true);
+    },
+    applySavedStock: (id, stock) => {
+      setState(s => ({ ...s, products: s.products.map(p => p.id === id ? { ...p, ...stock } : p) }));
+      notifyBroadcastSync();
     },
     applySavedReturn: (saved) => {
       setState(s => ({

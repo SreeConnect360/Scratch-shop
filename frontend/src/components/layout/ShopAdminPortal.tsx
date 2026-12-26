@@ -36,6 +36,10 @@ import {
 } from "@/lib/supabase-razorpay-webhooks";
 import { toast } from "sonner";
 import type { AdminOrder } from "@/lib/fulfillment";
+import { AttentionPanel } from "@/components/admin/AttentionPanel";
+import { StockTable } from "@/components/admin/stock/StockTable";
+import { getAttentionItems } from "@/lib/admin-attention";
+import { DEFAULT_LOW_STOCK } from "@/lib/stock-table";
 import { OrdersPanel } from "@/components/admin/fulfillment/OrdersPanel";
 import { ReturnsPanel } from "@/components/admin/fulfillment/ReturnsPanel";
 const formatOrderDateTime = (dateStr: string) => {
@@ -54,8 +58,8 @@ const formatOrderDateTime = (dateStr: string) => {
   return `${day} ${month} ${year} • ${strTime}`;
 };
 
-export function ShopAdminPortal({ tab }: { tab: string }) {
-  const { state, fetchBackendState, createProduct, updateProduct, deleteProduct, applySavedOrder, applySavedReturn, suspendCustomer, reactivateCustomer, addCoupon, updateCoupon, removeCoupon, toggleCouponActive, moderateReview, deleteReview, addWalletCredit, updateHomepageLayoutDraft, publishHomepageLayout, revertHomepageLayout, createBucket, updateBucket, deleteBucket, reorderBuckets, toggleShopWishlist, addWalletGiftCard, updateWalletGiftCard, toggleWalletGiftCardStatus, deleteWalletGiftCard } = usePortal();
+export function ShopAdminPortal({ tab, show }: { tab: string; show?: string }) {
+  const { state, fetchBackendState, createProduct, updateProduct, deleteProduct, applySavedOrder, applySavedReturn, applySavedStock, suspendCustomer, reactivateCustomer, addCoupon, updateCoupon, removeCoupon, toggleCouponActive, moderateReview, deleteReview, addWalletCredit, updateHomepageLayoutDraft, publishHomepageLayout, revertHomepageLayout, createBucket, updateBucket, deleteBucket, reorderBuckets, toggleShopWishlist, addWalletGiftCard, updateWalletGiftCard, toggleWalletGiftCardStatus, deleteWalletGiftCard } = usePortal();
   const navigate = useNavigate();
 
   // Payment Gateway & Webhooks Monitor State
@@ -154,6 +158,11 @@ export function ShopAdminPortal({ tab }: { tab: string }) {
     return Array.from(orderMap.values()) as AdminOrder[];
   }, [state.orders, state.users]);
   const returnsList = state.returns || [];
+  const lowStockLimit = Number(state.homepageLayout?.limitedStock?.threshold) || DEFAULT_LOW_STOCK;
+  const attentionItems = useMemo(
+    () => getAttentionItems({ products: productsList, orders: ordersList, returns: returnsList, lowStockLimit }),
+    [productsList, ordersList, returnsList, lowStockLimit],
+  );
 
   const filteredGatewayOrders = useMemo(() => {
     return ordersList.filter(o => {
@@ -2054,6 +2063,8 @@ export function ShopAdminPortal({ tab }: { tab: string }) {
       {/* 1. OVERVIEW & ANALYTICS */}
       {tab === "overview" && (
         <div className="space-y-8 animate-in fade-in duration-200">
+          <AttentionPanel items={attentionItems} />
+
           {/* Top Control Bar: Timeframe Filters & Real-Time Sync Pill */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-2/60 border border-border-subtle p-4 rounded-sm backdrop-blur-sm">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -6087,11 +6098,14 @@ export function ShopAdminPortal({ tab }: { tab: string }) {
         </div>
       )}
 
+      {/* 3.5 STOCK */}
+      {tab === "stock" && <StockTable products={productsList} lowStockLimit={lowStockLimit} initialFilter={show} onSaved={applySavedStock} />}
+
       {/* 4. ORDERS */}
-      {tab === "orders" && <OrdersPanel orders={ordersList} initialOrderId={trackedOrderId} onSaved={applySavedOrder} />}
+      {tab === "orders" && <OrdersPanel orders={ordersList} initialOrderId={trackedOrderId} initialStage={show} onSaved={applySavedOrder} />}
 
       {/* 5. RETURNS & REFUNDS */}
-      {tab === "returns" && <ReturnsPanel returns={returnsList} orders={ordersList} onSaved={applySavedReturn} />}
+      {tab === "returns" && <ReturnsPanel initialStage={show} returns={returnsList} orders={ordersList} onSaved={applySavedReturn} />}
 
       {/* 5.5 PAYMENT GATEWAY & WEBHOOK MONITOR */}
       {tab === "gateways" && (

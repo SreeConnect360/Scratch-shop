@@ -14,6 +14,8 @@ interface OrdersPanelProps {
   orders: AdminOrder[];
   /** Opened right away, for links from other sections. */
   initialOrderId?: string | null;
+  /** Stage named in the address, when a link asks for one. */
+  initialStage?: string;
   onSaved: (saved: SavedRecord) => void;
 }
 
@@ -33,8 +35,8 @@ function exportOrders(orders: AdminOrder[], stage: string): void {
   XLSX.writeFile(book, `reevibes-orders-${stage}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-export function OrdersPanel({ orders, initialOrderId = null, onSaved }: OrdersPanelProps) {
-  const [stage, setStage] = useState<OrderStage>("confirm");
+export function OrdersPanel({ orders, initialOrderId = null, initialStage, onSaved }: OrdersPanelProps) {
+  const [stage, setStage] = useState<OrderStage>(ORDER_STAGES.find(({ id }) => id === initialStage)?.id ?? "confirm");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(initialOrderId);
   const [confirmId, setConfirmId] = useState<string | null>(null);

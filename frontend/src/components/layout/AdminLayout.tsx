@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutGrid, Users, Menu, X, Bell, ChevronDown, ShoppingBag, Truck,
-  RefreshCw, Ticket, Star, Layers, CreditCard, Palette
+  RefreshCw, Ticket, Star, Layers, CreditCard, Palette, Boxes
 } from "lucide-react";
 import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ShopAdminPortal } from "./ShopAdminPortal";
@@ -14,6 +14,7 @@ const SHOP_NAV = [
   { to: "/admin", search: { tab: "homepage" }, label: "Homepage Layout", icon: Palette },
   { to: "/admin", search: { tab: "buckets" }, label: "Buckets Curation", icon: Layers },
   { to: "/admin", search: { tab: "products" }, label: "Products Catalog", icon: ShoppingBag },
+  { to: "/admin", search: { tab: "stock" }, label: "Stock", icon: Boxes },
   { to: "/admin", search: { tab: "orders" }, label: "Orders Tracker", icon: Truck },
   { to: "/admin", search: { tab: "returns" }, label: "Returns & Refunds", icon: RefreshCw },
   { to: "/admin", search: { tab: "gateways" }, label: "Payment Gateway Monitor", icon: CreditCard },
@@ -226,7 +227,7 @@ export function AdminLayout() {
         </div>
 
         <div className="px-6 lg:px-10 py-10">
-          <ShopAdminPortal tab={activeTab} />
+          <ShopAdminPortal tab={activeTab} show={search.show} />
         </div>
       </div>
     </div>
