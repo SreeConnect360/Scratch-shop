@@ -5,7 +5,10 @@ import { motion } from "framer-motion";
 import { usePortal } from "@/lib/portal-state";
 import { getEligibleCouponsForProduct } from "@/lib/supabase-coupons";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { getProductPricing } from "@/lib/product-pricing";
+import { getProductRating } from "@/lib/product-rating";
+import { getSizeStock, isSoldOut } from "@/lib/size-stock";
+import { cn, isDesktopPointer, prefersReducedMotion } from "@/lib/utils";
 import { getProductSlug } from "@/lib/slug";
 
 // These are imported from the _shop layout — consumers must be rendered inside
@@ -122,16 +125,13 @@ export const ProductCard = memo(function ProductCard({
   const gallery = rawGallery.length > 0 ? rawGallery : [fallbackImg];
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [isTitleHovered, setIsTitleHovered] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-
-
 
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
 
   const handleMove = useCallback((e: React.MouseEvent) => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !isDesktopPointer() || prefersReducedMotion()) return;
     const r = el.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
@@ -169,56 +169,23 @@ export const ProductCard = memo(function ProductCard({
 
   const handleAddToCartClick = (e: React.MouseEvent) => {
     e.preventDefault();
+    if (soldOut) {
+      navigate({ to: "/product/$productId", params: { productId: getProductSlug(p) } });
+      return;
+    }
     if (quickAdd) {
       const productToAdd = {
         ...p,
-        price: displayFinalPrice,
+        price,
       };
       quickAdd.openQuickAdd(productToAdd);
     }
   };
 
-  // Calculate discounted price if applicable
-  const pct = discountPercent || p.discount || 0;
-  let origPrice = p.price;
-  let finalPrice = p.price;
-
-  if (p.originalPrice && p.originalPrice !== p.price) {
-    origPrice = p.originalPrice;
-    finalPrice = p.price;
-  } else if (pct) {
-    try {
-      const numeric = Number(String(p.price).replace(/[^0-9]/g, ""));
-      if (!isNaN(numeric)) {
-        const discounted = Math.round(numeric * (1 - pct / 100));
-        finalPrice = `₹${discounted.toLocaleString()}`;
-        origPrice = p.price;
-      }
-    } catch { /* ignore */ }
-  }
-
-  const hasDiscount = !!(pct || p.originalPrice);
-
-  const ensureRupees = (val: any) => {
-    if (val === undefined || val === null) return "";
-    const clean = String(val).trim();
-    return clean.startsWith("₹") ? clean : `₹${clean}`;
-  };
-
-  const displayFinalPrice = ensureRupees(finalPrice);
-  const displayOrigPrice = ensureRupees(origPrice);
-
-  // Calculate final discount percentage if we have both prices
-  let displayPct = pct;
-  if (hasDiscount) {
-    try {
-      const origNumeric = Number(String(origPrice).replace(/[^0-9]/g, ""));
-      const finalNumeric = Number(String(finalPrice).replace(/[^0-9]/g, ""));
-      if (origNumeric && finalNumeric && origNumeric > finalNumeric) {
-        displayPct = Math.round(((origNumeric - finalNumeric) / origNumeric) * 100);
-      }
-    } catch { /* ignore */ }
-  }
+  const { price, originalPrice, percentOff } = getProductPricing(p, discountPercent);
+  const rating = getProductRating(p, state.productReviews?.[p.id]);
+  const soldOut = isSoldOut(p);
+  const sizeNames = getSizeStock(p).filter(({ units }) => units > 0).map(({ size }) => size);
 
   /* ─────────────────── HORIZONTAL VARIANT (search desktop) ─────────────────── */
   if (variant === "horizontal") {
@@ -227,15 +194,8 @@ export const ProductCard = memo(function ProductCard({
     return (
       <div
         ref={ref}
-        onMouseMove={(e) => {
-          setIsHovered(true);
-          handleMove(e);
-        }}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => {
-          setIsHovered(false);
-          handleLeave();
-        }}
+        onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
         className="group glass glass-reflect glass-edge relative flex flex-col md:flex-row md:h-48 overflow-hidden rounded-2xl md:rounded-3xl transition-[transform,box-shadow] duration-500 ease-out will-change-transform hover:shadow-[var(--glass-shadow-hover)] cursor-pointer"
         style={{ transformStyle: "preserve-3d" }}
       >
@@ -262,23 +222,25 @@ export const ProductCard = memo(function ProductCard({
             <>
               <button
                 type="button"
-                onClick={(e) => {
+                aria-label="Previous photo"
+              onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   setActiveImgIdx((prev) => (prev === 0 ? gallery.length - 1 : prev - 1));
                 }}
-                className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
+                className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent hover:text-obsidian text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
               <button
                 type="button"
-                onClick={(e) => {
+                aria-label="Next photo"
+              onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   setActiveImgIdx((prev) => (prev === gallery.length - 1 ? 0 : prev + 1));
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
+                className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent hover:text-obsidian text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -303,10 +265,12 @@ export const ProductCard = memo(function ProductCard({
 
             {/* Rating & Badges */}
             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              {rating && (
               <p className="flex items-center gap-1 text-[11px] text-ink-muted font-medium">
-                <Star size={11} className="fill-gold text-gold" />
-                {(p.rating || 4.8).toFixed(1)}
+                <Star size={11} className="fill-gold text-gold" aria-hidden="true" />
+                {rating.score.toFixed(1)}
               </p>
+            )}
 
               {(p.house || p.brand) && (
                 <button
@@ -345,7 +309,7 @@ export const ProductCard = memo(function ProductCard({
             <div
               className="transition-all duration-300 ease-in-out overflow-hidden"
               style={{
-                maxHeight: isTitleHovered ? "20px" : "0px",
+                maxHeight: isTitleHovered && sizeNames.length > 0 ? "20px" : "0px",
                 opacity: isTitleHovered ? 1 : 0,
                 marginTop: isTitleHovered ? "4px" : "0px",
               }}
@@ -356,12 +320,12 @@ export const ProductCard = memo(function ProductCard({
                   <div
                     className="flex gap-1"
                     style={
-                      isTitleHovered && (p.sizes || ["S", "M", "L", "XL"]).length > 3
+                      isTitleHovered && sizeNames.length > 3
                         ? { animation: 'marquee-pingpong 4s ease-in-out infinite alternate', animationDelay: '1s', width: 'max-content' }
                         : { width: 'max-content' }
                     }
                   >
-                    {(p.sizes || ["S", "M", "L", "XL"]).map((sz: string, idx: number) => (
+                    {sizeNames.map((sz: string, idx: number) => (
                       <span key={sz + "-" + idx} className="text-[9px] font-bold bg-white/10 px-1.5 py-0.5 rounded border border-white/5 text-foreground whitespace-nowrap">
                         {sz}
                       </span>
@@ -376,16 +340,16 @@ export const ProductCard = memo(function ProductCard({
           <div className="flex items-center justify-between gap-3 mt-auto pt-2 border-t border-foreground/5">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-sm sm:text-base md:text-lg text-gold font-bold">
-                {displayFinalPrice}
+                {price}
               </span>
-              {hasDiscount && (
+              {originalPrice && (
                 <span className="text-[10px] sm:text-xs text-ink-muted line-through">
-                  {displayOrigPrice}
+                  {originalPrice}
                 </span>
               )}
-              {displayPct > 0 && (
+              {percentOff > 0 && (
                 <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-400 tracking-wider uppercase">
-                  {displayPct}% OFF
+                  {percentOff}% OFF
                 </span>
               )}
             </div>
@@ -395,6 +359,8 @@ export const ProductCard = memo(function ProductCard({
               <motion.button
                 type="button"
                 onClick={handleWishlistClick}
+          aria-label={isFavorite ? `Remove ${p.name} from wishlist` : `Add ${p.name} to wishlist`}
+          aria-pressed={isFavorite}
                 whileTap={{ scale: 0.85 }}
                 className={cn(
                   "flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-full border border-foreground/15 bg-white/40 dark:bg-white/5 text-foreground transition-all duration-200 hover:bg-gold/10 hover:border-gold/40 hover:text-gold cursor-pointer",
@@ -426,7 +392,7 @@ export const ProductCard = memo(function ProductCard({
                 className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep px-3.5 py-1.5 md:px-4 md:py-2 text-[9px] md:text-[10px] font-semibold tracking-[0.14em] uppercase text-obsidian shadow-[0_8px_20px_-6px_rgba(200,169,106,0.6)] transition-[box-shadow,filter,transform] duration-300 hover:shadow-[0_12px_28px_-6px_rgba(200,169,106,0.8)] hover:brightness-105 active:scale-[0.97] cursor-pointer"
               >
                 <ShoppingBag size={12} strokeWidth={2} />
-                <span>Add to Bag</span>
+                {soldOut ? "View details" : "Add to Bag"}
               </button>
             </div>
           </div>
@@ -439,15 +405,8 @@ export const ProductCard = memo(function ProductCard({
   return (
     <div
       ref={ref}
-      onMouseMove={(e) => {
-        setIsHovered(true);
-        handleMove(e);
-      }}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => {
-        setIsHovered(false);
-        handleLeave();
-      }}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
       className="group glass glass-reflect glass-edge relative flex h-full flex-col overflow-hidden rounded-3xl transition-[transform,box-shadow] duration-500 ease-out will-change-transform hover:shadow-[var(--glass-shadow-hover)] cursor-pointer"
       style={{ transformStyle: "preserve-3d" }}
     >
@@ -463,9 +422,9 @@ export const ProductCard = memo(function ProductCard({
         </Link>
         <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 md:block" />
 
-        {displayPct > 0 && (
+        {percentOff > 0 && (
           <span className="glass-strong glass absolute left-3 top-3 rounded-full px-3 py-1 text-[10px] tracking-[0.18em] uppercase text-ink z-10">
-            {displayPct}% OFF
+            {percentOff}% OFF
           </span>
         )}
 
@@ -480,23 +439,25 @@ export const ProductCard = memo(function ProductCard({
           <>
             <button
               type="button"
+              aria-label="Previous photo"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 setActiveImgIdx((prev) => (prev === 0 ? gallery.length - 1 : prev - 1));
               }}
-              className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
+              className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent hover:text-obsidian text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
+              aria-label="Next photo"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 setActiveImgIdx((prev) => (prev === gallery.length - 1 ? 0 : prev + 1));
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
+              className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-accent hover:text-obsidian text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 duration-200"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -507,6 +468,8 @@ export const ProductCard = memo(function ProductCard({
         <motion.button
           type="button"
           onClick={handleWishlistClick}
+          aria-label={isFavorite ? `Remove ${p.name} from wishlist` : `Add ${p.name} to wishlist`}
+          aria-pressed={isFavorite}
           whileTap={{ scale: 0.8 }}
           className={cn(
             "glass glass-strong absolute right-2 top-2 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-shadow duration-300 sm:right-3 sm:top-3 sm:h-11 sm:w-11 cursor-pointer",
@@ -539,7 +502,7 @@ export const ProductCard = memo(function ProductCard({
             className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2.5 text-[11px] font-semibold tracking-[0.2em] uppercase text-obsidian shadow-[0_10px_28px_-8px_rgba(200,169,106,0.6)] transition-[box-shadow,filter,transform] duration-300 hover:shadow-[0_14px_38px_-8px_rgba(200,169,106,0.8)] hover:brightness-105 active:scale-[0.97] cursor-pointer"
           >
             <ShoppingBag size={14} strokeWidth={2} />
-            Add to Bag
+            {soldOut ? "View details" : "Add to Bag"}
           </button>
         </div>
       </div>
@@ -573,18 +536,20 @@ export const ProductCard = memo(function ProductCard({
                 <HoverMarqueeTitle title={p.name} />
               </h3>
             </Link>
-            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted sm:text-xs">
-              <Star size={11} className="fill-gold text-gold" />
-              {(p.rating || 4.8).toFixed(1)}
-            </p>
+            {rating && (
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted sm:text-xs">
+                <Star size={11} className="fill-gold text-gold" aria-hidden="true" />
+                {rating.score.toFixed(1)}
+              </p>
+            )}
           </div>
           <div className="shrink-0 text-right">
             <span className="block text-[13px] text-gold sm:text-[15px] font-bold">
-              {displayFinalPrice}
+              {price}
             </span>
-            {hasDiscount && (
+            {originalPrice && (
               <span className="block text-[11px] text-ink-muted line-through sm:text-xs">
-                {displayOrigPrice}
+                {originalPrice}
               </span>
             )}
           </div>
@@ -594,7 +559,7 @@ export const ProductCard = memo(function ProductCard({
         <div
           className="transition-all duration-350 ease-in-out overflow-hidden"
           style={{
-            maxHeight: isTitleHovered ? "24px" : "0px",
+            maxHeight: isTitleHovered && sizeNames.length > 0 ? "24px" : "0px",
             opacity: isTitleHovered ? 1 : 0,
             marginTop: isTitleHovered ? "4px" : "0px",
           }}
@@ -611,12 +576,12 @@ export const ProductCard = memo(function ProductCard({
               <div
                 className="flex gap-1.5"
                 style={
-                  isTitleHovered && (p.sizes || ["S", "M", "L", "XL"]).length > 3
+                  isTitleHovered && sizeNames.length > 3
                     ? { animation: 'marquee-pingpong 4s ease-in-out infinite alternate', animationDelay: '1s', width: 'max-content' }
                     : { width: 'max-content' }
                 }
               >
-                {(p.sizes || ["S", "M", "L", "XL"]).map((sz: string, idx: number) => (
+                {sizeNames.map((sz: string, idx: number) => (
                   <span key={sz + "-" + idx} className="text-[9px] font-bold bg-white/10 px-2 py-0.5 rounded border border-white/5 text-foreground whitespace-nowrap">
                     {sz}
                   </span>
@@ -633,7 +598,7 @@ export const ProductCard = memo(function ProductCard({
           className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2 text-[10px] tracking-[0.16em] sm:min-h-[44px] sm:py-2.5 sm:text-[11px] sm:tracking-[0.2em] md:hidden cursor-pointer shadow-[0_10px_28px_-8px_rgba(200,169,106,0.6)] transition-[box-shadow,filter,transform] duration-300 hover:shadow-[0_14px_38px_-8px_rgba(200,169,106,0.8)] hover:brightness-105 active:scale-[0.97]"
         >
           <ShoppingBag size={13} strokeWidth={2} />
-          Add to Bag
+          {soldOut ? "View details" : "Add to Bag"}
         </button>
       </div>
     </div>

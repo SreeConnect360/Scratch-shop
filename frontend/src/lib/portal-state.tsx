@@ -1389,7 +1389,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             }
           }
         }
-        const mergedProducts = mappedProducts;
+        // When no catalogue could be loaded, keep the products already shown. Falling back to the
+        // built-in samples would tell checkout that real pieces are gone and drop them from the bag.
+        const hasLiveCatalogue = supabaseProducts.length > 0 || backendProducts.length > 0;
+        const mergedProducts = hasLiveCatalogue || !s.products?.length ? mappedProducts : s.products;
 
         // Merge DB orders with local unsynced orders
         const mergedOrders: Record<string, any[]> = { ...mappedOrders };
@@ -2824,11 +2827,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     deleteVendor: (id) => setState(s => ({ ...s, vendors: s.vendors.filter(v => v.id !== id) })),
 
     // Isolated shop cart & wishlist implementations
+    // Guests can fill a bag too: startSession merges it into the account at sign-in.
     addToShopCart: (item) => {
-      if (!state.user) {
-        toast.error("Please sign in to add items to your cart.");
-        return;
-      }
       lastCartMutationRef.current = Date.now();
       let nextShopCart: CartItem[] = [];
       setState(s => {

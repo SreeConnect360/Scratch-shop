@@ -1,3 +1,4 @@
+import { SignInGate } from "@/components/shop/SignInGate";
 import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
 import { getOrderTimeline } from "@/lib/customer-timeline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -541,17 +542,12 @@ function ShopDashboard() {
 
   if (!user) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6 text-center">
-        <div className="liquid-glass p-8 max-w-md w-full border border-white/20 rounded-3xl">
-          <p className="editorial-eyebrow text-accent">Shop Members Only</p>
-          <h1 className="mt-4 font-serif text-3xl">Sign in to continue.</h1>
-          <p className="mt-4 text-xs text-muted-foreground leading-relaxed">Your shopping account is reserved for registered members of the maison.</p>
-          <div className="mt-8 flex gap-4 justify-center">
-            <Link to="/login" className="bg-foreground text-background px-8 py-3.5 text-xs font-bold uppercase tracking-widest rounded-full hover:bg-accent hover:text-white transition-colors">Sign In</Link>
-            <Link to="/register" className="border border-foreground px-8 py-3.5 text-xs font-bold uppercase tracking-widest rounded-full hover:bg-foreground hover:text-background transition-colors">Register</Link>
-          </div>
-        </div>
-      </div>
+      <SignInGate
+        icon={User}
+        title="Your account"
+        text="Sign in to manage your profile, addresses and coupons."
+        benefits={["Saved addresses for faster checkout", "Coupons and wallet in one place", "Orders, invoices and returns"]}
+      />
     );
   }
 
@@ -1987,7 +1983,7 @@ function ShopDashboard() {
                                 navigator.clipboard.writeText(c.code);
                                 toast.success(`Coupon code ${c.code} copied to clipboard!`);
                               }}
-                              className="text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-full border border-accent/30 text-accent hover:bg-accent hover:text-white transition-all cursor-pointer shrink-0"
+                              className="text-[10px] uppercase font-bold tracking-wider px-3 py-1 rounded-full border border-accent/30 text-accent hover:bg-accent hover:text-obsidian transition-all cursor-pointer shrink-0"
                             >
                               Copy Code
                             </button>

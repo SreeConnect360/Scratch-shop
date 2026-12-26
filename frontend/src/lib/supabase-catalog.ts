@@ -58,13 +58,13 @@ export function mapSupabaseRowToProduct(row: any): Product {
     sizes = ["S", "M", "L"];
   }
 
-  let stockPerSize: Record<string, number> = { S: 10, M: 10, L: 10 };
+  let stockPerSize: Record<string, number> = {};
   try {
     if (row.stock_per_size_json) {
       stockPerSize = typeof row.stock_per_size_json === "string" ? JSON.parse(row.stock_per_size_json) : row.stock_per_size_json;
     }
   } catch {
-    stockPerSize = { S: 10, M: 10, L: 10 };
+    stockPerSize = {};
   }
 
   let tags: string[] = [];
@@ -126,7 +126,7 @@ export function mapSupabaseRowToProduct(row: any): Product {
     type: row.type || row.category || "",
     productInfo: row.product_info || "",
     sizes: sizes && sizes.length > 0 ? sizes : ["S", "M", "L"],
-    stockPerSize: stockPerSize || { S: 10, M: 10, L: 10 },
+    stockPerSize: stockPerSize || {},
     stockQuantity: typeof row.stock_quantity === "number" ? row.stock_quantity : 100,
     inStock: row.in_stock !== false,
     status: (row.status?.toUpperCase() as any) || "PUBLISHED",

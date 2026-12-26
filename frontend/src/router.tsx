@@ -20,6 +20,8 @@ export const getRouter = () => {
     rewrite: cleanUrlRewrite,
     context: { queryClient },
     scrollRestoration: true,
+    // Fades between pages. Filters and typing change only the search, so they stay instant.
+    defaultViewTransition: { types: ({ pathChanged }) => (pathChanged ? ["page"] : false) },
     defaultPreloadStaleTime: 1000 * 60 * 5,
   });
 

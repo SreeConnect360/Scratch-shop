@@ -128,7 +128,7 @@ function SearchResultsPage() {
           </div>
           <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl tracking-tight text-foreground">
             Curation for{" "}
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-amber-300 via-yellow-500 to-amber-600 font-semibold italic">
+            <span className="gold-text font-semibold italic">
               "{q || "All Curation"}"
             </span>
           </h1>

@@ -1,19 +1,19 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useEffect, useContext, useRef, useCallback, useMemo } from "react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { usePortal, DEFAULT_HOMEPAGE_LAYOUT } from "@/lib/portal-state";
 import { FadeUp } from "@/components/motion/Reveal";
-import { toast } from "sonner";
-import { QuickAddContext, useShopNotification } from "./_shop";
-import {
-  Play, ArrowUpRight, ShoppingCart, Heart, Flame, ShieldCheck,
-  HelpCircle, ArrowRight, Star, Mail, Phone, MapPin, Eye, Timer,
-  ChevronLeft, ChevronRight, Home, Grid, Diamond, Zap, MessageSquare, ShoppingBag
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { motion, useSpring, AnimatePresence } from "framer-motion";
 
 import MagneticButton from "@/components/ui/MagneticButton";
 import { cn, prefersReducedMotion } from "@/lib/utils";
 import { ProductCard } from "@/components/public/ProductCard";
+import { ProductRow } from "@/components/shop/ProductRow";
+import { SectionHeading } from "@/components/shop/SectionHeading";
+import { ShopLink } from "@/components/shop/ShopLink";
+import type { Product } from "@/lib/data";
+import { getCategoryTilePath, toShopPath } from "@/lib/shop-links";
+import { getSizeStock } from "@/lib/size-stock";
 import { getCollectionSlug, getProductSlug } from "@/lib/slug";
 import gsap from "gsap";
 // ESM entry (not dist/ UMD — that build references `self` and crashes Node SSR);
@@ -95,6 +95,76 @@ function ProductCarouselWrapper({ children, itemsCount }: { children: React.Reac
   );
 }
 
+function ReviewCard({
+  review,
+  product,
+  onProductClick,
+}: {
+  review: any;
+  product: Product | undefined;
+  onProductClick?: (e: React.MouseEvent) => void;
+}) {
+  return (
+    <div
+      className="w-[85vw] max-w-[340px] sm:w-[400px] sm:max-w-none md:w-[440px] shrink-0 glass p-5 sm:p-6 rounded-2xl border border-white/10 flex items-stretch justify-between gap-4 transition-all duration-300 hover:border-accent/40 shadow-lg shadow-black/20"
+    >
+      {/* Left Column: Rating, Review, Customer, Product Title */}
+      <div className="flex flex-col justify-between flex-1 min-w-0 space-y-3">
+        <div className="space-y-2">
+          <div className="flex gap-1 text-gold">
+            {Array.from({ length: Number(review.rating) || 0 }).map((_, i) => (
+              <Star key={i} size={14} fill="currentColor" />
+            ))}
+          </div>
+          <p className="text-sm italic text-foreground leading-relaxed font-serif line-clamp-3">
+            "{review.comment}"
+          </p>
+        </div>
+
+        <div className="pt-3 border-t border-white/5 space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-accent font-mono">— {review.userName || "Verified Collector"}</span>
+            <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-muted-foreground font-mono">Verified order</span>
+          </div>
+          {product && (
+            <Link
+              to="/product/$productId"
+              params={{ productId: getProductSlug(product) }}
+              className="text-[11px] text-muted-foreground hover:text-accent truncate block max-w-[190px] transition-colors"
+              title={product.name}
+            >
+              Ordered: <span className="text-foreground/90 font-medium">{product.name}</span>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Right Column: Ordered Product Thumbnail (Clickable) */}
+      {product && (
+        <Link
+          to="/product/$productId"
+          params={{ productId: getProductSlug(product) }}
+          className="shrink-0 group/thumb relative block self-center"
+          title={`View ${product.name}`}
+          onClick={onProductClick}
+        >
+          <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden border border-white/10 group-hover/thumb:border-accent/60 transition-all shadow-md group-hover/thumb:shadow-accent/20 group-hover/thumb:scale-[1.04] bg-surface-2/60">
+            <img
+              src={product.image}
+              alt={product.name}
+              className="w-full h-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          <span className="absolute -bottom-1 -right-1 bg-surface-1/90 border border-white/15 text-[9px] px-1.5 py-0.5 rounded-full text-accent font-mono group-hover/thumb:bg-accent group-hover/thumb:text-black transition-colors shadow">
+            View
+          </span>
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function ReviewsAutoScrollCarousel({
   reviews,
   products
@@ -119,7 +189,7 @@ function ReviewsAutoScrollCarousel({
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || repeatedReviews.length === 0) return;
+    if (!el || repeatedReviews.length === 0 || prefersReducedMotion()) return;
 
     const repeatCount = repeatedReviews.length >= 8 ? 2 : 3;
     const setWidth = el.scrollWidth / repeatCount;
@@ -257,76 +327,59 @@ function ReviewsAutoScrollCarousel({
         className="flex gap-5 overflow-x-auto select-none py-4 px-2 cursor-grab active:cursor-grabbing [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {repeatedReviews.map((r, idx) => {
-          const prod = products.find(p => p.id === r.productId) || products[idx % (products.length || 1)];
-          const prodImage = prod?.image || prod?.images?.[0] || "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=600&h=800&q=80";
-
+          const prod = products.find((p) => p.id === r.productId);
           return (
-            <div
+            <ReviewCard
               key={`${r.id}-${idx}`}
-              className="w-[340px] sm:w-[400px] md:w-[440px] shrink-0 glass p-5 sm:p-6 rounded-2xl border border-white/10 flex items-stretch justify-between gap-4 transition-all duration-300 hover:border-accent/40 shadow-lg shadow-black/20"
-            >
-              {/* Left Column: Rating, Review, Customer, Product Title */}
-              <div className="flex flex-col justify-between flex-1 min-w-0 space-y-3">
-                <div className="space-y-2">
-                  <div className="flex gap-1 text-gold">
-                    {Array.from({ length: r.rating || 5 }).map((_, i) => (
-                      <Star key={i} size={14} fill="currentColor" />
-                    ))}
-                  </div>
-                  <p className="text-sm italic text-foreground leading-relaxed font-serif line-clamp-3">
-                    "{r.comment}"
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-white/5 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-accent font-mono">— {r.userName || "Verified Collector"}</span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-muted-foreground font-mono">Verified Order</span>
-                  </div>
-                  {prod && (
-                    <Link
-                      to="/product/$productId"
-                      params={{ productId: getProductSlug(prod) }}
-                      className="text-[11px] text-muted-foreground hover:text-accent truncate block max-w-[190px] transition-colors"
-                      title={prod.name}
-                    >
-                      Ordered: <span className="text-foreground/90 font-medium">{prod.name}</span>
-                    </Link>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Column: Ordered Product Thumbnail (Clickable) */}
-              {prod && (
-                <Link
-                  to="/product/$productId"
-                  params={{ productId: getProductSlug(prod) }}
-                  className="shrink-0 group/thumb relative block self-center"
-                  title={`View ${prod.name}`}
-                  onClick={(e) => {
-                    if (isDragging.current) e.preventDefault();
-                  }}
-                >
-                  <div className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden border border-white/10 group-hover/thumb:border-accent/60 transition-all shadow-md group-hover/thumb:shadow-accent/20 group-hover/thumb:scale-[1.04] bg-surface-2/60">
-                    <img
-                      src={prodImage}
-                      alt={prod.name}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                  </div>
-                  <span className="absolute -bottom-1 -right-1 bg-surface-1/90 border border-white/15 text-[9px] px-1.5 py-0.5 rounded-full text-accent font-mono group-hover/thumb:bg-accent group-hover/thumb:text-black transition-colors shadow">
-                    View
-                  </span>
-                </Link>
-              )}
-            </div>
+              review={r}
+              product={prod}
+              onProductClick={(e) => {
+                if (isDragging.current) e.preventDefault();
+              }}
+            />
           );
         })}
       </div>
     </div>
   );
 }
+
+const ROW_SIZE = 4;
+const MIN_CAROUSEL_REVIEWS = 4;
+const CATEGORY_COLUMNS: Record<number, string> = {
+  1: "md:grid-cols-1",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-4",
+  5: "md:grid-cols-5",
+  6: "md:grid-cols-3 lg:grid-cols-6",
+};
+
+interface DemandCounts {
+  productViews: Record<string, number>;
+  productCartAdditions: Record<string, number>;
+  productPurchases: Record<string, number>;
+}
+
+const sortByScore = (products: Product[], getScore: (id: string) => number) =>
+  [...products].sort((a, b) => getScore(b.id) - getScore(a.id));
+
+/** Views, bag additions and purchases together, purchases counting most. */
+const rankByDemand = (products: Product[], counts: DemandCounts) =>
+  sortByScore(
+    products,
+    (id) =>
+      (counts.productViews[id] ?? 0) +
+      (counts.productCartAdditions[id] ?? 0) * 3 +
+      (counts.productPurchases[id] ?? 0) * 5,
+  );
+
+/** Units sold first; bag additions only separate pieces that sold equally. */
+const rankBySales = (products: Product[], counts: DemandCounts) =>
+  sortByScore(
+    products,
+    (id) => (counts.productPurchases[id] ?? 0) * 1000 + Math.min(counts.productCartAdditions[id] ?? 0, 999),
+  );
 
 export const Route = createFileRoute("/_shop/")({
   head: () => ({
@@ -339,6 +392,7 @@ export const Route = createFileRoute("/_shop/")({
 });
 
 function ShopHome() {
+  const router = useRouter();
   const { state, toggleShopWishlist, addToShopCart, reloadHomepageLayout } = usePortal();
 
   // Fresh load latest layout directly from Supabase on mount
@@ -389,16 +443,16 @@ function ShopHome() {
 
   const triggerBannerNavigation = useCallback((banner: any) => {
     if (!banner?.redirectUrl) return;
-    const url = banner.redirectUrl.trim();
-    if (!url) return;
+    const url = toShopPath(banner.redirectUrl);
 
-    const openIn = banner.openIn || "sameTab";
-    if (openIn === "newTab") {
+    if (banner.openIn === "newTab") {
       window.open(url, "_blank", "noopener,noreferrer");
+    } else if (/^\/(?!\/)/.test(url)) {
+      router.history.push(url);
     } else {
       window.location.href = url;
     }
-  }, []);
+  }, [router]);
 
   const goHero = useCallback(
     (dir: number, bannersLength: number) => {
@@ -416,33 +470,6 @@ function ShopHome() {
       goHero(1, banners.length);
     }
   }, [goHero, layout.hero?.banners]);
-
-  // Flash Sale Timer
-  const [timeLeft, setTimeLeft] = useState({ hours: 12, minutes: 22, seconds: 30 });
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev.seconds > 0) return { ...prev, seconds: prev.seconds - 1 };
-        if (prev.minutes > 0) return { ...prev, minutes: prev.minutes - 1, seconds: 59 };
-        if (prev.hours > 0) return { hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        clearInterval(timer);
-        return prev;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatTime = (t: typeof timeLeft) => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${pad(t.hours)}h ${pad(t.minutes)}m ${pad(t.seconds)}s`;
-  };
-
-  // Newsletter Success State
-  const [newsletterSent, setNewsletterSent] = useState(false);
-  const [emailInput, setEmailInput] = useState("");
-
-  // Lookbook Tooltip Product State
-  const [lookbookSelectedProduct, setLookbookSelectedProduct] = useState<any | null>(null);
 
   // Recently Viewed State - Personalized per user
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([]);
@@ -480,36 +507,6 @@ function ShopHome() {
     };
   }, [state.user?.id]);
 
-  // Track active section for left-side navigation
-  const [activeSection, setActiveSection] = useState("hero");
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const sections = [
-        "hero", "categories", "collections", "flashSale", 
-        "trending", "bestSellers", "reviews", "brandStory", 
-        "newsletter", "footer"
-      ];
-      
-      const scrollPosition = window.scrollY + window.innerHeight / 3;
-      
-      for (const section of sections) {
-        const el = document.getElementById(section);
-        if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPosition >= top && scrollPosition < top + height) {
-            setActiveSection(section);
-            break;
-          }
-        }
-      }
-    };
-    
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   const brandStoryRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -529,40 +526,18 @@ function ShopHome() {
     return () => ctx.revert();
   }, []);
 
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    }
-  };
-
-  const sideNavItems = [
-    { id: "hero", label: "Hero", icon: Home },
-    { id: "categories", label: "Categories", icon: Grid },
-    { id: "collections", label: "Collections", icon: Diamond },
-    { id: "flashSale", label: "Flash Sale", icon: Zap },
-    { id: "trending", label: "Trending", icon: Flame },
-    { id: "bestSellers", label: "Best Sellers", icon: Star },
-    { id: "reviews", label: "Reviews", icon: MessageSquare },
-    { id: "brandStory", label: "Brand Story", icon: Heart },
-    { id: "newsletter", label: "Newsletter", icon: Mail },
-  ];
-
-  // Hero Parallax mouse coordinates
-  const [heroMousePos, setHeroMousePos] = useState({ x: 0, y: 0 });
-  const handleHeroMouseMove = (e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
-    const y = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
-    setHeroMousePos({ x, y });
-  };
-  const handleHeroMouseLeave = () => {
-    setHeroMousePos({ x: 0, y: 0 });
-  };
-
   if (!layout) {
     return <div className="text-center py-20 text-muted-foreground">Initializing layout...</div>;
   }
+
+  const newArrivalConfig = layout.newArrival || layout.newArrivals;
+  const newArrivalProducts = products.slice(0, newArrivalConfig?.productCount || ROW_SIZE);
+
+  const getViewAll = (label: string, href: string, shown: typeof products) => ({
+    label,
+    href,
+    previews: products.filter((p) => !shown.includes(p)),
+  });
 
   // Helper renderers for sections
   const renderSection = (sectionId: string) => {
@@ -594,6 +569,9 @@ function ShopHome() {
         const hasTitle = Boolean(currentBanner.title && currentBanner.title.trim().length > 0);
         const hasButtonText = Boolean(currentBanner.buttonText && currentBanner.buttonText.trim().length > 0);
         const hasDesktopText = hasSubtitle || hasTitle || hasButtonText;
+        // A separate phone image may already carry its own wording, so the copy is only added to shared photos.
+        const hasPhoneArt = Boolean(currentBanner.mobileImage && currentBanner.mobileImage !== currentBanner.desktopImage);
+        const copyVisibility = hasPhoneArt ? "hidden md:block" : "";
 
         const isBannerClickTarget = 
           Boolean(currentBanner.redirectUrl && currentBanner.redirectUrl.trim().length > 0) &&
@@ -630,8 +608,8 @@ function ShopHome() {
                   if (touchStartXRef.current !== null && touchEndXRef.current !== null) {
                     const diff = touchStartXRef.current - touchEndXRef.current;
                     if (Math.abs(diff) > 40) {
-                      if (diff > 0) goHero(1, heroData.banners.length);
-                      else goHero(-1, heroData.banners.length);
+                      if (diff > 0) goHero(1, activeBanners.length);
+                      else goHero(-1, activeBanners.length);
                       touchStartXRef.current = null;
                       touchEndXRef.current = null;
                       return;
@@ -654,7 +632,7 @@ function ShopHome() {
                     }
                   }
                 }}
-                className={`group relative aspect-[16/10] md:aspect-[21/9] max-h-[360px] md:max-h-[450px] w-full overflow-hidden rounded-none border-none ${
+                className={`group relative ${hasPhoneArt || !hasDesktopText ? "aspect-[16/10] max-h-[360px]" : "aspect-[4/5] max-h-[68svh]"} md:aspect-[21/9] md:max-h-[min(72svh,620px)] w-full overflow-hidden rounded-none border-none ${
                   isBannerClickTarget ? "md:cursor-pointer" : ""
                 }`}
               >
@@ -699,12 +677,12 @@ function ShopHome() {
                       </picture>
                     )}
                     {hasDesktopText && (
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10 hidden md:block" />
+                      <div className={cn("absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10", copyVisibility)} />
                     )}
 
-                    {/* slide copy — DESKTOP ONLY */}
+                    {/* slide copy */}
                     {hasDesktopText && (
-                      <div className="absolute inset-x-0 bottom-0 p-7 sm:p-10 lg:p-14 z-20 hidden md:block">
+                      <div className={cn("absolute inset-x-0 bottom-0 p-6 pb-14 sm:p-10 lg:p-14 z-20", copyVisibility)}>
                         {hasSubtitle && (
                           <motion.p
                             initial={{ opacity: 0, y: 22 }}
@@ -720,7 +698,7 @@ function ShopHome() {
                             initial={{ opacity: 0, y: 26, filter: "blur(6px)" }}
                             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                             transition={{ delay: 0.35, duration: 0.7 }}
-                            className="max-w-2xl text-balance text-4xl leading-[1.05] text-white sm:text-5xl lg:text-6xl font-serif"
+                            className="max-w-2xl text-balance text-3xl leading-[1.05] text-white sm:text-5xl lg:text-6xl font-serif"
                           >
                             {currentBanner.title.trim()}
                           </motion.h1>
@@ -732,18 +710,16 @@ function ShopHome() {
                             transition={{ delay: 0.6, duration: 0.6 }}
                             className="mt-6 flex flex-wrap gap-4"
                           >
-                            <button
+                            <MagneticButton
                               type="button"
+                              variant="gold"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 triggerBannerNavigation(currentBanner);
                               }}
-                              className="cursor-pointer"
                             >
-                              <MagneticButton variant="gold">
-                                {currentBanner.buttonText.trim()} <ArrowRight size={15} aria-hidden="true" />
-                              </MagneticButton>
-                            </button>
+                              {currentBanner.buttonText.trim()} <ArrowRight size={15} aria-hidden="true" />
+                            </MagneticButton>
                           </motion.div>
                         )}
                       </div>
@@ -779,12 +755,13 @@ function ShopHome() {
                     aria-label="Choose banner"
                   >
                     {activeBanners.map((_: any, idx: number) => {
-                      const isActive = idx === activeHeroIdx;
+                      const isActive = idx === activeHeroIdx % activeBanners.length;
                       return (
                         <button
                           key={idx}
                           type="button"
                           role="tab"
+                          aria-label={`Banner ${idx + 1}`}
                           aria-selected={isActive}
                           onClick={() => {
                             setActiveHeroIdx(idx);
@@ -843,7 +820,7 @@ function ShopHome() {
                 </h2>
               </motion.div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <div className={cn("grid grid-cols-2 gap-3 sm:gap-5", CATEGORY_COLUMNS[(catData.items || []).length] ?? "md:grid-cols-3 lg:grid-cols-5")}>
                 {(catData.items || []).map((cat: any, i: number) => (
                   <motion.div
                     key={cat.id}
@@ -856,8 +833,8 @@ function ShopHome() {
                       ease: [0.22, 1, 0.36, 1],
                     }}
                   >
-                    <Link
-                      to={cat.redirectUrl}
+                    <ShopLink
+                      href={getCategoryTilePath(cat.name, cat.redirectUrl)}
                       className="glass glass-reflect glass-edge group cursor-pointer overflow-hidden rounded-2xl block w-full text-left aspect-[3/4]"
                     >
                       <div className="relative h-full w-full overflow-hidden">
@@ -882,11 +859,11 @@ function ShopHome() {
                           <ArrowUpRight
                             size={15}
                             aria-hidden="true"
-                            className="mb-1 text-gold-soft opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100"
+                            className="mb-1 text-gold-soft transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                           />
                         </div>
                       </div>
-                    </Link>
+                    </ShopLink>
                   </motion.div>
                 ))}
               </div>
@@ -897,80 +874,31 @@ function ShopHome() {
       case "flashSale":
         return null;
 
-      case "trending":
-        const trendingCuration = layout?.trending || {};
-        let trendingProductsList = [];
-        if (trendingCuration.autoMode) {
-          trendingProductsList = [...products].sort((a, b) => {
-            const scoreA = (state.productViews[a.id] ?? 0) + (state.productCartAdditions[a.id] ?? 0) * 3 + (state.productPurchases[a.id] ?? 0) * 5;
-            const scoreB = (state.productViews[b.id] ?? 0) + (state.productCartAdditions[b.id] ?? 0) * 3 + (state.productPurchases[b.id] ?? 0) * 5;
-            return scoreB - scoreA;
-          }).slice(0, 3);
-        } else {
-          trendingProductsList = products.filter(p => (trendingCuration.manualProducts || []).includes(p.id));
-        }
-
-        if (trendingProductsList.length === 0) {
-          trendingProductsList = products.slice(0, 4);
-        }
-
+      case "trending": {
+        const config = layout?.trending || {};
+        const chosen = config.autoMode
+          ? rankByDemand(products, state)
+          : products.filter((p) => (config.manualProducts || []).includes(p.id));
+        const row = (chosen.length > 0 ? chosen : products).slice(0, config.autoMode ? ROW_SIZE : undefined);
+        if (row.length === 0) return null;
         return (
-          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">
-            <FadeUp>
-              <div className="flex justify-between items-end border-b border-border-subtle pb-4">
-                <div>
-                  <p className="editorial-eyebrow text-accent">Trending Curation</p>
-                  <h2 className="font-serif text-3xl mt-1">High-Fidelity Statements</h2>
-                </div>
-              </div>
-            </FadeUp>
-
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start">
-              {trendingProductsList.map(p => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={state.shopWishlist[state.user?.id || ""]}
-                />
-              ))}
-            </div>
+          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
+            <SectionHeading eyebrow="Trending curation" title="High-Fidelity Statements" action={{ label: "View all", href: "/trending" }} />
+            <ProductRow products={row} viewAll={getViewAll("See what's trending", "/trending", row)} />
           </section>
         );
+      }
 
-      case "newArrivals":
-        const naConfig = layout.newArrival || layout.newArrivals || { productCount: 3, layoutStyle: "grid" };
-        let naProducts = products.slice(0, naConfig.productCount || 3);
-
+      case "newArrivals": {
+        const row = newArrivalProducts;
+        if (row.length === 0) return null;
         return (
-          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">
-            <FadeUp>
-              <div className="flex justify-between items-end border-b border-border-subtle pb-4">
-                <div>
-                  <p className="editorial-eyebrow text-accent">New Arrivals</p>
-                  <h2 className="font-serif text-3xl mt-1">Season Statement Curation</h2>
-                </div>
-                <Link to="/categories" className="text-xs uppercase tracking-widest font-semibold hover:text-accent flex items-center gap-1.5 transition-colors">
-                  View All <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </FadeUp>
-
-            <div className={naConfig.layoutStyle === "carousel" ? "grid grid-cols-2 gap-3 md:flex md:gap-8 md:overflow-x-auto md:pb-4 scrollbar-thin items-start" : "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start"}>
-              {naProducts.map(p => (
-                <div key={p.id} className={naConfig.layoutStyle === "carousel" ? "w-full md:w-80 md:shrink-0" : "w-full"}>
-                  <ProductCard
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={state.shopWishlist[state.user?.id || ""]}
-                  />
-                </div>
-              ))}
-            </div>
+          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
+            <SectionHeading eyebrow="New arrivals" title="Season Statement Curation" action={{ label: "View all", href: "/new-arrivals" }} />
+            <ProductRow products={row} viewAll={getViewAll("All new arrivals", "/new-arrivals", row)} />
           </section>
         );
+      }
 
       case "campaign":
         const camp = layout.campaign;
@@ -992,148 +920,93 @@ function ShopHome() {
                 <div className="absolute inset-0 p-8 md:p-12 flex flex-col justify-center space-y-4 max-w-xl">
                   <span className="text-[10px] uppercase tracking-[0.2em] text-accent font-bold">Editorial Fashion Campaign</span>
                   <h3 className="font-serif text-3xl md:text-4xl text-white leading-tight">{camp.heading}</h3>
-                  <Link
-                    to={camp.redirectUrl || "/categories"}
-                    className="liquid-glass-btn bg-white text-zinc-950 font-bold px-6 py-2.5 text-[10px] uppercase tracking-widest hover:bg-neutral-200 transition-all rounded-full w-fit"
-                  >
+                  <ShopLink href={camp.redirectUrl || "/categories"} className="gold-btn w-fit">
                     {camp.ctaText || "Explore Curation"}
-                  </Link>
+                  </ShopLink>
                 </div>
               </div>
             </FadeUp>
           </section>
         );
 
-      case "collections":
-        const colData = layout.collections;
-        const colProducts = products.slice(0, 3); // Fallback subset
-        const collectionTitle = colData.title || colData.collectionId || "Premium Collection";
-        return (
-          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">
-            <FadeUp>
-              <div className="relative aspect-[16/10] lg:aspect-[3/1] min-h-[160px] sm:min-h-[220px] rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-xl">
-                <img
-                  src={colData.coverImage}
-                  className="absolute inset-0 w-full h-full object-cover opacity-60"
-                  alt={collectionTitle}
-                  style={{
-                    objectPosition: `${colData.focalX ?? 50}% ${colData.focalY ?? 50}%`,
-                    transform: (colData.scale && colData.scale > 1) ? `scale(${colData.scale})` : undefined,
-                    transformOrigin: `${colData.focalX ?? 50}% ${colData.focalY ?? 50}%`,
-                  }}
-                />
-                <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px] flex items-center justify-center">
-                  <h2 className="font-serif text-3xl md:text-5xl italic tracking-widest text-white uppercase font-bold">{collectionTitle}</h2>
-                </div>
-              </div>
-            </FadeUp>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start">
-              {colProducts.map(p => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={state.shopWishlist[state.user?.id || ""]}
-                />
-              ))}
-            </div>
-          </section>
+      case "collections": {
+        const config = layout.collections;
+        const title = config.title || config.collectionId || "Premium Collection";
+        const collection = (state.buckets || []).find(
+          (b) => !b.hidden && [b.id, b.name.toLowerCase()].includes(String(title).toLowerCase()),
         );
-
-      case "bestSellers":
-        const bsConfig = layout?.bestSellers || {};
-        let bsProducts = [];
-        if (bsConfig.autoMode) {
-          bsProducts = products.slice(1, 4); // Simulated best sellers
-        } else {
-          bsProducts = products.filter(p => (bsConfig.manualProducts || []).includes(p.id));
-        }
-
-        if (bsProducts.length === 0) {
-          bsProducts = products.slice(1, 5);
-        }
-
-        return (
-          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">
-            <FadeUp>
-              <div className="border-b border-border-subtle pb-4">
-                <p className="editorial-eyebrow text-accent">Best Sellers</p>
-                <h2 className="font-serif text-3xl mt-1">Most Coveted Curation</h2>
-              </div>
-            </FadeUp>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start">
-              {bsProducts.map(p => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={state.shopWishlist[state.user?.id || ""]}
-                />
-              ))}
-            </div>
-          </section>
-        );
-
-      case "limitedStock":
-        const lim = layout.limitedStock;
-        const limProducts = products.filter(p => {
-          const totalStock = p.stockPerSize ? Object.values(p.stockPerSize).reduce((a, b) => a + b, 0) : 0;
-          return totalStock > 0 && totalStock <= (lim.threshold || 5);
-        }).slice(0, 3);
-        
-        if (limProducts.length === 0) return null;
-
+        const href = collection
+          ? `/collections/${getCollectionSlug(collection, state.buckets)}`
+          : "/collections";
+        // Without a matching collection, show pieces the new arrivals row has not already shown.
+        const unseen = products.filter((p) => !newArrivalProducts.includes(p));
+        const row = collection
+          ? products.filter((p) => (collection.productIds || []).includes(p.id))
+          : (unseen.length > 0 ? unseen : products).slice(0, ROW_SIZE);
         return (
           <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
             <FadeUp>
-              <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-3xl text-center">
-                <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-amber-400">High Conversion Alert</p>
-                <h3 className="font-serif text-lg mt-1">Couture Pieces Selling Fast</h3>
-              </div>
-            </FadeUp>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start">
-              {limProducts.map(p => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={state.shopWishlist[state.user?.id || ""]}
-                  stockWarningText={`Only ${Object.values(p.stockPerSize || {}).reduce((a, b) => a + b, 0)} left`}
+              <ShopLink href={href} className="group relative block aspect-[16/10] lg:aspect-[3/1] min-h-[160px] sm:min-h-[220px] rounded-3xl overflow-hidden bg-zinc-950 border border-white/10 shadow-xl">
+                <img
+                  src={config.coverImage}
+                  loading="lazy"
+                  className="absolute inset-0 w-full h-full object-cover opacity-70 transition-[scale] duration-1000 ease-out group-hover:scale-105"
+                  alt=""
+                  style={{
+                    objectPosition: `${config.focalX ?? 50}% ${config.focalY ?? 50}%`,
+                    transform: config.scale > 1 ? `scale(${config.scale})` : undefined,
+                    transformOrigin: `${config.focalX ?? 50}% ${config.focalY ?? 50}%`,
+                  }}
                 />
-              ))}
-            </div>
+                <span className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/40 px-4 text-center">
+                  <h2 className="font-serif text-3xl md:text-5xl text-white">{title}</h2>
+                  <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-gold-soft">
+                    Explore <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                  </span>
+                </span>
+              </ShopLink>
+            </FadeUp>
+            <ProductRow products={row} viewAll={getViewAll("Explore collections", href, row)} />
           </section>
         );
+      }
 
-      case "influencerPicks":
-        const inf = layout?.influencerPicks || {};
-        const infProducts = products.filter(p => (inf.products || []).includes(p.id));
-        if (infProducts.length === 0) return null;
-
+      case "bestSellers": {
+        const config = layout?.bestSellers || {};
+        const manual = products.filter((p) => (config.manualProducts || []).includes(p.id));
+        const row = config.autoMode || manual.length === 0 ? rankBySales(products, state).slice(0, ROW_SIZE) : manual;
+        if (row.length === 0) return null;
         return (
-          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">
-            <FadeUp>
-              <div className="border-b border-border-subtle pb-4">
-                <p className="editorial-eyebrow text-accent">Influencer Picks</p>
-                <h2 className="font-serif text-3xl mt-1">Editor's & Stylist Favorites</h2>
-              </div>
-            </FadeUp>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start">
-              {infProducts.map(p => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={state.shopWishlist[state.user?.id || ""]}
-                />
-              ))}
-            </div>
+          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
+            <SectionHeading eyebrow="Best sellers" title="Most Coveted Curation" />
+            <ProductRow products={row} viewAll={getViewAll("Browse everything", "/categories", row)} />
           </section>
         );
+      }
+
+      case "limitedStock": {
+        const threshold = layout.limitedStock?.threshold || 5;
+        const unitsLeft = (p: (typeof products)[number]) => getSizeStock(p).reduce((sum, { units }) => sum + units, 0);
+        const row = products.filter((p) => unitsLeft(p) > 0 && unitsLeft(p) <= threshold).slice(0, ROW_SIZE);
+        if (row.length === 0) return null;
+        return (
+          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
+            <SectionHeading eyebrow="Last pieces" title="Almost Gone" />
+            <ProductRow products={row} getStockWarning={(p) => `Only ${unitsLeft(p)} left`} />
+          </section>
+        );
+      }
+
+      case "influencerPicks": {
+        const row = products.filter((p) => (layout?.influencerPicks?.products || []).includes(p.id));
+        if (row.length === 0) return null;
+        return (
+          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
+            <SectionHeading eyebrow="Stylist picks" title="Editor's & Stylist Favorites" />
+            <ProductRow products={row} viewAll={getViewAll("Browse everything", "/categories", row)} />
+          </section>
+        );
+      }
 
       case "reviews":
         const featuredIds = layout?.reviews?.featuredReviewIds || [];
@@ -1154,7 +1027,15 @@ function ShopHome() {
                 <h2 className="font-serif text-3xl mt-1">What Our Collectors Say</h2>
               </div>
             </FadeUp>
-            <ReviewsAutoScrollCarousel reviews={selectedRevs} products={products} />
+            {selectedRevs.length < MIN_CAROUSEL_REVIEWS ? (
+              <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-5">
+                {selectedRevs.map((review) => (
+                  <ReviewCard key={review.id} review={review} product={products.find((p) => p.id === review.productId)} />
+                ))}
+              </div>
+            ) : (
+              <ReviewsAutoScrollCarousel reviews={selectedRevs} products={products} />
+            )}
           </section>
         );
 
@@ -1169,29 +1050,9 @@ function ShopHome() {
         if (recentProducts.length === 0) return null;
 
         return (
-          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-8">
-            <FadeUp>
-              <div className="flex justify-between items-end border-b border-border-subtle pb-4">
-                <div>
-                  <p className="editorial-eyebrow text-accent">Personalized For You</p>
-                  <h2 className="font-serif text-3xl mt-1">Recently Viewed</h2>
-                </div>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-mono">
-                  {recentProducts.length} {recentProducts.length === 1 ? "Item" : "Items"} Viewed
-                </span>
-              </div>
-            </FadeUp>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 md:gap-5 items-start">
-              {recentProducts.map((p) => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={state.shopWishlist[state.user?.id || ""]}
-                />
-              ))}
-            </div>
+          <section key={sectionId} className="max-w-7xl mx-auto px-3 sm:px-5 space-y-6">
+            <SectionHeading eyebrow="Personalized for you" title="Recently Viewed" />
+            <ProductRow products={recentProducts} viewAll={getViewAll("Keep exploring", "/categories", recentProducts)} />
           </section>
         );
 
@@ -1233,7 +1094,7 @@ function ShopHome() {
                     Maison ReeVibes
                   </p>
                   <p className="mt-1 text-[11px] leading-snug text-ink">
-                    Every seam placed by hand, every fabric traced to origin.
+                    Chosen piece by piece, for the way you dress.
                   </p>
                 </motion.figure>
               </motion.div>
@@ -1257,9 +1118,9 @@ function ShopHome() {
                 
                 <dl className="grid grid-cols-3 gap-3 pt-2">
                   {[
-                    { value: "2026", label: "Maison founded" },
-                    { value: "42", label: "Ateliers worldwide" },
-                    { value: "100%", label: "Ethically sourced" },
+                    { value: String(products.length), label: products.length === 1 ? "Piece in store" : "Pieces in store" },
+                    { value: String(new Set(products.map((p) => p.house).filter(Boolean)).size), label: "Design houses" },
+                    { value: "7 days", label: "To return" },
                   ].map((s) => (
                     <div
                       key={s.label}
@@ -1274,11 +1135,9 @@ function ShopHome() {
                 </dl>
 
                 <div className="pt-4">
-                  <Link to={storyLink}>
-                    <MagneticButton variant="glass">
-                      {storyBtnText} <ArrowRight size={14} aria-hidden="true" />
-                    </MagneticButton>
-                  </Link>
+                  <ShopLink href={storyLink} className="outline-btn">
+                    {storyBtnText} <ArrowRight size={14} aria-hidden="true" />
+                  </ShopLink>
                 </div>
               </motion.div>
             </div>
@@ -1287,84 +1146,6 @@ function ShopHome() {
 
       case "newsletter":
         return null;
-        const news = layout.newsletter;
-        return (
-          <section key={sectionId} id="newsletter" aria-labelledby="newsletter-heading" className="relative py-16 md:py-20">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[22rem] w-[44rem] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold/[0.08] blur-[110px]"
-            />
-            <div className="section-shell max-w-3xl">
-              <motion.div
-                initial={{ opacity: 0, y: 34, filter: "blur(8px)" }}
-                whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                viewport={{ once: true, margin: "-80px" }}
-                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <div className="glass glass-strong rounded-3xl p-8 text-center sm:p-12 border border-white/10 shadow-[var(--glass-shadow)]">
-                  <span
-                    aria-hidden="true"
-                    className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-gold/10 text-gold shadow-[var(--gold-glow)]"
-                  >
-                    <Mail size={22} strokeWidth={1.6} />
-                  </span>
-                  <h2
-                    id="newsletter-heading"
-                    className="text-balance text-2xl text-ink sm:text-3xl font-serif"
-                  >
-                    {news.heading || "Join the Private List"}
-                  </h2>
-                  <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-muted">
-                    {news.subheading || "Seasonal previews, atelier stories, and first access to the Flash Édit — a few beautiful letters a year."}
-                  </p>
-
-                  <AnimatePresence mode="wait">
-                    {newsletterSent ? (
-                      <motion.p
-                        key="done"
-                        initial={{ opacity: 0, scale: 0.92 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="mx-auto mt-7 flex max-w-md items-center justify-center gap-2 rounded-full border border-gold/30 bg-gold/10 py-3.5 text-sm text-gold"
-                        role="status"
-                      >
-                        ✓ Congratulations! Your ₹{news.rewardAmount} Coupon code [FESTIVE{news.rewardAmount}] has been sent to your email.
-                      </motion.p>
-                    ) : (
-                      <motion.form
-                        key="form"
-                        exit={{ opacity: 0, scale: 0.96 }}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (emailInput.trim()) setNewsletterSent(true);
-                        }}
-                        noValidate
-                        className="mx-auto mt-7 max-w-md"
-                      >
-                        <div className="flex flex-col gap-3 sm:flex-row">
-                          <label htmlFor="newsletter-email" className="sr-only">
-                            Email address
-                          </label>
-                          <input
-                            id="newsletter-email"
-                            type="email"
-                            required
-                            placeholder="your@email.com"
-                            value={emailInput}
-                            onChange={(e) => setEmailInput(e.target.value)}
-                            className="glass min-h-[48px] flex-1 rounded-full border-[var(--glass-border)] bg-transparent px-6 text-sm text-ink placeholder:text-ink-muted/50 focus:border-gold/50 focus:outline-none text-foreground"
-                          />
-                          <MagneticButton variant="gold" type="submit">
-                            Send Credits
-                          </MagneticButton>
-                        </div>
-                      </motion.form>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </motion.div>
-            </div>
-          </section>
-        );
 
       default:
         if (sectionId.startsWith("banner-") || sectionId.startsWith("subbanner-")) {
@@ -1393,17 +1174,7 @@ function ShopHome() {
                 </div>
               </FadeUp>
 
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-start">
-                {bucketProducts.map(p => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={state.shopWishlist[state.user?.id || ""]}
-                  />
-                ))}
-              </div>
+              <ProductRow products={bucketProducts} />
             </section>
           );
         } else if (sectionId.startsWith("section-")) {
@@ -1461,7 +1232,7 @@ function ShopHome() {
               {/* Render Individual Products */}
               {sectionProducts.length > 0 && (
                 <div className="space-y-6 relative">
-                  <h3 className="font-serif text-xl text-foreground/80 border-l-2 border-emerald-400 pl-3">Featured Curation</h3>
+                  <h3 className="font-serif text-xl text-foreground/80 border-l-2 border-accent pl-3">Featured Curation</h3>
                   <ProductCarouselWrapper itemsCount={sectionProducts.length}>
                     {sectionProducts.map((p: any) => (
                       <div key={p.id} className="w-full md:w-[280px] md:shrink-0 md:snap-start">
@@ -1567,8 +1338,8 @@ function RotatableBanner({ banner, sectionId }: { banner: any; sectionId: string
     <section key={sectionId} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 relative">
       <FadeUp>
         <div className="relative aspect-[16/10] lg:aspect-[21/9] min-h-[180px] sm:min-h-[260px] overflow-hidden bg-zinc-950 group rounded-3xl border border-border-subtle">
-          <Link
-            to={currentSlide.redirectUrl || "/shop"}
+          <ShopLink
+            href={currentSlide.redirectUrl}
             className="absolute inset-0 block w-full h-full z-20"
           >
             {isVideo ? (
@@ -1602,7 +1373,7 @@ function RotatableBanner({ banner, sectionId }: { banner: any; sectionId: string
                 {currentSlide.buttonText || "Discover Collection"} &rarr;
               </span>
             </div>
-          </Link>
+          </ShopLink>
 
           {/* Slider Dots */}
           {slides.length > 1 && (

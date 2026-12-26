@@ -2,7 +2,8 @@ import { searchPagePath } from "@/lib/clean-urls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, ArrowRight } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { getProductPricing } from "@/lib/product-pricing";
 import { getProductSlug } from "@/lib/slug";
 
 interface SearchOverlayProps {
@@ -13,6 +14,7 @@ interface SearchOverlayProps {
 
 export default function SearchOverlay({ isOpen, onClose, products }: SearchOverlayProps) {
   const [query, setQuery] = useState("");
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const results = useMemo(() => {
@@ -44,14 +46,8 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
     e.preventDefault();
     if (query.trim()) {
       onClose();
-      window.open(searchPagePath(query), '_blank');
+      router.history.push(searchPagePath(query));
     }
-  };
-
-  const ensureRupees = (val: any) => {
-    if (val === undefined || val === null) return "";
-    const clean = String(val).trim();
-    return clean.startsWith("₹") ? clean : `₹${clean}`;
   };
 
   return (
@@ -120,7 +116,7 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm text-ink truncate font-medium">{p.name}</span>
                         <span className="block text-xs text-gold font-bold">
-                          {ensureRupees(p.price)}
+                          {getProductPricing(p).price}
                         </span>
                       </span>
                       <ArrowRight

@@ -7,13 +7,13 @@ Every time changes are committed and need to be pushed to remote repositories, f
    `https://github.com/SreeConnect360/Scratch-shop.git`
 
 2. **Backend Dedicated Repository**:
-   Push *only* the `reevibes-backend-render` folder to the dedicated backend repository:
+   Push *only* the contents of the `backend/` folder, and only when it changed, to the root of:
    `https://github.com/SreeConnect360/Scratch-Render`
 
-   **Subtree Execution Flow**:
-   - Create a temporary subtree split branch:
-     `git subtree split --prefix=reevibes-backend-render -b temp-backend-branch`
-   - Force push the split branch to the backend remote:
-     `git push https://github.com/SreeConnect360/Scratch-Render temp-backend-branch:main -f`
-   - Clean up the local temporary branch:
-     `git branch -D temp-backend-branch`
+   **Flow** (never force push; Render deploys from this repository):
+   - Fetch its `main` and check that its files match the last pushed `backend/` folder.
+   - Create one commit on top of it: `git commit-tree HEAD:backend -p FETCH_HEAD -m "<message>"`
+   - Push that commit to `refs/heads/main`.
+
+3. **Website**:
+   Netlify is not connected to GitHub. The owner publishes it by hand from `frontend/`.

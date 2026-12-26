@@ -3,14 +3,17 @@ import { MessageCircleCode, X } from "lucide-react";
 import AssistantWindow from "./AssistantWindow";
 import "./assistant.css";
 
-export default function AssistantLauncher() {
+export default function AssistantLauncher({ isRaised = false }: { isRaised?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
       {/* Floating Perfect Circle Launcher */}
-      <div
-        className="ai-assistant-launcher"
+      <button
+        type="button"
+        aria-label={isOpen ? "Close styling concierge" : "Open styling concierge"}
+        aria-expanded={isOpen}
+        className={`ai-assistant-launcher ${isRaised ? "is-raised" : ""}`}
         onClick={() => setIsOpen(!isOpen)}
         title="Open Styling Concierge"
       >
@@ -21,7 +24,7 @@ export default function AssistantLauncher() {
         ) : (
           <MessageCircleCode className="w-6 h-6 text-accent" />
         )}
-      </div>
+      </button>
 
       {/* Floating Chat Assistant Panel */}
       <AssistantWindow isOpen={isOpen} onClose={() => setIsOpen(false)} />

@@ -1,31 +1,30 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
-import { usePortal } from "@/lib/portal-state";
-import { useTheme } from "@/hooks/use-theme";
-import { BrandLogo } from "@/components/theme/ThemeToggle";
-import { ArrowLeft, Crown, Mail, Lock, CheckCircle2, ShieldCheck, X, AlertCircle, User as UserIcon, ShieldAlert, Clock, Eye, EyeOff } from "lucide-react";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useGoogleLogin } from "@react-oauth/google";
+import { CheckCircle2, Lock, Mail, User as UserIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AuthField, FormProblem, GoogleButton, PasswordField } from "@/components/auth/AuthFields";
+import { AuthShell } from "@/components/auth/AuthShell";
+import { EmailCodeDialog } from "@/components/auth/EmailCodeDialog";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
-import { getPasswordError, PASSWORD_MAX_LENGTH } from "@/lib/password-rules";
 import { createAccount, sendEmailCode, signInWithGoogle, verifyEmailCode } from "@/lib/auth-session";
+import { getPasswordError, PASSWORD_MAX_LENGTH } from "@/lib/password-rules";
+import { usePortal } from "@/lib/portal-state";
+import { getReturnPath } from "@/lib/return-path";
 
 export const Route = createFileRoute("/_shop/register")({
-  head: () => ({ meta: [{ title: "Shop Register — ReeVibes" }] }),
+  head: () => ({ meta: [{ title: "Create Account — ReeVibes" }] }),
   component: ShopRegisterPage,
 });
 
 function ShopRegisterPage() {
   const { startSession } = usePortal();
-  const navigate = useNavigate();
-  const { theme } = useTheme();
+  const router = useRouter();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [verification, setVerification] = useState<{ email: string; token: string } | null>(null);
   const emailVerified = verification !== null && verification.email === email;
   
@@ -38,20 +37,12 @@ function ShopRegisterPage() {
   const [otpMessage, setOtpMessage] = useState("");
   const [resendCountdown, setResendCountdown] = useState(0);
 
-  const [showFloatingWarning, setShowFloatingWarning] = useState(false);
+  const [emailProblem, setEmailProblem] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const closeOtpModal = useCallback(() => setShowOtpModal(false), []);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  // Auto-hide warning alert after 3 seconds
-  useEffect(() => {
-    if (showFloatingWarning) {
-      const timer = setTimeout(() => {
-        setShowFloatingWarning(false);
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [showFloatingWarning]);
-
   // Resend Countdown Timer
   useEffect(() => {
     if (resendCountdown > 0) {
@@ -64,11 +55,12 @@ function ShopRegisterPage() {
 
   const handleVerifyClick = async () => {
     if (!email || !email.includes("@")) {
-      toast.error("Please enter a valid email address first.");
+      setEmailProblem("Enter a valid email address first.");
       return;
     }
 
     setError(null);
+    setEmailProblem(null);
     setIsSendingOtp(true);
     try {
       await sendEmailCode(email, "SIGNUP");
@@ -77,7 +69,7 @@ function ShopRegisterPage() {
       setOtpMessage("");
       setShowOtpModal(true);
       setResendCountdown(30);
-      toast.success("OTP sent to your email!");
+      toast.success("Code sent to your email.");
     } catch (err: any) {
       setError(err.message);
       toast.error(err.message);
@@ -94,7 +86,7 @@ function ShopRegisterPage() {
     try {
       await sendEmailCode(email, "SIGNUP");
       setResendCountdown(30);
-      toast.success("OTP resent successfully!");
+      toast.success("New code sent.");
     } catch (err: any) {
       setOtpStatus("invalid");
       setOtpMessage(err.message);
@@ -107,7 +99,7 @@ function ShopRegisterPage() {
   const handleOtpVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.length !== 6 || isNaN(Number(otp))) {
-      toast.error("Please enter a valid 6-digit OTP.");
+      toast.error("Enter the 6-digit code.");
       return;
     }
     setIsVerifyingOtp(true);
@@ -134,15 +126,17 @@ function ShopRegisterPage() {
       return;
     }
     if (!verification || !emailVerified) {
-      setShowFloatingWarning(true);
+      setEmailProblem("Verify your email to create the account.");
       return;
     }
     const passwordError = getPasswordError(password, confirmPassword);
     if (passwordError) {
-      toast.error(passwordError);
+      setError(passwordError);
       return;
     }
 
+    setError(null);
+    setIsCreating(true);
     try {
       await startSession(
         await createAccount({ name: fullName, email, password, verificationToken: verification.token }),
@@ -150,8 +144,9 @@ function ShopRegisterPage() {
       setSuccess(true);
       toast.success("Account registered successfully!");
     } catch (err: any) {
-      toast.error(err.message);
       setError(err.message);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -163,7 +158,7 @@ function ShopRegisterPage() {
         const session = await signInWithGoogle(access_token);
         await startSession(session);
         toast.success(`Welcome, ${session.user.firstName}! Signed in with Google.`);
-        navigate({ to: "/" });
+        router.history.push(getReturnPath());
       } catch (err) {
         const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
         setError(message);
@@ -176,302 +171,127 @@ function ShopRegisterPage() {
     onNonOAuthError: () => setError("The Google sign-in window was closed or blocked."),
   });
 
+  if (success) {
+    return (
+      <AuthShell title="You're in" intro="Your account is ready. We've sent a welcome email." back={null}>
+        <CheckCircle2 className="h-14 w-14 text-gold animate-in zoom-in-90 fade-in duration-300" strokeWidth={1.4} />
+        <button type="button" onClick={() => router.history.push(getReturnPath())} className="gold-btn w-full">
+          Continue shopping
+        </button>
+      </AuthShell>
+    );
+  }
+
+  const passwordsDiffer = confirmPassword.length > 0 && password !== confirmPassword;
+
   return (
-    <div className={`min-h-screen flex flex-col justify-center items-center px-4 py-12 transition-colors duration-300 relative ${
-      theme === "light" ? "bg-zinc-50 text-zinc-950" : "bg-zinc-950 text-zinc-50"
-    }`}>
-      {/* Background Ambience */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-accent/10 rounded-full blur-[120px] pointer-events-none" />
-
-      {/* Floating Verification Warning Popup */}
-      {showFloatingWarning && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className="liquid-glass border border-rose-500/30 bg-rose-950/20 backdrop-blur-md px-6 py-3.5 rounded-full flex items-center gap-2.5 shadow-2xl text-xs font-semibold uppercase tracking-wider text-rose-400">
-            <AlertCircle className="w-4 h-4 text-rose-400 animate-pulse" />
-            Please verify your email address first!
-          </div>
-        </div>
-      )}
-
-      {/* OTP Verification Popup Modal */}
+    <AuthShell
+      title="Create account"
+      intro="Save pieces you love, track orders and check out faster."
+      back={{ to: "/", label: "Back to shop" }}
+    >
       {showOtpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="liquid-glass border border-white/20 p-6 md:p-8 max-w-sm w-full rounded-3xl shadow-2xl space-y-6 animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-accent" />
-                <h3 className="font-serif text-lg font-bold">Verify Your Email</h3>
-              </div>
-              <button onClick={() => setShowOtpModal(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-4.5 h-4.5" />
-              </button>
-            </div>
-            
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              We've sent a 6-digit verification code to <span className="font-semibold text-foreground">{email}</span>.
-            </p>
-
-            {/* OTP Status Messages */}
-            {otpStatus === "success" && (
-              <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold uppercase tracking-wide justify-center py-1">
-                <CheckCircle2 className="w-4 h-4" /> ✔ Verified
-              </div>
-            )}
-            {otpStatus === "invalid" && (
-              <div className="flex items-center gap-2 text-rose-400 text-xs font-semibold uppercase tracking-wide justify-center py-1">
-                <ShieldAlert className="w-4 h-4" /> ❌ Invalid OTP
-              </div>
-            )}
-            {otpStatus === "expired" && (
-              <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold uppercase tracking-wide justify-center py-1">
-                <Clock className="w-4 h-4" /> ⏰ OTP Expired
-              </div>
-            )}
-
-            {otpMessage && otpStatus !== "success" && (
-              <p className="text-[10px] text-center text-rose-400 font-medium">{otpMessage}</p>
-            )}
-
-            <form onSubmit={handleOtpVerify} className="space-y-5">
-              <input
-                type="text"
-                maxLength={6}
-                placeholder="000000"
-                value={otp}
-                disabled={otpStatus === "success" || isVerifyingOtp}
-                onChange={e => setOtp(e.target.value.replace(/\D/g, ""))}
-                className="w-40 bg-white/5 border border-white/10 px-4 py-3 text-center text-xl tracking-[0.4em] font-mono outline-none focus:border-accent rounded-xl text-foreground mx-auto block transition-all disabled:opacity-50"
-                required
-              />
-              
-              <div className="flex flex-col gap-2">
-                <button
-                  type="submit"
-                  disabled={otpStatus === "success" || isVerifyingOtp || otp.length !== 6}
-                  className="w-full bg-accent hover:bg-accent/90 text-white rounded-full py-2.5 text-xs font-bold uppercase tracking-widest transition-transform hover:scale-102 shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isVerifyingOtp ? "Verifying..." : "Verify Code"}
-                </button>
-
-                <div className="flex justify-between items-center text-[10px] uppercase tracking-wider text-muted-foreground mt-2 px-1">
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    disabled={resendCountdown > 0 || isSendingOtp || otpStatus === "success"}
-                    className="hover:text-accent font-bold disabled:opacity-50 disabled:hover:text-muted-foreground transition-colors"
-                  >
-                    {isSendingOtp ? "Sending..." : resendCountdown > 0 ? `Resend OTP (${resendCountdown}s)` : "Resend OTP"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowOtpModal(false)}
-                    className="hover:text-rose-400 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+        <EmailCodeDialog
+          email={email}
+          code={otp}
+          onCodeChange={setOtp}
+          isVerified={otpStatus === "success"}
+          isChecking={isVerifyingOtp}
+          isSending={isSendingOtp}
+          problem={otpMessage}
+          secondsUntilResend={resendCountdown}
+          onSubmit={handleOtpVerify}
+          onResend={handleResendOtp}
+          onClose={closeOtpModal}
+        />
       )}
 
-      <div className="w-full max-w-md space-y-8 relative z-10">
-        {/* Navigation back to shop */}
-        {!success && (
-          <div className="flex justify-start">
-            <Link to="/" className="flex items-center gap-2 text-xs uppercase tracking-widest font-bold text-muted-foreground hover:text-accent transition-colors">
-              <ArrowLeft className="w-4 h-4" /> Return to Curation
-            </Link>
-          </div>
-        )}
-
-        {/* Liquid Glass Form Card */}
-        <div className="liquid-glass border border-white/20 p-8 md:p-10 rounded-3xl shadow-2xl backdrop-blur-md space-y-6">
-          
-          {/* Header */}
-          <div className="text-center space-y-2">
-            <BrandLogo className="w-28 h-auto mx-auto" />
-            <p className="editorial-eyebrow text-accent mt-2 flex items-center justify-center gap-1">
-              <Crown className="w-3.5 h-3.5" /> Maison Membership
-            </p>
-            <h1 className="font-serif text-3xl md:text-4xl mt-3 font-semibold tracking-tight">
-              {success ? "Success!" : "Register"}
-            </h1>
-          </div>
-
-          {!success ? (
-            <>
-              {/* Single step registration form */}
-              <form onSubmit={handleRegisterSubmit} className="space-y-5">
-                <label className="block">
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1.5">
-                    <UserIcon className="w-3.5 h-3.5 text-accent" /> Full Name
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Enter your full name"
-                    value={fullName}
-                    onChange={e => setFullName(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 px-4 py-3 text-xs outline-none focus:border-accent rounded-full text-foreground mt-2 transition-all"
-                    required
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-accent" /> Email Address
-                  </span>
-                  <div className="flex gap-2 mt-2">
-                    <input
-                      type="email"
-                      placeholder="your@address.com"
-                      value={email}
-                      onChange={e => {
-                        setEmail(e.target.value);
-                      }}
-                      className="flex-1 bg-white/5 border border-white/10 px-4 py-3 text-xs outline-none focus:border-accent rounded-full text-foreground transition-all"
-                      required
-                    />
-                    {emailVerified ? (
-                      <span className="flex items-center gap-1.5 px-4 text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full font-sans">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleVerifyClick}
-                        disabled={isSendingOtp}
-                        className="bg-accent hover:bg-accent/90 text-white rounded-full px-5 text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                      >
-                        {isSendingOtp ? "Sending..." : "Verify"}
-                      </button>
-                    )}
-                  </div>
-                </label>
-
-                <div>
-                  <label className="block relative">
-                    <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-accent" /> Set Password
-                    </span>
-                    <div className="relative mt-2">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        maxLength={PASSWORD_MAX_LENGTH}
-                        className="w-full bg-white/5 border border-white/10 pl-4 pr-12 py-3 text-xs outline-none focus:border-accent rounded-full text-foreground transition-all"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </label>
-
-                  <PasswordChecklist password={password} />
-                </div>
-
-                <label className="block relative">
-                  <span className="text-[10px] uppercase tracking-widest text-muted-foreground font-bold flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-accent" /> Confirm Password
-                  </span>
-                  <div className="relative mt-2">
-                    <input
-                      type={showConfirmPassword ? "text" : "password"}
-                      placeholder="••••••••"
-                      value={confirmPassword}
-                      onChange={e => setConfirmPassword(e.target.value)}
-                      maxLength={PASSWORD_MAX_LENGTH}
-                      className="w-full bg-white/5 border border-white/10 pl-4 pr-12 py-3 text-xs outline-none focus:border-accent rounded-full text-foreground transition-all"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  {confirmPassword.length > 0 && password !== confirmPassword && (
-                    <p className="text-[11px] text-rose-400 font-medium flex items-center gap-1.5 mt-2 px-2">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" /> Passwords do not match
-                    </p>
-                  )}
-                </label>
-
-                {error && <p className="text-xs text-rose-500 font-medium text-center">{error}</p>}
-
-                <button
-                  type="submit"
-                  disabled={!emailVerified}
-                  className="w-full bg-accent hover:bg-accent/90 text-white rounded-full py-3.5 text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 shadow-md mt-6 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Create Account
-                </button>
-              </form>
-
-              {/* Divider */}
-              <div className="flex items-center my-6">
-                <div className="flex-1 h-px bg-white/10" />
-                <span className="px-4 text-[9px] uppercase tracking-widest text-muted-foreground font-mono">Or connect with</span>
-                <div className="flex-1 h-px bg-white/10" />
-              </div>
-
-              {/* Google SSO */}
+      <form onSubmit={handleRegisterSubmit} className="space-y-5">
+        <AuthField
+          label="Full name"
+          icon={UserIcon}
+          type="text"
+          name="name"
+          autoComplete="name"
+          value={fullName}
+          onChange={setFullName}
+          required
+        />
+        <AuthField
+          label="Email"
+          icon={Mail}
+          type="email"
+          name="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(value) => {
+            setEmail(value);
+            setEmailProblem(null);
+          }}
+          problem={emailProblem}
+          required
+          end={
+            emailVerified ? (
+              <span className="flex items-center gap-1.5 px-3 text-sm font-semibold text-emerald-500">
+                <CheckCircle2 className="h-4 w-4" /> Verified
+              </span>
+            ) : (
               <button
                 type="button"
-                onClick={() => { setError(null); googleLogin(); }}
-                className="w-full border border-white/10 bg-white/5 hover:bg-white/10 rounded-full py-3.5 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer text-foreground active:scale-95"
+                onClick={handleVerifyClick}
+                disabled={isSendingOtp}
+                className="h-10 cursor-pointer rounded-xl bg-gold/15 px-4 text-sm font-semibold text-gold transition-colors hover:bg-gold/25 disabled:opacity-50"
               >
-                <svg className="w-4 h-4" viewBox="0 0 24 24">
-                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
-                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                </svg>
-                Continue with Google
+                {isSendingOtp ? "Sending…" : "Verify"}
               </button>
-
-              <p className="text-[10px] text-center text-muted-foreground uppercase tracking-wider mt-4">
-                Already have an account?{" "}
-                <Link to="/login" className="text-accent hover:underline font-bold">
-                  Sign In instead
-                </Link>
-              </p>
-            </>
-          ) : (
-            /* Success State */
-            <div className="text-center space-y-6 py-4">
-              <div className="w-16 h-16 bg-accent/20 rounded-full flex items-center justify-center text-accent mx-auto">
-                <CheckCircle2 className="w-10 h-10" />
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Your curated shopper profile has been registered and verified successfully.
-                </p>
-                <p className="text-xs font-semibold text-accent">
-                  Welcome to ReeVibes! We've sent you a Welcome Email.
-                </p>
-              </div>
-              <button
-                onClick={() => navigate({ to: "/" })}
-                className="w-full bg-accent hover:bg-accent/90 text-white rounded-full py-3.5 text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 shadow-md cursor-pointer"
-              >
-                Go to Shop
-              </button>
-            </div>
-          )}
+            )
+          }
+        />
+        <div>
+          <PasswordField
+            label="Password"
+            icon={Lock}
+            name="new-password"
+            autoComplete="new-password"
+            maxLength={PASSWORD_MAX_LENGTH}
+            value={password}
+            onChange={setPassword}
+            required
+          />
+          <PasswordChecklist password={password} />
         </div>
-      </div>
-    </div>
+        <PasswordField
+          label="Confirm password"
+          icon={Lock}
+          name="confirm-password"
+          autoComplete="new-password"
+          maxLength={PASSWORD_MAX_LENGTH}
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          problem={passwordsDiffer ? "Passwords do not match" : null}
+          required
+        />
+        <FormProblem message={error} />
+        <button type="submit" disabled={isCreating} className="gold-btn w-full">
+          {isCreating ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+
+      <GoogleButton
+        isLoading={isGoogleLoading}
+        onClick={() => {
+          setError(null);
+          googleLogin();
+        }}
+      />
+
+      <p className="text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link to="/login" className="font-semibold text-accent hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

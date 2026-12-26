@@ -8,7 +8,7 @@
     "build": "node --max-old-space-size=4096 node_modules/vite/bin/vite.js build",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
-    "test": "esbuild tests/admin-shop-logic.test.ts tests/collections-rail.test.ts tests/clean-urls.test.ts --bundle --platform=node --alias:@=./src --define:import.meta.env={} --log-level=error --outdir=node_modules/.cache/reevibes-tests --out-extension:.js=.cjs && node node_modules/.cache/reevibes-tests/admin-shop-logic.test.cjs && node node_modules/.cache/reevibes-tests/collections-rail.test.cjs && node node_modules/.cache/reevibes-tests/clean-urls.test.cjs",
+    "test": "esbuild tests/admin-shop-logic.test.ts tests/collections-rail.test.ts tests/clean-urls.test.ts tests/shop-pages.test.ts --bundle --platform=node --alias:@=./src --define:import.meta.env={} --log-level=error --outdir=node_modules/.cache/reevibes-tests --out-extension:.js=.cjs && node node_modules/.cache/reevibes-tests/admin-shop-logic.test.cjs && node node_modules/.cache/reevibes-tests/collections-rail.test.cjs && node node_modules/.cache/reevibes-tests/clean-urls.test.cjs && node node_modules/.cache/reevibes-tests/shop-pages.test.cjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

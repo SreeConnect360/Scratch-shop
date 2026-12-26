@@ -36,11 +36,17 @@ import {
   Tag,
   Clock
 } from "lucide-react";
-import { ProductCard } from "@/components/public/ProductCard";
+import { ease } from "@/components/motion/Reveal";
+import { ProductRow } from "@/components/shop/ProductRow";
+import { SectionHeading } from "@/components/shop/SectionHeading";
+import { getProductRating } from "@/lib/product-rating";
+import { getSizeStock } from "@/lib/size-stock";
 import { parseProductInfoMarkup, type ProductSection, PRODUCTS, type Product } from "@/lib/data";
 import { getEligibleCouponsForProduct } from "@/lib/supabase-coupons";
 import { fetchSingleProductFromSupabase } from "@/lib/supabase-catalog";
 import { slugify, getProductSlug, matchesProductIdentifier } from "@/lib/slug";
+
+const LOW_STOCK = 5;
 
 function CouponExpiryBadge({ expiryDate }: { expiryDate?: string }) {
   const [timeLeft, setTimeLeft] = useState<{ text: string; isLive: boolean }>({ text: "", isLive: false });
@@ -229,7 +235,7 @@ function renderLine(line: string) {
 
   return (
     <div key={trimmed} className="py-1 text-xs sm:text-sm text-foreground/80 leading-relaxed flex items-start gap-2">
-      <span className="text-[#D4AF37] mt-1">•</span>
+      <span className="text-accent mt-1">•</span>
       <span>{trimmed}</span>
     </div>
   );
@@ -354,9 +360,10 @@ function ProductDetail() {
   const [isCopied, setIsCopied] = useState(false);
   const [isDescExpanded, setIsDescExpanded] = useState(false);
 
-  // Size details & stocks
-  const availableSizes = product?.sizes || ["S", "M", "L", "XL"];
-  const stockPerSize = (product as any)?.stockPerSize || { S: 12, M: 5, L: 10, XL: 4 };
+  // Sizes come with the units recorded in the admin, the same numbers checkout verifies.
+  const sizeStock = getSizeStock(product);
+  const availableSizes = sizeStock.map(({ size }) => size);
+  const stockPerSize = Object.fromEntries(sizeStock.map(({ size, units }) => [size, units]));
 
   const displaySections = useMemo(
     () => getProductDisplaySections(product),
@@ -379,7 +386,10 @@ function ProductDetail() {
     );
   };
 
-  const [selectedSize, setSelectedSize] = useState<string>(() => availableSizes[0] || "S");
+  const [chosenSize, setSelectedSize] = useState("");
+  // Until someone picks a size, the first one that can be bought is selected.
+  const selectedSize =
+    (stockPerSize[chosenSize] > 0 && chosenSize) || sizeStock.find(({ units }) => units > 0)?.size || "";
   const [quantity, setQuantity] = useState(1);
   const [isMultiSizeMode, setIsMultiSizeMode] = useState(false);
   const [multiSizeQuantities, setMultiSizeQuantities] = useState<Record<string, number>>({});
@@ -488,11 +498,11 @@ function ProductDetail() {
     return (
       <div className={cn("min-h-[85vh] flex flex-col items-center justify-center p-6 text-center space-y-6 transition-colors duration-300", isDark ? "bg-[#0A0A0A] text-white" : "bg-[#F9FAFB] text-slate-900")}>
         <div className="relative flex items-center justify-center">
-          <div className="w-20 h-20 rounded-full border-2 border-[#D4AF37]/20 border-t-[#D4AF37] animate-spin" />
-          <ShoppingBag className="w-8 h-8 text-[#D4AF37] absolute" />
+          <div className="w-20 h-20 rounded-full border-2 border-accent/20 border-t-accent animate-spin" />
+          <ShoppingBag className="w-8 h-8 text-accent absolute" />
         </div>
         <div className="space-y-2 max-w-sm">
-          <span className="text-[10px] uppercase font-mono font-bold tracking-[0.3em] text-[#D4AF37]">
+          <span className="text-[10px] uppercase font-mono font-bold tracking-[0.3em] text-accent">
             ReeVibes Atelier
           </span>
           <h2 className="font-serif text-2xl font-bold text-foreground">
@@ -515,7 +525,7 @@ function ProductDetail() {
         </p>
         <Link
           to="/"
-          className="mt-6 border border-[#D4AF37] text-[#D4AF37] px-6 py-2.5 text-xs font-bold uppercase tracking-widest hover:bg-[#D4AF37] hover:text-black transition-all rounded-full"
+          className="mt-6 border border-accent text-accent px-6 py-2.5 text-xs font-bold uppercase tracking-widest hover:bg-accent hover:text-black transition-all rounded-full"
         >
           Return to Shop
         </Link>
@@ -536,7 +546,7 @@ function ProductDetail() {
       const numeric = Number(String(product.price).replace(/[^0-9]/g, ""));
       if (!isNaN(numeric)) {
         const discounted = Math.round(numeric * (1 - pct / 100));
-        finalPrice = `₹${discounted.toLocaleString()}`;
+        finalPrice = `₹${discounted.toLocaleString("en-IN")}`;
         origPrice = product.price;
       }
     } catch {
@@ -552,17 +562,16 @@ function ProductDetail() {
         if (appliedCoupon.type === "percentage") {
           const couponDiscount = Math.round(baseNum * (Number(appliedCoupon.discount) / 100));
           origPrice = origPrice || finalPrice;
-          finalPrice = `₹${Math.max(0, baseNum - couponDiscount).toLocaleString()}`;
+          finalPrice = `₹${Math.max(0, baseNum - couponDiscount).toLocaleString("en-IN")}`;
         } else if (appliedCoupon.type === "fixed") {
           const couponDiscount = Math.min(baseNum, Number(appliedCoupon.discount));
           origPrice = origPrice || finalPrice;
-          finalPrice = `₹${Math.max(0, baseNum - couponDiscount).toLocaleString()}`;
+          finalPrice = `₹${Math.max(0, baseNum - couponDiscount).toLocaleString("en-IN")}`;
         }
       }
     } catch { /* ignore */ }
   }
 
-  const hasDiscount = !!(pct || product.originalPrice || (appliedCoupon && appliedCoupon.type !== "wallet"));
 
   const ensureRupees = (val: any) => {
     if (val === undefined || val === null) return "";
@@ -580,55 +589,29 @@ function ProductDetail() {
     const finalNum = Number(String(finalPrice).replace(/[^0-9]/g, ""));
     if (origNum && finalNum && origNum > finalNum) {
       displayPct = Math.round(((origNum - finalNum) / origNum) * 100);
-      saveAmount = `₹${(origNum - finalNum).toLocaleString()}`;
+      saveAmount = `₹${(origNum - finalNum).toLocaleString("en-IN")}`;
     }
   } catch {}
 
+  const hasDiscount = saveAmount !== "";
+
   // Total stock calculated
-  const currentSizeStock = stockPerSize[selectedSize] ?? 8;
-  const totalStock = Object.values(stockPerSize).reduce((acc: number, cur: any) => acc + (Number(cur) || 0), 0);
+  const currentSizeStock = stockPerSize[selectedSize] ?? 0;
+  const totalStock = sizeStock.reduce((sum, { units }) => sum + units, 0);
+  const soldOut = totalStock === 0;
 
   // Reviews & Rating overrides with additive calculation
   const reviews = state.productReviews[product.id] || [];
   const approvedReviews = reviews.filter((r) => r.status === "Approved");
 
-  const hasCustomRating =
-    product.customRating !== undefined &&
-    product.customRating !== null &&
-    String(product.customRating).toLowerCase() !== "none" &&
-    Number(product.customRating) > 0;
+  const productRating = getProductRating(product, reviews);
+  const effectiveRating = productRating?.score.toFixed(1) ?? null;
+  const effectiveReviewCount = productRating?.count ?? null;
 
-  const hasCustomReviewCount =
-    product.customReviewCount !== undefined &&
-    product.customReviewCount !== null &&
-    String(product.customReviewCount).toLowerCase() !== "none" &&
-    Number(product.customReviewCount) > 0;
-
-  const realReviewCount = approvedReviews.length;
-  const realReviewSum = approvedReviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
-
-  // 1. Review count is additive: custom review count + genuine approved customer reviews
-  const effectiveReviewCount: number | null =
-    hasCustomReviewCount || realReviewCount > 0
-      ? (hasCustomReviewCount ? Number(product.customReviewCount) : 0) + realReviewCount
-      : null;
-
-  // 2. Rating is weighted addition of custom rating + genuine customer ratings
-  const effectiveRating: string | null = (() => {
-    if (hasCustomRating && realReviewCount > 0) {
-      const customWeight =
-        Number(product.customRating) * (hasCustomReviewCount ? Number(product.customReviewCount) : 1);
-      const totalScore = customWeight + realReviewSum;
-      const totalCount =
-        (hasCustomReviewCount ? Number(product.customReviewCount) : 1) + realReviewCount;
-      return (totalScore / totalCount).toFixed(1);
-    } else if (hasCustomRating) {
-      return Number(product.customRating).toFixed(1);
-    } else if (realReviewCount > 0) {
-      return (realReviewSum / realReviewCount).toFixed(1);
-    }
-    return null;
-  })();
+  // The text under the title is not repeated further down the page.
+  const overviewText = [product.details, product.overviewDescription]
+    .map((text) => text?.trim())
+    .find((text) => text && text !== product.description?.trim());
 
   // Actions
   const handleWishlistToggle = () => {
@@ -673,11 +656,8 @@ function ProductDetail() {
     }
   };
 
+  // Signed-out visitors can fill a bag too; it moves into their account when they sign in.
   const handleAddToCart = () => {
-    if (!userId) {
-      setShowAuthModal(true);
-      return;
-    }
     if (isMultiSizeMode) {
       const cleanBreakdown = Object.fromEntries(
         Object.entries(multiSizeQuantities).filter(([_, q]) => Number(q) > 0)
@@ -855,7 +835,7 @@ function ProductDetail() {
             {/* Top Toolbar */}
             <div className="w-full flex items-center justify-between z-10 text-white">
               <div className="flex items-center gap-3">
-                <span className="text-xs uppercase tracking-widest font-semibold text-[#D4AF37]">
+                <span className="text-xs uppercase tracking-widest font-semibold text-accent">
                   {activeMediaIdx + 1} / {mediaGallery.length}
                 </span>
                 <span className="text-[11px] text-white/60 hidden sm:inline-block">
@@ -961,7 +941,7 @@ function ProductDetail() {
                     }}
                     className={cn(
                       "w-12 h-16 rounded-md overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
-                      activeMediaIdx === idx ? "border-[#D4AF37] scale-105" : "border-white/20 opacity-60 hover:opacity-100"
+                      activeMediaIdx === idx ? "border-accent scale-105" : "border-white/20 opacity-60 hover:opacity-100"
                     )}
                   >
                     <img src={img} className="w-full h-full object-cover" alt="" />
@@ -980,16 +960,17 @@ function ProductDetail() {
           <div className="lg:col-span-6 relative w-full lg:sticky lg:top-24 lg:self-start">
             
             {/* Top Overlay Buttons (Back, Share) */}
-            <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+            <div className={cn("absolute top-3 left-3 right-3 z-20 flex items-start justify-between pointer-events-none", mediaGallery.length > 1 && "md:left-[88px]")}>
               <button
                 type="button"
                 onClick={() => {
                   if (typeof window !== "undefined" && window.history.length > 1) {
                     window.history.back();
                   } else {
-                    navigate({ to: "/search" });
+                    navigate({ to: "/categories" });
                   }
                 }}
+                aria-label="Go back"
                 className="pointer-events-auto p-2.5 rounded-full bg-black/40 dark:bg-black/60 text-white backdrop-blur-md hover:scale-105 transition-all border border-white/20 shadow-lg cursor-pointer"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -1007,7 +988,7 @@ function ProductDetail() {
                     "p-2.5 rounded-full backdrop-blur-md hover:scale-105 transition-all border shadow-lg cursor-pointer",
                     isFavorite
                       ? "bg-red-500/80 text-white border-red-400"
-                      : "bg-black/40 dark:bg-black/60 text-white border-white/20 hover:border-[#D4AF37]"
+                      : "bg-black/40 dark:bg-black/60 text-white border-white/20 hover:border-accent"
                   )}
                   title={isFavorite ? "Remove from Wishlist" : "Add to Wishlist"}
                 >
@@ -1021,6 +1002,7 @@ function ProductDetail() {
                   }}
                   className="p-2.5 rounded-full bg-black/40 dark:bg-black/60 text-white backdrop-blur-md hover:scale-105 transition-all border border-white/20 shadow-lg cursor-pointer"
                   title="Share product link"
+                  aria-label="Share this piece"
                 >
                   <Share2 className="w-5 h-5" />
                 </button>
@@ -1038,7 +1020,7 @@ function ProductDetail() {
                       className={cn(
                         "w-16 h-20 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
                         activeMediaIdx === idx
-                          ? "border-[#D4AF37] scale-95 shadow-[0_0_12px_rgba(212,175,55,0.35)]"
+                          ? "border-accent scale-95 shadow-[0_0_12px_rgba(200,169,106,0.35)]"
                           : "border-border/40 opacity-70 hover:opacity-100"
                       )}
                     >
@@ -1053,11 +1035,18 @@ function ProductDetail() {
                 onClick={() => setViewerOpen(true)}
                 className="relative flex-1 aspect-[3/4] sm:aspect-[4/5] bg-black/5 dark:bg-black/40 rounded-2xl sm:rounded-3xl overflow-hidden border border-border/40 shadow-xl cursor-pointer group"
               >
-                <img
-                  src={mediaGallery[activeMediaIdx]}
-                  alt={product.name}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+                <AnimatePresence initial={false}>
+                  <motion.img
+                    key={mediaGallery[activeMediaIdx]}
+                    src={mediaGallery[activeMediaIdx]}
+                    alt={product.name}
+                    initial={{ opacity: 0, scale: 1.04 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.45, ease }}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                </AnimatePresence>
 
                 {/* Main Image Navigation Arrows (Only if mediaGallery.length > 1) */}
                 {mediaGallery.length > 1 && (
@@ -1099,7 +1088,7 @@ function ProductDetail() {
                         }}
                         className={cn(
                           "h-1.5 rounded-full transition-all duration-300 cursor-pointer",
-                          activeMediaIdx === idx ? "w-5 bg-[#D4AF37]" : "w-1.5 bg-white/40"
+                          activeMediaIdx === idx ? "w-5 bg-accent" : "w-1.5 bg-white/40"
                         )}
                       />
                     ))}
@@ -1118,7 +1107,7 @@ function ProductDetail() {
                     className={cn(
                       "w-16 h-20 sm:w-20 sm:h-24 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
                       activeMediaIdx === idx
-                        ? "border-[#D4AF37] scale-95 shadow-[0_0_12px_rgba(212,175,55,0.35)]"
+                        ? "border-accent scale-95 shadow-[0_0_12px_rgba(200,169,106,0.35)]"
                         : "border-border/40 opacity-70 hover:opacity-100"
                     )}
                   >
@@ -1137,7 +1126,7 @@ function ProductDetail() {
               <Link
                 to="/categories"
                 search={{ brand: product.house || product.brand } as any}
-                className="text-xs font-bold uppercase tracking-[0.25em] text-[#D4AF37] hover:underline hover:text-gold cursor-pointer transition-colors"
+                className="text-xs font-bold uppercase tracking-[0.25em] text-accent hover:underline hover:text-gold cursor-pointer transition-colors"
                 title={`Explore all pieces by ${product.house || product.brand || "brand"}`}
               >
                 {product.house || product.brand || "REEVIBES ATELIER"}
@@ -1169,7 +1158,7 @@ function ProductDetail() {
                       <button
                         type="button"
                         onClick={() => setIsDescExpanded(!isDescExpanded)}
-                        className="font-bold text-[#D4AF37] hover:underline cursor-pointer inline-flex items-center gap-0.5 ml-1"
+                        className="font-bold text-accent hover:underline cursor-pointer inline-flex items-center gap-0.5 ml-1"
                       >
                         {isDescExpanded ? "Show Less" : "More"}
                       </button>
@@ -1195,7 +1184,7 @@ function ProductDetail() {
                   })}
                 </div>
                 {effectiveRating && <span className="font-bold text-foreground">{effectiveRating}</span>}
-                {effectiveReviewCount && <span className="text-muted-foreground">({effectiveReviewCount} Customer Reviews)</span>}
+                {effectiveReviewCount && <span className="text-muted-foreground">({effectiveReviewCount} {effectiveReviewCount === 1 ? "review" : "reviews"})</span>}
               </div>
             )}
 
@@ -1211,7 +1200,7 @@ function ProductDetail() {
                   </span>
                 )}
                 {displayPct > 0 && (
-                  <span className="px-2.5 py-0.5 rounded text-xs font-extrabold uppercase bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30">
+                  <span className="px-2.5 py-0.5 rounded text-xs font-extrabold uppercase bg-accent/15 text-accent border border-accent/30">
                     {displayPct}% OFF
                   </span>
                 )}
@@ -1225,7 +1214,7 @@ function ProductDetail() {
 
             {/* ─── ELIGIBLE COUPON OFFERS & CASHBACK CARD (COLLAPSIBLE ACCORDION) ─── */}
             {eligibleCoupons.length > 0 && (
-              <div className="flex flex-col rounded-2xl bg-gradient-to-r from-amber-500/10 via-background to-amber-500/5 border border-[#D4AF37]/30 shadow-[0_4px_20px_-4px_rgba(212,175,55,0.15)] overflow-hidden transition-all">
+              <div className="flex flex-col rounded-2xl bg-gradient-to-r from-amber-500/10 via-background to-amber-500/5 border border-accent/30 shadow-[0_4px_20px_-4px_rgba(200,169,106,0.15)] overflow-hidden transition-all">
                 {/* Collapsible Header with Arrow Icon */}
                 <button
                   type="button"
@@ -1234,12 +1223,12 @@ function ProductDetail() {
                   aria-expanded={couponsExpanded}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
                       <Ticket className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider">
+                        <span className="text-xs font-bold text-accent uppercase tracking-wider">
                           Available Offers & Coupons
                         </span>
                         {appliedCoupon && (
@@ -1262,7 +1251,7 @@ function ProductDetail() {
                     </span>
                     <div
                       className={cn(
-                        "w-7 h-7 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#D4AF37] transition-transform duration-300",
+                        "w-7 h-7 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-accent transition-transform duration-300",
                         couponsExpanded && "rotate-180"
                       )}
                     >
@@ -1281,7 +1270,7 @@ function ProductDetail() {
                       transition={{ duration: 0.25, ease: "easeInOut" }}
                       className="overflow-hidden"
                     >
-                      <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 space-y-2 pt-1 border-t border-[#D4AF37]/15">
+                      <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 space-y-2 pt-1 border-t border-accent/15">
                         <div className="space-y-2">
                           {eligibleCoupons.map((coupon) => {
                             const isApplied = appliedCoupon?.code === coupon.code;
@@ -1293,8 +1282,8 @@ function ProductDetail() {
                                 className={cn(
                                   "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border transition-all",
                                   isApplied
-                                    ? "bg-[#D4AF37]/15 border-[#D4AF37] shadow-[0_0_15px_rgba(212,175,55,0.2)]"
-                                    : "bg-white/5 border-white/10 hover:border-[#D4AF37]/40"
+                                    ? "bg-accent/15 border-accent shadow-[0_0_15px_rgba(200,169,106,0.2)]"
+                                    : "bg-white/5 border-white/10 hover:border-accent/40"
                                 )}
                               >
                                 <div className="space-y-1 flex-1 min-w-0">
@@ -1307,8 +1296,8 @@ function ProductDetail() {
                                         {coupon.type === "percentage"
                                           ? `${coupon.discount}% OFF`
                                           : coupon.type === "fixed"
-                                          ? `₹${coupon.discount.toLocaleString()} FLAT OFF`
-                                          : `₹${coupon.discount.toLocaleString()} Wallet Cashback`}
+                                          ? `₹${coupon.discount.toLocaleString("en-IN")} FLAT OFF`
+                                          : `₹${coupon.discount.toLocaleString("en-IN")} Wallet Cashback`}
                                       </span>
                                       {coupon.productType && (
                                         <span className="text-[9px] bg-purple-500/15 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 rounded font-medium">
@@ -1325,7 +1314,7 @@ function ProductDetail() {
                                   </div>
                                   <p className="text-[11px] text-muted-foreground">
                                     {isCashback
-                                      ? `Receive ₹${coupon.discount.toLocaleString()} cashback directly in your ReeVibes wallet when this piece is delivered.`
+                                      ? `Receive ₹${coupon.discount.toLocaleString("en-IN")} cashback directly in your ReeVibes wallet when this piece is delivered.`
                                       : coupon.productType && coupon.brand
                                       ? `Exclusive offer valid on ${coupon.brand} ${coupon.productType}.`
                                       : coupon.productType
@@ -1345,7 +1334,7 @@ function ProductDetail() {
                                     } else {
                                       setAppliedCoupon(coupon);
                                       if (isCashback) {
-                                        toast.success(`🎉 Cashback offer applied! You will receive ₹${coupon.discount.toLocaleString()} in your ReeVibes wallet upon delivery.`);
+                                        toast.success(`🎉 Cashback offer applied! You will receive ₹${coupon.discount.toLocaleString("en-IN")} in your ReeVibes wallet upon delivery.`);
                                       } else {
                                         toast.success(`🎉 Coupon ${coupon.code} applied! Price reduced.`);
                                       }
@@ -1354,7 +1343,7 @@ function ProductDetail() {
                                   className={cn(
                                     "self-start sm:self-auto text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-full cursor-pointer transition-all shrink-0",
                                     isApplied
-                                      ? "bg-[#D4AF37] text-black hover:bg-[#D4AF37]/90 shadow-md font-extrabold"
+                                      ? "bg-accent text-black hover:bg-accent/90 shadow-md font-extrabold"
                                       : "bg-white/10 text-foreground hover:bg-white/20 border border-white/10"
                                   )}
                                 >
@@ -1370,7 +1359,7 @@ function ProductDetail() {
                           <div className="flex items-center gap-2 mt-2 p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
                             <Wallet className="w-4 h-4 shrink-0 text-emerald-400" />
                             <span>
-                              ReeVibes Wallet Cashback: <strong>₹{appliedCoupon.discount.toLocaleString()}</strong> will be credited to your account upon successful delivery.
+                              ReeVibes Wallet Cashback: <strong>₹{appliedCoupon.discount.toLocaleString("en-IN")}</strong> will be credited to your account upon successful delivery.
                             </span>
                           </div>
                         )}
@@ -1386,7 +1375,7 @@ function ProductDetail() {
             {/* Size Selector */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="font-bold uppercase tracking-widest text-[#D4AF37]">
+                <span className="font-bold uppercase tracking-widest text-accent">
                   {isMultiSizeMode ? "MULTI-SIZE / BULK SELECTION" : "SELECT SIZE"}
                 </span>
 
@@ -1399,7 +1388,7 @@ function ProductDetail() {
                       setMultiSizeQuantities(selectedSize ? { [selectedSize]: quantity } : {});
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D4AF37]/50 bg-[#D4AF37]/10 text-[11px] font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-accent/50 bg-accent/10 text-[11px] font-bold text-accent hover:bg-accent/20 transition-all cursor-pointer"
                 >
                   <Layers className="w-3.5 h-3.5" />
                   <span>{isMultiSizeMode ? "Single Size Mode" : "Multi-Size / Bulk Order"}</span>
@@ -1428,7 +1417,7 @@ function ProductDetail() {
                           className={cn(
                             "flex items-center justify-between p-3 rounded-2xl border transition-all duration-200",
                             qtyForSize > 0
-                              ? "border-[#D4AF37] bg-[#D4AF37]/5 shadow-sm"
+                              ? "border-accent bg-accent/5 shadow-sm"
                               : isDark
                               ? "border-zinc-800 bg-zinc-900/60"
                               : "border-slate-200 bg-slate-50/70",
@@ -1504,8 +1493,8 @@ function ProductDetail() {
                     </div>
                     <div className="text-right">
                       <span className="text-muted-foreground">Subtotal: </span>
-                      <span className="font-serif font-bold text-sm text-[#D4AF37]">
-                        ₹{((Number(String(displayFinalPrice).replace(/[^0-9.]/g, "")) || 0) * (totalMultiSizeQty || 1)).toLocaleString()}
+                      <span className="font-serif font-bold text-sm text-accent">
+                        ₹{((Number(String(displayFinalPrice).replace(/[^0-9.]/g, "")) || 0) * (totalMultiSizeQty || 1)).toLocaleString("en-IN")}
                       </span>
                     </div>
                   </div>
@@ -1516,17 +1505,23 @@ function ProductDetail() {
                   <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
                     {availableSizes.map((size: string) => {
                       const isSelected = selectedSize === size;
-                      const stock = stockPerSize[size] ?? 8;
+                      const stock = stockPerSize[size] ?? 0;
 
                       return (
                         <button
                           key={size}
                           type="button"
-                          onClick={() => setSelectedSize(size)}
+                          disabled={stock === 0}
+                          aria-pressed={isSelected}
+                          onClick={() => {
+                            setSelectedSize(size);
+                            setQuantity((q) => Math.min(q, stock));
+                          }}
                           className={cn(
+                            "disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
                             "relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all duration-200 cursor-pointer active:scale-95",
                             isSelected
-                              ? "bg-[#D4AF37] text-black border-[#D4AF37] font-bold shadow-md shadow-[#D4AF37]/20"
+                              ? "bg-accent text-black border-accent font-bold shadow-md shadow-accent/20"
                               : isDark
                               ? "bg-zinc-900/80 text-white border-zinc-800 hover:border-zinc-700"
                               : "bg-white text-slate-900 border-slate-200 hover:border-slate-300"
@@ -1544,7 +1539,7 @@ function ProductDetail() {
                               isSelected ? "text-black/80" : "text-muted-foreground"
                             )}
                           >
-                            {stock} left
+                            {stock === 0 ? "Sold out" : stock <= LOW_STOCK ? `Only ${stock} left` : "In stock"}
                           </span>
                         </button>
                       );
@@ -1581,16 +1576,13 @@ function ProductDetail() {
             <div className="h-px w-full bg-border/40" />
 
             {/* Atelier Overview Section */}
-            {(product.overviewTitle || product.details || product.overviewDescription || product.description) && (
+            {overviewText && (
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+                <span className="text-xs font-bold uppercase tracking-widest text-accent">
                   {product.overviewTitle || "ATELIER OVERVIEW"}
                 </span>
                 <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed font-sans">
-                  {product.details ||
-                    product.overviewDescription ||
-                    product.description ||
-                    "A premium quality daily-wear classic piece with breathable fabric. Crafted for elegant drape and luxury everyday comfort."}
+                  {overviewText}
                 </p>
               </div>
             )}
@@ -1610,11 +1602,11 @@ function ProductDetail() {
                         className="w-full p-4 flex items-center justify-between text-left font-bold text-sm sm:text-base text-foreground cursor-pointer hover:bg-accent/5 transition-colors"
                       >
                         <div className="flex items-center gap-2">
-                          <Layers className="w-4 h-4 text-[#D4AF37]" />
+                          <Layers className="w-4 h-4 text-accent" />
                           <span>{sec.title}</span>
                         </div>
                         <ChevronDown
-                          className={cn("w-5 h-5 text-[#D4AF37] transition-transform duration-300", isOpen && "rotate-180")}
+                          className={cn("w-5 h-5 text-accent transition-transform duration-300", isOpen && "rotate-180")}
                         />
                       </button>
 
@@ -1652,7 +1644,7 @@ function ProductDetail() {
 
             {/* Delivery Pincode Checker */}
             <div className="border border-border/60 rounded-2xl p-4 space-y-3 bg-card/30">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#D4AF37]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-accent">
                 <Truck className="w-4 h-4" />
                 <span>Delivery & Services</span>
               </div>
@@ -1663,12 +1655,12 @@ function ProductDetail() {
                   placeholder="Enter 6-digit Pincode"
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                  className="flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl border border-border/60 bg-background text-foreground focus:outline-none focus:border-[#D4AF37]"
+                  className="flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl border border-border/60 bg-background text-foreground focus:outline-none focus:border-accent"
                 />
                 <button
                   type="button"
                   onClick={handlePincodeCheck}
-                  className="px-4 py-2 rounded-xl bg-[#D4AF37] text-black font-bold text-xs uppercase tracking-wider hover:bg-[#c49f2f] transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-accent text-black font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
                 >
                   Check
                 </button>
@@ -1684,15 +1676,15 @@ function ProductDetail() {
             {/* Authenticity & Protection Trust Cards */}
             <div className="grid grid-cols-3 gap-2 py-2 text-center text-[11px] sm:text-xs text-muted-foreground">
               <div className="p-3 rounded-xl border border-border/40 flex flex-col items-center gap-1.5">
-                <ShieldCheck className="w-5 h-5 text-[#D4AF37]" />
+                <ShieldCheck className="w-5 h-5 text-accent" />
                 <span className="font-semibold text-foreground">100% Authentic</span>
               </div>
               <div className="p-3 rounded-xl border border-border/40 flex flex-col items-center gap-1.5">
-                <RotateCcw className="w-5 h-5 text-[#D4AF37]" />
+                <RotateCcw className="w-5 h-5 text-accent" />
                 <span className="font-semibold text-foreground">7 Days Return</span>
               </div>
               <div className="p-3 rounded-xl border border-border/40 flex flex-col items-center gap-1.5">
-                <Truck className="w-5 h-5 text-[#D4AF37]" />
+                <Truck className="w-5 h-5 text-accent" />
                 <span className="font-semibold text-foreground">Free Shipping</span>
               </div>
             </div>
@@ -1704,26 +1696,28 @@ function ProductDetail() {
                   {/* 1. Add to Bag */}
                   <button
                     type="button"
+                    disabled={soldOut}
                     onClick={handleAddToCart}
                     className={cn(
-                      "flex-1 py-3.5 px-4 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer active:scale-95 flex items-center justify-center gap-2 group",
+                      "flex-1 py-3.5 px-4 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2 group",
                       isDark
-                        ? "border-[#D4AF37] text-white hover:bg-[#D4AF37]/10"
-                        : "border-[#D4AF37] text-slate-900 hover:bg-[#D4AF37]/10"
+                        ? "border-accent text-white hover:bg-accent/10"
+                        : "border-accent text-slate-900 hover:bg-accent/10"
                     )}
                   >
-                    <ShoppingBag className="w-4 h-4 text-[#D4AF37] group-hover:scale-110 transition-transform shrink-0" />
-                    <span>ADD TO BAG</span>
+                    <ShoppingBag className="w-4 h-4 text-accent group-hover:scale-110 transition-transform shrink-0" />
+                    <span>{soldOut ? "Out of stock" : "Add to bag"}</span>
                   </button>
 
                   {/* 2. Buy Now */}
                   <button
                     type="button"
+                    disabled={soldOut}
                     onClick={handleBuyNow}
-                    className="flex-1 py-3.5 px-4 rounded-xl bg-[#D4AF37] text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-[#D4AF37]/25 hover:bg-[#c49f2f] transition-all duration-200 cursor-pointer active:scale-95 flex items-center justify-center gap-2 group"
+                    className="flex-1 py-3.5 px-4 rounded-xl bg-accent text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-accent/25 hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2 group"
                   >
                     <ShoppingCart className="w-4 h-4 shrink-0 group-hover:scale-110 transition-transform" />
-                    <span>BUY NOW</span>
+                    <span>Buy now</span>
                   </button>
                 </div>
               </div>
@@ -1736,7 +1730,7 @@ function ProductDetail() {
         <div className="mt-16 pt-10 border-t border-border/40 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#D4AF37]">
+              <span className="text-xs font-bold uppercase tracking-[0.25em] text-accent">
                 AUTHENTIC EXPERIENCES
               </span>
               <h3 className="text-xl sm:text-2xl font-serif font-bold text-foreground mt-0.5">
@@ -1771,7 +1765,7 @@ function ProductDetail() {
           <div className="p-6 sm:p-8 rounded-3xl bg-black/5 dark:bg-white/5 border border-border/40 space-y-6">
             <div className="flex items-center justify-between border-b border-border/40 pb-4">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[#D4AF37]/15 text-[#D4AF37]">
+                <div className="p-2 rounded-xl bg-accent/15 text-accent">
                   <Star className="w-5 h-5 fill-current" />
                 </div>
                 <div>
@@ -1813,7 +1807,7 @@ function ProductDetail() {
                         />
                       </button>
                     ))}
-                    <span className="text-xs font-bold text-[#D4AF37] ml-2">
+                    <span className="text-xs font-bold text-accent ml-2">
                       {productReviewRating === 5 && "Outstanding — 5 Stars"}
                       {productReviewRating === 4 && "Very Good — 4 Stars"}
                       {productReviewRating === 3 && "Average — 3 Stars"}
@@ -1837,7 +1831,7 @@ function ProductDetail() {
                     value={productReviewComment}
                     onChange={(e) => setProductReviewComment(e.target.value)}
                     placeholder="Tell us about the fit, texture, drape, and styling of this creation..."
-                    className="w-full p-4 rounded-2xl bg-white/50 dark:bg-zinc-900/60 border border-border/50 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#D4AF37] resize-none transition-colors"
+                    className="w-full p-4 rounded-2xl bg-white/50 dark:bg-zinc-900/60 border border-border/50 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent resize-none transition-colors"
                   />
                 </div>
 
@@ -1875,7 +1869,7 @@ function ProductDetail() {
                     className={cn(
                       "px-6 py-3 rounded-full text-xs font-bold uppercase tracking-widest transition-all cursor-pointer shadow-md",
                       productReviewComment.trim() && !isSubmittingReview
-                        ? "bg-[#D4AF37] hover:bg-[#c49f2f] text-black hover:scale-105 active:scale-95"
+                        ? "bg-accent hover:brightness-105 text-black hover:scale-105 active:scale-95"
                         : "bg-black/10 dark:bg-white/10 text-muted-foreground cursor-not-allowed"
                     )}
                   >
@@ -1887,14 +1881,14 @@ function ProductDetail() {
               /* Not Signed In Notice */
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-foreground">
                 <div className="flex items-center gap-3">
-                  <Lock className="w-5 h-5 text-[#D4AF37] shrink-0" />
+                  <Lock className="w-5 h-5 text-accent shrink-0" />
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     Only verified purchasers who have ordered this piece can share their rating and review. Please sign in with the account used for purchasing.
                   </p>
                 </div>
                 <Link
                   to="/login"
-                  className="px-5 py-2 rounded-full bg-[#D4AF37] text-black font-extrabold text-xs uppercase tracking-wider hover:bg-[#c49f2f] transition-all shrink-0 cursor-pointer shadow-md"
+                  className="px-5 py-2 rounded-full bg-accent text-black font-extrabold text-xs uppercase tracking-wider hover:brightness-105 transition-all shrink-0 cursor-pointer shadow-md"
                 >
                   Sign In
                 </Link>
@@ -1932,7 +1926,7 @@ function ProductDetail() {
               approvedReviews.map((rev) => (
                 <div
                   key={rev.id}
-                  className="p-5 sm:p-6 rounded-3xl bg-black/5 dark:bg-white/5 border border-border/40 space-y-3 transition-colors hover:border-[#D4AF37]/30"
+                  className="p-5 sm:p-6 rounded-3xl bg-black/5 dark:bg-white/5 border border-border/40 space-y-3 transition-colors hover:border-accent/30"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
@@ -1987,25 +1981,8 @@ function ProductDetail() {
         {/* ─── RELATED PRODUCTS / YOU MAY ALSO LIKE SECTION ──────────────────── */}
         {relatedProducts.length > 0 && (
           <div className="mt-16 pt-10 border-t border-border/40 space-y-6">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#D4AF37]">
-                CURATED SELECTION
-              </span>
-              <h3 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
-                You May Also Admire
-              </h3>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
-              {relatedProducts.map((rel: any) => (
-                <ProductCard
-                  key={rel.id}
-                  p={rel}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={userId ? state.shopWishlist[userId] : []}
-                />
-              ))}
-            </div>
+            <SectionHeading eyebrow="Curated selection" title="You May Also Admire" />
+            <ProductRow products={relatedProducts} />
           </div>
         )}
       </div>
@@ -2026,7 +2003,7 @@ function ProductDetail() {
               {/* Top Header */}
               <div className="flex items-center justify-between border-b border-border/40 pb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#D4AF37]/15 text-[#D4AF37]">
+                  <div className="p-2 rounded-xl bg-accent/15 text-accent">
                     <Share2 className="w-5 h-5" />
                   </div>
                   <div>
@@ -2047,7 +2024,7 @@ function ProductDetail() {
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-black/5 dark:bg-white/5 border border-border/30">
                 <img src={mediaGallery[0]} alt="" className="w-14 h-16 rounded-xl object-cover border border-border/40" />
                 <div className="flex-1 min-w-0">
-                  <div className="text-[10px] uppercase font-bold text-[#D4AF37] tracking-wider">{product.house || "REEVIBES"}</div>
+                  <div className="text-[10px] uppercase font-bold text-accent tracking-wider">{product.house || "REEVIBES"}</div>
                   <div className="text-xs font-serif font-bold truncate">{product.name}</div>
                   <div className="text-xs font-mono font-extrabold text-foreground mt-0.5">{displayFinalPrice}</div>
                 </div>
@@ -2099,7 +2076,7 @@ function ProductDetail() {
                   href={`mailto:?subject=${encodeURIComponent(`ReeVibes: ${product.name}`)}&body=${encodeURIComponent(`I thought you'd love this product on ReeVibes Atelier!\n\n${product.name}\n${typeof window !== "undefined" ? window.location.origin : "https://reevibes.com"}/product/${getProductSlug(product) || product.id}`)}`}
                   className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 transition-all border border-amber-500/20 hover:scale-105 cursor-pointer group text-center"
                 >
-                  <div className="w-10 h-10 rounded-full bg-[#D4AF37] text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                  <div className="w-10 h-10 rounded-full bg-accent text-obsidian flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
                     <Mail className="w-5 h-5" />
                   </div>
                   <span className="text-[11px] font-bold text-foreground">Email</span>
@@ -2128,7 +2105,7 @@ function ProductDetail() {
                         toast.success("Link copied to clipboard!");
                       } catch {}
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#D4AF37]/90 text-white font-extrabold text-xs flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer shrink-0"
+                    className="px-4 py-2.5 rounded-xl bg-accent hover:bg-accent/90 text-obsidian font-extrabold text-xs flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer shrink-0"
                   >
                     {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                     <span>{isCopied ? "Copied!" : "Copy"}</span>
@@ -2150,26 +2127,28 @@ function ProductDetail() {
           {/* Add To Bag Button */}
           <button
             type="button"
+            disabled={soldOut}
             onClick={handleAddToCart}
             className={cn(
-              "flex-1 py-3.5 sm:py-4 px-4 rounded-xl border-2 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 cursor-pointer active:scale-95 flex items-center justify-center gap-2",
+              "flex-1 py-3.5 sm:py-4 px-4 rounded-xl border-2 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2",
               isDark
-                ? "border-[#D4AF37] text-white hover:bg-[#D4AF37]/10"
-                : "border-[#D4AF37] text-slate-900 hover:bg-[#D4AF37]/10"
+                ? "border-accent text-white hover:bg-accent/10"
+                : "border-accent text-slate-900 hover:bg-accent/10"
             )}
           >
-            <ShoppingBag className="w-4 h-4 text-[#D4AF37]" />
-            <span>ADD TO BAG</span>
+            <ShoppingBag className="w-4 h-4 text-accent" />
+            <span>{soldOut ? "Out of stock" : "Add to bag"}</span>
           </button>
 
           {/* Buy Now Button */}
           <button
             type="button"
+            disabled={soldOut}
             onClick={handleBuyNow}
-            className="flex-1 py-3.5 sm:py-4 px-4 rounded-xl bg-[#D4AF37] text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-[#D4AF37]/25 hover:bg-[#c49f2f] transition-all duration-200 cursor-pointer active:scale-95 flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 sm:py-4 px-4 rounded-xl bg-accent text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-accent/25 hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2"
           >
             <ShoppingCart className="w-4 h-4" />
-            <span>BUY NOW</span>
+            <span>Buy now</span>
           </button>
 
         </div>
@@ -2193,7 +2172,7 @@ function ProductDetail() {
               className="w-full max-w-sm bg-[#18181B] border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl"
             >
               {/* Lock Icon inside Gold Circle */}
-              <div className="w-16 h-16 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center mx-auto text-[#D4AF37]">
+              <div className="w-16 h-16 rounded-full bg-accent/15 border border-accent/30 flex items-center justify-center mx-auto text-accent">
                 <Lock className="w-8 h-8" />
               </div>
 
@@ -2203,7 +2182,7 @@ function ProductDetail() {
                   Sign in required
                 </h3>
                 <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-xs mx-auto font-sans">
-                  Please sign in or create an account to save items to your cart and continue shopping.
+                  Sign in or create an account to continue. You'll come straight back to this piece.
                 </p>
               </div>
 
@@ -2217,7 +2196,7 @@ function ProductDetail() {
                       to: "/login",
                     });
                   }}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-[#D4AF37] text-black font-extrabold text-sm uppercase tracking-wider hover:bg-[#c49f2f] transition-all cursor-pointer shadow-lg shadow-[#D4AF37]/20 active:scale-95"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-accent text-black font-extrabold text-sm uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer shadow-lg shadow-accent/20 active:scale-95"
                 >
                   Sign In
                 </button>
@@ -2230,7 +2209,7 @@ function ProductDetail() {
                       to: "/register",
                     });
                   }}
-                  className="w-full py-3.5 px-4 rounded-2xl border-2 border-[#D4AF37] text-[#D4AF37] font-extrabold text-sm uppercase tracking-wider hover:bg-[#D4AF37]/10 transition-all cursor-pointer bg-transparent active:scale-95"
+                  className="w-full py-3.5 px-4 rounded-2xl border-2 border-accent text-accent font-extrabold text-sm uppercase tracking-wider hover:bg-accent/10 transition-all cursor-pointer bg-transparent active:scale-95"
                 >
                   Register
                 </button>

@@ -111,7 +111,7 @@ function TermsOfServicePage() {
               </h2>
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground pl-13">
-              We offer express delivery across covered postal zones. Items in original condition with tags intact are eligible for return or exchange within 15 days of dispatch. Please review our Returns Portal for full guidelines.
+              We offer express delivery across covered postal zones. Items in original condition with tags intact can be returned within 7 days of delivery. Request a return from My Orders.
             </p>
           </section>
 

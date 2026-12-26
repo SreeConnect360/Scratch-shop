@@ -1,9 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { FadeUp } from "@/components/motion/Reveal";
+import { FadeUp, ease } from "@/components/motion/Reveal";
+import { ProductGrid } from "@/components/shop/ProductGrid";
+import { SectionHeading } from "@/components/shop/SectionHeading";
+import { arrangeProducts, SORT_OPTIONS, type SortId } from "@/lib/product-sort";
 import { PRODUCTS } from "@/lib/data";
 import { usePortal } from "@/lib/portal-state";
 import { useState, useEffect, useContext, useRef, useCallback, useMemo } from "react";
-import { Heart, ShoppingBag, Star, Crown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ChevronDown, Crown, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { QuickAddContext, useShopNotification } from "./_shop";
@@ -23,11 +26,39 @@ const categoriesSearchSchema = z.object({
   brand: z.string().optional(),
 });
 
+function getPageName({ view, bucketId, tag, brand, gender, category }: z.infer<typeof categoriesSearchSchema>): string {
+  if (bucketId || view === "collections") return "Collections";
+  if (tag === "New" || tag === "New Arrivals") return "New Arrivals";
+  if (tag) return tag;
+  if (brand) return "Designer Edit";
+  return [gender === "All" ? "" : gender, category].filter(Boolean).join(" ") || "All Fashion";
+}
+
 export const Route = createFileRoute("/_shop/categories")({
   validateSearch: (search) => categoriesSearchSchema.parse(search),
-  head: () => ({ meta: [{ title: "Categories — ReeVibes" }] }),
+  head: ({ match }) => ({ meta: [{ title: `${getPageName(match.search)} — ReeVibes` }] }),
   component: CategoriesPage,
 });
+
+const NEW_ARRIVAL_GROUPS = [
+  { id: "newlyAdded", title: "Newly added" },
+  { id: "women", title: "New for women" },
+  { id: "men", title: "New for men" },
+  { id: "unisex", title: "New unisex" },
+  { id: "others", title: "More new pieces" },
+] as const;
+
+/** Gold pill that slides from the old choice to the new one. */
+function FilterHighlight({ id }: { id: string }) {
+  return (
+    <motion.span
+      layoutId={`filter-highlight-${id}`}
+      aria-hidden="true"
+      transition={{ duration: 0.35, ease }}
+      className="absolute inset-0 rounded-full bg-accent"
+    />
+  );
+}
 
 interface StyleFilters {
   gender?: "Men" | "Women" | "Unisex";
@@ -438,12 +469,19 @@ function CategoriesPage() {
   // Dedicated New Arrivals layout: active when on New Arrivals tag without a restrictive sub-filter
   const isNewArrivalsView = (tagFilter === "New" || tagFilter === "New Arrivals") && genderFilter === "All" && categoryFilter === "All" && !brandFilter;
 
+  const [sort, setSort] = useState<SortId>("featured");
+  const [isInStockOnly, setIsInStockOnly] = useState(false);
+  const visibleProducts = useMemo(
+    () => arrangeProducts(filteredProducts, sort, isInStockOnly),
+    [filteredProducts, sort, isInStockOnly],
+  );
+
   const newArrivalSections = useMemo(() => {
     if (!isNewArrivalsView) {
       return { newlyAdded: [], women: [], men: [], unisex: [], others: [] };
     }
 
-    const sorted = [...filteredProducts];
+    const sorted = [...visibleProducts];
     const usedIds = new Set<string>();
 
     // 1. Newly Added Releases: First 2 rows (top 10 newest catalog items for 5 items/row layout)
@@ -478,7 +516,7 @@ function CategoriesPage() {
     const others = sorted.filter((p) => !usedIds.has(p.id));
 
     return { newlyAdded, women, men, unisex, others };
-  }, [filteredProducts, isNewArrivalsView]);
+  }, [visibleProducts, isNewArrivalsView]);
 
   const showCollectionsGrid = searchParams.view === "collections" && !searchParams.bucketId;
 
@@ -594,6 +632,12 @@ function CategoriesPage() {
     });
   };
 
+  const clearAllFilters = () => {
+    setStyleInput("");
+    setIsInStockOnly(false);
+    navigate({ to: "/categories", search: () => ({}), replace: true });
+  };
+
   // Active filter tags array
   const activeChips: { label: string; type: string }[] = [];
   if (genderFilter !== "All") activeChips.push({ label: `Gender: ${genderFilter}`, type: "gender" });
@@ -628,24 +672,25 @@ function CategoriesPage() {
           )}
         />
       ) : (
-      <header className="px-6 lg:px-16 pt-12 pb-12 border border-white/10 dark:border-white/10 bg-white/5 backdrop-blur-md rounded-3xl mx-4 lg:mx-8 relative overflow-hidden grain shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
+      <header className="mt-4 px-6 lg:px-12 py-8 lg:py-10 border border-white/10 bg-white/5 rounded-3xl mx-4 lg:mx-8 relative overflow-hidden grain shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
         <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-transparent opacity-60 pointer-events-none" />
         <FadeUp><p className="editorial-eyebrow text-accent flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-accent" /> {pageEyebrow}</p></FadeUp>
-        <FadeUp delay={0.1}><h1 className="mt-6 font-serif text-5xl lg:text-7xl text-foreground font-bold tracking-wide uppercase">{pageTitle}</h1></FadeUp>
+        <FadeUp delay={0.1}><h1 className="mt-3 text-balance font-serif text-4xl lg:text-6xl text-foreground font-bold leading-[1.05]">{pageTitle}</h1></FadeUp>
         <FadeUp delay={0.2}>
           <p className="mt-4 max-w-xl text-muted-foreground text-sm">
             {showCollectionsGrid
               ? "Explore our curated collections of luxury outfits and select sets."
-              : "Discover and filter luxury curation using natural language commands or search keys."}
+              : "Describe what you want in your own words, or pick a category below."}
           </p>
         </FadeUp>
         
         {/* Style Your Fashion Search Bar */}
         {!showCollectionsGrid && (
-          <div className="relative w-full max-w-2xl mt-8">
+          <div className="relative w-full max-w-2xl mt-6">
             <input
-              type="text"
-              placeholder="Style Your Fashion... (e.g. men's XL shirts under 20000)"
+              type="search"
+              aria-label="Describe what you are looking for"
+              placeholder="Men's shirts under 20000"
               value={styleInput}
               onChange={(e) => handleSearchChange(e.target.value)}
               className="w-full bg-white/10 border border-white/20 focus:border-accent pl-12 pr-6 py-4 rounded-full text-xs outline-none transition-all placeholder:text-muted-foreground/60 text-foreground shadow-lg"
@@ -653,6 +698,7 @@ function CategoriesPage() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-accent" />
             {styleInput && (
               <button
+                aria-label="Clear search"
                 onClick={() => handleSearchChange("")}
                 className="absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full bg-foreground/10 hover:bg-foreground/20 text-foreground transition-all cursor-pointer"
               >
@@ -671,20 +717,13 @@ function CategoriesPage() {
           {activeChips.map((chip, idx) => (
             <div key={idx} className="flex items-center gap-1.5 bg-accent/10 border border-accent/35 text-accent rounded-full py-1.5 px-3 text-[10px] uppercase tracking-wider font-bold shadow-sm">
               <span>{chip.label}</span>
-              <button onClick={() => clearFilter(chip.type)} className="p-0.5 rounded-full hover:bg-accent/25 transition-all text-accent cursor-pointer">
+              <button aria-label={`Remove ${chip.label}`} onClick={() => clearFilter(chip.type)} className="p-0.5 rounded-full hover:bg-accent/25 transition-all text-accent cursor-pointer">
                 <X className="w-3 h-3" />
               </button>
             </div>
           ))}
           <button
-            onClick={() => {
-              setStyleInput("");
-              navigate({
-                to: "/categories",
-                search: () => ({}),
-                replace: true
-              });
-            }}
+            onClick={clearAllFilters}
             className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground hover:text-accent underline transition-colors cursor-pointer"
           >
             Clear All
@@ -704,6 +743,7 @@ function CategoriesPage() {
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       navigate({
                         to: "/categories",
@@ -715,19 +755,20 @@ function CategoriesPage() {
                       });
                     }}
                     className={cn(
-                      "px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-semibold tracking-wider transition-all duration-200 uppercase whitespace-nowrap cursor-pointer",
+                      "relative min-h-10 px-4 rounded-full text-xs font-semibold tracking-wider transition-colors duration-200 uppercase whitespace-nowrap cursor-pointer",
                       isSelected
-                        ? "bg-accent text-obsidian shadow-[0_0_20px_-3px_rgba(200,169,106,0.6)] font-bold scale-[1.02]"
+                        ? "border border-transparent text-obsidian font-bold"
                         : "bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-foreground border border-white/10"
                     )}
                   >
-                    {cat}
+                    {isSelected && <FilterHighlight id="category" />}
+                    <span className="relative">{cat}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex w-full flex-wrap items-center gap-3">
               {/* Gender Filters */}
               <div className="flex items-center gap-1 bg-white/5 border border-white/10 p-1 rounded-full text-[10px] uppercase font-bold tracking-wider">
                 {["All", "Women", "Men", "Unisex"].map((g) => {
@@ -736,6 +777,7 @@ function CategoriesPage() {
                     <button
                       key={g}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => {
                         navigate({
                           to: "/categories",
@@ -747,21 +789,51 @@ function CategoriesPage() {
                         });
                       }}
                       className={cn(
-                        "px-2.5 py-1 rounded-full transition-colors cursor-pointer",
+                        "relative min-h-9 px-3 rounded-full transition-colors cursor-pointer",
                         isSelected
-                          ? "bg-accent text-obsidian shadow-sm font-bold"
+                          ? "text-obsidian font-bold"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      {g}
+                      {isSelected && <FilterHighlight id="gender" />}
+                      <span className="relative">{g}</span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Counter */}
-              <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest hidden md:inline-block">
-                {filteredProducts.length} {filteredProducts.length === 1 ? "Piece" : "Pieces"}
+              <button
+                type="button"
+                aria-pressed={isInStockOnly}
+                onClick={() => setIsInStockOnly((current) => !current)}
+                className={cn(
+                  "min-h-10 rounded-full border px-4 text-xs font-semibold transition-colors duration-200 cursor-pointer",
+                  isInStockOnly
+                    ? "border-gold/50 bg-gold/15 text-gold"
+                    : "border-white/10 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                In stock only
+              </button>
+
+              <label className="relative flex min-h-10 items-center rounded-full border border-white/10 text-xs font-semibold sm:ml-auto">
+                <span className="sr-only">Sort pieces</span>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as SortId)}
+                  className="min-h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-4 pr-9 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-gold [&>option]:bg-background [&>option]:text-foreground"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" />
+              </label>
+
+              <span aria-live="polite" className="text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+                {visibleProducts.length} {visibleProducts.length === 1 ? "piece" : "pieces"}
               </span>
             </div>
           </div>
@@ -775,162 +847,35 @@ function CategoriesPage() {
             No collections are currently published.
           </p>
         )
-      ) : isNewArrivalsView ? (
-        <div className="px-4 sm:px-6 lg:px-16 py-8 space-y-12 sm:space-y-14">
-          {/* 1. Newly Added Releases: First 2 Rows */}
-          {newArrivalSections.newlyAdded.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div className="flex items-center gap-2">
-                  <Star className="w-4 h-4 text-gold fill-gold/20" />
-                  <h2 className="font-serif text-lg sm:text-2xl font-bold tracking-wide uppercase text-foreground">
-                    Newly Added Releases
-                  </h2>
-                </div>
-                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
-                  {newArrivalSections.newlyAdded.length} {newArrivalSections.newlyAdded.length === 1 ? "Piece" : "Pieces"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 sm:gap-y-10 items-start">
-                {newArrivalSections.newlyAdded.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={userWishlist}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 2. Women's Wear New Items */}
-          {newArrivalSections.women.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h2 className="font-serif text-lg sm:text-2xl font-bold tracking-wide uppercase text-foreground">
-                  Women's Wear New Arrivals
-                </h2>
-                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
-                  {newArrivalSections.women.length} {newArrivalSections.women.length === 1 ? "Piece" : "Pieces"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 sm:gap-y-10 items-start">
-                {newArrivalSections.women.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={userWishlist}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 3. Men's Wear New Items */}
-          {newArrivalSections.men.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h2 className="font-serif text-lg sm:text-2xl font-bold tracking-wide uppercase text-foreground">
-                  Men's Wear New Arrivals
-                </h2>
-                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
-                  {newArrivalSections.men.length} {newArrivalSections.men.length === 1 ? "Piece" : "Pieces"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 sm:gap-y-10 items-start">
-                {newArrivalSections.men.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={userWishlist}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 4. Unisex Wear New Items */}
-          {newArrivalSections.unisex.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h2 className="font-serif text-lg sm:text-2xl font-bold tracking-wide uppercase text-foreground">
-                  Unisex Wear New Arrivals
-                </h2>
-                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
-                  {newArrivalSections.unisex.length} {newArrivalSections.unisex.length === 1 ? "Piece" : "Pieces"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 sm:gap-y-10 items-start">
-                {newArrivalSections.unisex.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={userWishlist}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 5. More New Releases */}
-          {newArrivalSections.others.length > 0 && (
-            <section className="space-y-4">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <h2 className="font-serif text-lg sm:text-2xl font-bold tracking-wide uppercase text-foreground">
-                  More New Releases
-                </h2>
-                <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-widest">
-                  {newArrivalSections.others.length} {newArrivalSections.others.length === 1 ? "Piece" : "Pieces"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 sm:gap-y-10 items-start">
-                {newArrivalSections.others.map((p) => (
-                  <ProductCard
-                    key={p.id}
-                    p={p}
-                    toggleShopWishlist={toggleShopWishlist}
-                    addToShopCart={addToShopCart}
-                    wishlist={userWishlist}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {filteredProducts.length === 0 && (
-            <div className="py-24 text-center text-sm text-muted-foreground italic bg-white/5 border border-white/10 rounded-3xl p-6">
-              No new products found matching the selected criteria.
+      ) : (
+        <div className="space-y-12 px-4 py-6 sm:px-6 lg:px-16">
+          {visibleProducts.length === 0 ? (
+            <div className="flex flex-col items-center gap-5 rounded-3xl border border-white/10 bg-white/5 px-6 py-20 text-center">
+              <Search className="h-8 w-8 text-gold" strokeWidth={1.5} />
+              <h2 className="font-serif text-2xl">Nothing matches those filters</h2>
+              <p className="max-w-sm text-sm text-muted-foreground">Remove a filter, or start again with the full catalogue.</p>
+              <button type="button" onClick={clearAllFilters} className="gold-btn">
+                Show all pieces
+              </button>
             </div>
+          ) : isNewArrivalsView && sort === "featured" ? (
+            NEW_ARRIVAL_GROUPS.filter(({ id }) => newArrivalSections[id].length > 0).map(({ id, title }) => (
+              <section key={id} className="space-y-5">
+                <SectionHeading
+                  title={title}
+                  aside={
+                    <span className="ml-auto shrink-0 text-sm text-muted-foreground">
+                      {newArrivalSections[id].length} {newArrivalSections[id].length === 1 ? "piece" : "pieces"}
+                    </span>
+                  }
+                />
+                <ProductGrid products={newArrivalSections[id]} />
+              </section>
+            ))
+          ) : (
+            <ProductGrid products={visibleProducts} />
           )}
         </div>
-      ) : (
-        <section className="px-4 sm:px-6 lg:px-16 py-8 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 sm:gap-y-10 bg-transparent items-start">
-          {filteredProducts.length === 0 ? (
-            <div className="col-span-full py-24 text-center text-sm text-muted-foreground italic bg-white/5 border border-white/10 rounded-3xl p-6">
-              No items found matching the selected filters.
-            </div>
-          ) : (
-            filteredProducts.map((p) => {
-              return (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={userWishlist}
-                />
-              );
-            })
-          )}
-        </section>
       )}
     </div>
   );

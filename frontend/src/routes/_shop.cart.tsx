@@ -1,3 +1,6 @@
+import { rememberReturnPath } from "@/lib/return-path";
+import { EmptyState } from "@/components/shop/EmptyState";
+import { getProductPricing } from "@/lib/product-pricing";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { usePortal } from "@/lib/portal-state";
@@ -36,6 +39,8 @@ const cartSearchSchema = z.object({
   size: z.string().optional(),
   coupon: z.string().optional(),
 });
+
+const countItems = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
 
 export const Route = createFileRoute("/_shop/cart")({
   validateSearch: (search) => cartSearchSchema.parse(search),
@@ -293,11 +298,12 @@ export function ShopCart() {
   const handleSingleBuyNow = (item: CartItem) => {
     if (!user) {
       toast.error("Please sign in to complete your purchase.");
+      rememberReturnPath("/cart");
       navigate({ to: "/login" });
       return;
     }
     const catalogProduct = state.products?.find((p) => p.id === item.productId);
-    const sizeStock = catalogProduct?.stockPerSize?.[item.selectedSize || "M"] ?? 10;
+    const sizeStock = catalogProduct?.stockPerSize?.[item.selectedSize || "M"] ?? 0;
 
     if (sizeStock === 0) {
       toast.error(`Size ${item.selectedSize || "M"} is currently out of stock.`);
@@ -720,6 +726,7 @@ export function ShopCart() {
   const handleStartPlaceOrder = () => {
     if (!user) {
       toast.error("Please sign in to place an order.");
+      rememberReturnPath("/cart");
       navigate({ to: "/login" });
       return;
     }
@@ -1012,23 +1019,11 @@ export function ShopCart() {
 
   if (cartItems.length === 0 && checkoutStep === "cart") {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center space-y-6">
-        <div className="w-16 h-16 bg-white/5 dark:bg-white/5 rounded-full flex items-center justify-center border border-white/10 shadow-inner backdrop-blur-md">
-          <ShoppingBag className="w-6 h-6 text-accent" />
-        </div>
-        <div>
-          <h2 className="font-serif text-3xl">Your Cart is Empty</h2>
-          <p className="text-muted-foreground mt-2 max-w-sm">
-            Explore our curated collections to discover statement pieces tailored for you.
-          </p>
-        </div>
-        <Link
-          to="/"
-          className="bg-gradient-to-r from-accent to-accent-rose text-white hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-8 py-3.5 text-xs font-bold uppercase tracking-widest rounded-full transition-transform hover:scale-105 active:scale-95"
-        >
-          Continue Shopping
-        </Link>
-      </div>
+      <EmptyState
+        icon={ShoppingBag}
+        title="Your bag is empty"
+        text="Pieces you add will wait here until you're ready to check out."
+      />
     );
   }
 
@@ -1039,12 +1034,12 @@ export function ShopCart() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-8 md:py-12 space-y-8 relative">
       
       {/* Checkout step visual indicators */}
-      <div className="flex justify-center items-center gap-4 text-xs font-bold uppercase tracking-widest pb-4 border-b border-white/10">
+      <div className="flex justify-center items-center gap-3 sm:gap-4 whitespace-nowrap text-xs font-bold uppercase tracking-wider sm:tracking-widest pb-4 border-b border-white/10">
         <button
           onClick={() => setCheckoutStep("cart")}
           className={`pb-1 ${checkoutStep === "cart" ? "text-accent border-b-2 border-accent" : "text-muted-foreground"}`}
         >
-          1. Shopping Cart
+          1. <span className="max-sm:hidden">Shopping </span>Cart
         </button>
         <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
         <button
@@ -1052,21 +1047,21 @@ export function ShopCart() {
           onClick={() => setCheckoutStep("address")}
           className={`pb-1 ${checkoutStep === "address" ? "text-accent border-b-2 border-accent" : "text-muted-foreground disabled:opacity-50"}`}
         >
-          2. Delivery Address
+          2. <span className="max-sm:hidden">Delivery </span>Address
         </button>
         <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
         <button
           disabled={checkoutStep !== "payment"}
           className={`pb-1 ${checkoutStep === "payment" ? "text-accent border-b-2 border-accent" : "text-muted-foreground disabled:opacity-50"}`}
         >
-          3. Secure Payment
+          3. <span className="max-sm:hidden">Secure </span>Payment
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
         
         {/* Left main area depending on checkout step */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="min-w-0 lg:col-span-8 space-y-6">
           
           {checkoutStep === "cart" && (
             <>
@@ -1085,10 +1080,10 @@ export function ShopCart() {
                     onChange={handleToggleSelectAll}
                     className="w-4 h-4 rounded border-white/20 bg-white/5 text-accent focus:ring-accent focus:ring-offset-background accent-accent cursor-pointer"
                   />
-                  Select All ({cartItems.length} items)
+                  Select All ({countItems(cartItems.length)})
                 </label>
                 {validSelectedKeys.length > 0 && (
-                  <span className="text-xs font-semibold text-accent animate-pulse">
+                  <span className="text-xs font-semibold text-accent">
                     {validSelectedKeys.length} selected
                   </span>
                 )}
@@ -1102,13 +1097,10 @@ export function ShopCart() {
 
                   const priceVal = Number(String(item.price).replace(/[^0-9.]/g, ""));
                   const catalogProd = state.products?.find((p) => p.id === item.productId);
-                  const origPriceVal = catalogProd?.originalPrice
-                    ? Number(String(catalogProd.originalPrice).replace(/[^0-9.]/g, ""))
-                    : (catalogProd?.price && Number(String(catalogProd.price).replace(/[^0-9.]/g, "")) > priceVal
-                    ? Number(String(catalogProd.price).replace(/[^0-9.]/g, ""))
-                    : Math.round(priceVal * 1.25));
+                  const listedPrice = catalogProd ? getProductPricing(catalogProd) : null;
+                  const origPriceVal = listedPrice?.originalValue ?? listedPrice?.priceValue ?? priceVal;
                   const hasDiscount = origPriceVal > priceVal;
-                  const discountPct = catalogProd?.discount || (hasDiscount ? Math.round(((origPriceVal - priceVal) / origPriceVal) * 100) : 0);
+                  const discountPct = hasDiscount ? Math.round(((origPriceVal - priceVal) / origPriceVal) * 100) : 0;
 
                   return (
                     <div
@@ -1555,7 +1547,7 @@ export function ShopCart() {
                         </button>
                         <button
                           onClick={handleProceedToPayment}
-                          className="bg-gradient-to-r from-accent to-accent-rose text-white hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 flex items-center gap-1.5"
+                          className="bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 flex items-center gap-1.5"
                         >
                           Proceed to Payment <ArrowRight className="w-4 h-4" />
                         </button>
@@ -1585,8 +1577,8 @@ export function ShopCart() {
                   onClick={() => { setPaymentMethod("razorpay"); setUseWalletSplit(false); }}
                   className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
                     paymentMethod === "razorpay" && !useWalletSplit
-                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-white"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-white"
+                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-foreground"
+                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <CheckCircle2 className={`w-5 h-5 self-end -mr-2 -mt-2 ${paymentMethod === "razorpay" && !useWalletSplit ? "text-accent" : "text-transparent"}`} />
@@ -1599,8 +1591,8 @@ export function ShopCart() {
                   onClick={() => { setPaymentMethod("card"); setUseWalletSplit(false); }}
                   className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
                     paymentMethod === "card" && !useWalletSplit
-                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-white"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-white"
+                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-foreground"
+                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <CheckCircle2 className={`w-5 h-5 self-end -mr-2 -mt-2 ${paymentMethod === "card" && !useWalletSplit ? "text-accent" : "text-transparent"}`} />
@@ -1613,8 +1605,8 @@ export function ShopCart() {
                   onClick={() => { setPaymentMethod("wallet"); setUseWalletSplit(false); }}
                   className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
                     paymentMethod === "wallet" && !useWalletSplit
-                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-white"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-white"
+                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-foreground"
+                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <CheckCircle2 className={`w-5 h-5 self-end -mr-2 -mt-2 ${paymentMethod === "wallet" && !useWalletSplit ? "text-accent" : "text-transparent"}`} />
@@ -1706,7 +1698,7 @@ export function ShopCart() {
                 <button
                   onClick={handleFinalOrderSubmit}
                   disabled={isPlacingOrder || (paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal)}
-                  className="bg-gradient-to-r from-accent to-accent-rose text-white hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                  className="bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                 >
                   {useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal
                     ? `Pay Remaining ₹${(finalTotal - Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal)).toLocaleString()} via Razorpay`
@@ -1719,7 +1711,7 @@ export function ShopCart() {
         </div>
 
         {/* Checkout Summary Sidebar */}
-        <div className="lg:col-span-4 space-y-6">
+        <div className="min-w-0 lg:col-span-4 space-y-6">
           <div className="liquid-glass p-6 space-y-6 shadow-xl">
             <h3 className="font-serif text-2xl border-b border-white/10 pb-4">Checkout Summary</h3>
 
@@ -1730,11 +1722,12 @@ export function ShopCart() {
                   Promo Coupon
                 </label>
                 <div className="flex gap-2">
-                  <div className="relative flex-1">
+                  <div className="relative min-w-0 flex-1">
                     <Tag className="absolute left-3 top-3.5 w-3.5 h-3.5 text-muted-foreground" />
                     <input
                       type="text"
-                      placeholder="FESTIVE20"
+                      placeholder="Enter code"
+                      aria-label="Coupon code"
                       className="w-full bg-white/5 dark:bg-white/5 border border-white/10 pl-10 pr-3 py-2.5 text-xs outline-none uppercase rounded-full focus:border-accent transition-colors"
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value)}
@@ -1757,7 +1750,7 @@ export function ShopCart() {
 
             <div className="space-y-3 pt-4 border-t border-white/10 text-xs">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Items Subtotal ({checkoutStep === "cart" ? selectedCount : checkoutItems.reduce((s, c) => s + c.qty, 0)} items)</span>
+                <span className="text-muted-foreground">Subtotal ({countItems(checkoutStep === "cart" ? selectedCount : checkoutItems.reduce((s, c) => s + c.qty, 0))})</span>
                 <span className="font-serif">₹{selectedTotal.toLocaleString()}</span>
               </div>
               {discountAmount > 0 && (
@@ -1791,9 +1784,9 @@ export function ShopCart() {
               <button
                 onClick={handleStartPlaceOrder}
                 disabled={selectedItems.length === 0}
-                className="w-full bg-gradient-to-r from-accent to-accent-rose text-white hover:shadow-[0_0_25px_rgba(212,175,55,0.5)] py-4 text-xs font-bold uppercase tracking-widest transition-all rounded-full flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
+                className="w-full bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_25px_rgba(212,175,55,0.5)] py-4 text-xs font-bold uppercase tracking-widest transition-all rounded-full flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
               >
-                Place Order <ArrowRight className="w-4 h-4" />
+                {user ? "Place Order" : "Sign In to Order"} <ArrowRight className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -1818,24 +1811,24 @@ export function ShopCart() {
       {/* Stock Check Modal / Dialog */}
       {stockCheckDialog?.open && (
         <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-6 z-50 animate-in fade-in duration-300">
-          <div className="liquid-glass border border-accent/20 max-w-xl w-full bg-zinc-950 p-6 rounded-3xl space-y-6 shadow-2xl">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="stock-notice-title" className="border border-border-subtle max-w-xl w-full bg-background text-foreground p-6 rounded-3xl space-y-6 shadow-2xl">
             <div className="text-center space-y-2">
-              <h3 className="font-serif text-2xl text-white">Stock Availability Notice</h3>
-              <p className="text-xs text-muted-foreground">Some products in your selection have stock limitations or are unavailable.</p>
+              <h3 id="stock-notice-title" className="font-serif text-2xl">Some pieces are limited</h3>
+              <p className="text-xs text-muted-foreground">{stockCheckDialog.inStockItems.length > 0 ? "You can carry on with what is available, or go back and change your bag." : "None of the pieces you chose can be ordered right now."}</p>
             </div>
 
             <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin">
               {/* Out of Stock / Partially Out of Stock Items */}
               {stockCheckDialog.outOfStockItems.length > 0 && (
                 <div className="space-y-2.5">
-                  <h4 className="text-xs uppercase tracking-widest text-rose-400 font-bold">Out of Stock / Insufficient Quantities</h4>
+                  <h4 className="text-xs uppercase tracking-widest text-rose-600 dark:text-rose-400 font-bold">Not available</h4>
                   <div className="space-y-2">
                     {stockCheckDialog.outOfStockItems.map(({ item, maxAvailable, reason }) => (
                       <div key={`${item.productId}-${item.selectedSize}`} className="p-3 bg-rose-950/10 border border-rose-500/10 rounded-2xl flex items-center gap-3">
                         <img src={item.image} className="w-10 h-12 object-cover rounded-lg" />
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-bold text-white truncate">{item.name} ({item.selectedSize})</div>
-                          <div className="text-[10px] text-rose-400 font-medium mt-0.5">{reason}</div>
+                          <div className="text-xs font-bold truncate">{item.name} ({item.selectedSize})</div>
+                          <div className="text-xs text-rose-600 dark:text-rose-400 font-medium mt-0.5">{reason}</div>
                         </div>
                       </div>
                     ))}
@@ -1846,14 +1839,14 @@ export function ShopCart() {
               {/* Fully In Stock Items */}
               {stockCheckDialog.inStockItems.length > 0 && (
                 <div className="space-y-2.5">
-                  <h4 className="text-xs uppercase tracking-widest text-emerald-400 font-bold">In Stock & Ready for Delivery</h4>
+                  <h4 className="text-xs uppercase tracking-widest text-emerald-700 dark:text-emerald-400 font-bold">Ready to order</h4>
                   <div className="space-y-2">
                     {stockCheckDialog.inStockItems.map(({ item, maxAvailable }) => (
                       <div key={`${item.productId}-${item.selectedSize}`} className="p-3 bg-emerald-950/10 border border-emerald-500/10 rounded-2xl flex items-center gap-3">
                         <img src={item.image} className="w-10 h-12 object-cover rounded-lg" />
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-bold text-white truncate">{item.name} ({item.selectedSize})</div>
-                          <div className="text-[10px] text-emerald-400 font-medium mt-0.5">Quantity: {Math.min(item.qty, maxAvailable)} pieces fully available</div>
+                          <div className="text-xs font-bold truncate">{item.name} ({item.selectedSize})</div>
+                          <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">Quantity: {Math.min(item.qty, maxAvailable)}</div>
                         </div>
                       </div>
                     ))}
@@ -1867,14 +1860,14 @@ export function ShopCart() {
                 onClick={() => setStockCheckDialog(null)}
                 className="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-foreground py-3 text-xs font-bold uppercase tracking-widest rounded-full transition-all"
               >
-                Cancel Order
+                Back to Bag
               </button>
-              <button
+              {stockCheckDialog.inStockItems.length > 0 && <button
                 onClick={handleConfirmStockAdjustment}
-                className="flex-1 bg-gradient-to-r from-accent to-accent-rose text-white hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] py-3 text-xs font-bold uppercase tracking-widest rounded-full transition-all"
+                className="flex-1 bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] py-3 text-xs font-bold uppercase tracking-widest rounded-full transition-all"
               >
-                Yes, Continue with Available Items
-              </button>
+                Continue
+              </button>}
             </div>
           </div>
         </div>
@@ -2116,7 +2109,7 @@ export function ShopCart() {
                 type="button"
                 disabled={Boolean(editItemModal.errorMsg) || editItemModal.qty <= 0}
                 onClick={handleModalSave}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent-rose text-white text-xs font-bold uppercase tracking-wider shadow-md hover:scale-105 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent-rose text-obsidian text-xs font-bold uppercase tracking-wider shadow-md hover:scale-105 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Save / Update
               </button>

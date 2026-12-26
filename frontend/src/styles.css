@@ -1032,3 +1032,134 @@ html:not(.dark) .fill-gold {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ---------- shop buttons ---------- */
+.gold-btn,
+.outline-btn {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0 2rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms ease,
+    border-color 200ms ease,
+    filter 200ms ease;
+}
+.gold-btn {
+  color: #0a0a0d;
+  background-image: linear-gradient(135deg, #e4cfa3, #c8a96a 55%, #a98a4f);
+  box-shadow: 0 10px 28px -12px rgba(200, 169, 106, 0.7);
+}
+.outline-btn {
+  border: 1px solid var(--input);
+}
+.gold-btn:active:not(:disabled),
+.outline-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.gold-btn:disabled,
+.outline-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.gold-btn:focus-visible,
+.outline-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .gold-btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+    box-shadow: 0 14px 34px -10px rgba(200, 169, 106, 0.8);
+  }
+  .outline-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+}
+
+/* White text on the gold accent is only 2.2:1; the theme's own accent-foreground is readable. */
+.shop-portal-layout .bg-accent.text-white {
+  color: var(--accent-foreground) !important;
+}
+/* Same deeper gold that .text-gold already uses on the light theme. */
+html:not(.dark) .shop-portal-layout .text-accent {
+  color: #7d6432;
+}
+
+/* ---------- page changes ---------- */
+.shop-header {
+  view-transition-name: shop-header;
+}
+::view-transition-old(root) {
+  animation: page-out 140ms ease-out both;
+}
+::view-transition-new(root) {
+  animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ---------- sign in, register, recovery ---------- */
+.auth-input {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--input);
+  border-radius: 1rem;
+  background: var(--surface);
+  padding: 0 1rem 0 2.75rem;
+  color: var(--foreground);
+  /* 16px keeps phones from zooming in when a field is tapped. */
+  font-size: 16px;
+  outline: none;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.auth-input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+.auth-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(200, 169, 106, 0.18);
+}
+.auth-input[aria-invalid="true"] {
+  border-color: #f43f5e;
+}
+.auth-photo {
+  animation: auth-drift 18s ease-out both;
+}
+@keyframes auth-drift {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+  }
+}

@@ -1,3 +1,5 @@
+import { formatOrderDate } from "@/lib/order-date";
+import { SignInGate } from "@/components/shop/SignInGate";
 import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
 import { getOrderTimeline, getReturnTimeline } from "@/lib/customer-timeline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -200,23 +202,12 @@ function ShopOrdersPage() {
 
   if (!user) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-6 text-center text-foreground">
-        <div className="liquid-glass p-8 max-w-md w-full border border-black/15 dark:border-white/20 rounded-3xl bg-white/70 dark:bg-white/5 shadow-xl">
-          <p className="editorial-eyebrow text-accent font-bold">Shop Members Only</p>
-          <h1 className="mt-4 font-serif text-3xl font-bold">Sign in to continue.</h1>
-          <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-            Your orders and transaction history are reserved for registered members of the maison.
-          </p>
-          <div className="mt-8 flex gap-4 justify-center">
-            <Link to="/login" className="bg-foreground text-background px-8 py-3.5 text-xs font-bold uppercase tracking-widest rounded-full hover:bg-accent hover:text-white transition-colors shadow-md">
-              Sign In
-            </Link>
-            <Link to="/register" className="border border-black/15 dark:border-white/20 px-8 py-3.5 text-xs font-bold uppercase tracking-widest rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
-              Register
-            </Link>
-          </div>
-        </div>
-      </div>
+      <SignInGate
+        icon={Package}
+        title="Track your orders"
+        text="Sign in to see where your orders are and to start a return."
+        benefits={["Live courier updates", "Invoices to download", "Returns within 7 days of delivery"]}
+      />
     );
   }
 
@@ -265,14 +256,14 @@ function ShopOrdersPage() {
 
       {/* Tab: All Orders */}
       {activeSubTab === "history" && (
-        <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-6 sm:p-8 rounded-3xl space-y-6 shadow-xl dark:shadow-none">
-          <div className="flex justify-between items-center pb-2 border-b border-black/10 dark:border-white/10">
+        <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-4 sm:p-8 rounded-3xl space-y-6 shadow-xl dark:shadow-none">
+          <div className="flex justify-between items-center gap-3 pb-2 border-b border-black/10 dark:border-white/10">
             <div>
               <h2 className="font-serif text-xl sm:text-2xl font-bold">Maison Orders Tracker</h2>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Click product name for details, or click card to expand complete order ledger</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">Open an order to track it, get the invoice or ask for a return.</p>
             </div>
-            <span className="text-[10px] bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 px-3 py-1 rounded-full text-muted-foreground font-mono font-bold">
-              {userOrders.length} orders total
+            <span className="text-[10px] bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 px-3 py-1 rounded-full shrink-0 whitespace-nowrap text-muted-foreground font-mono font-bold">
+              {userOrders.length} {userOrders.length === 1 ? "order" : "orders"}
             </span>
           </div>
 
@@ -308,9 +299,9 @@ function ShopOrdersPage() {
                         )}
 
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2">
                             <span className="font-mono text-[10px] font-bold text-accent">#{order.id}</span>
-                            <span className="text-[10px] text-muted-foreground font-mono">({order.date || "Recent"})</span>
+                            <span className="text-[10px] text-muted-foreground font-mono">{formatOrderDate(order.date)}</span>
                           </div>
                           <button
                             type="button"
@@ -360,7 +351,7 @@ function ShopOrdersPage() {
                       </div>
 
                       {/* Right: Status Badge & Order Total & Actions */}
-                      <div className="flex sm:flex-col justify-between sm:justify-center items-end gap-2 shrink-0 border-t sm:border-t-0 border-black/5 dark:border-white/5 pt-2 sm:pt-0">
+                      <div className="flex flex-wrap sm:flex-col sm:flex-nowrap justify-between sm:justify-center items-center sm:items-end gap-2 shrink-0 border-t sm:border-t-0 border-black/5 dark:border-white/5 pt-2 sm:pt-0">
                         <span className={`px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider ${getStatusBadge(order.status)}`}>
                           {order.status || "Processing"}
                         </span>
@@ -373,7 +364,7 @@ function ShopOrdersPage() {
                           <span className="text-[10px] uppercase tracking-wider text-muted-foreground block font-semibold">Total Amount</span>
                           <span className="font-mono text-sm sm:text-base font-bold text-accent">₹{order.total.toLocaleString()}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-1 flex-wrap justify-end">
+                        <div className="flex w-full sm:w-auto items-center gap-1.5 mt-1 flex-wrap justify-end">
                           {["processing", "pending", "pending approval", "order placed"].includes((order.status || "").toLowerCase()) && (
                             <button
                               type="button"
@@ -410,7 +401,7 @@ function ShopOrdersPage() {
                                   productImage: firstItem?.image || ""
                                 });
                               }}
-                              className="text-[10px] uppercase font-bold px-3 py-1 rounded-full border border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-white cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
+                              className="text-[10px] uppercase font-bold px-3 py-1 rounded-full border border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-obsidian cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
                             >
                               <Star className="w-3 h-3 fill-current" />
                               <span>Review</span>
@@ -429,8 +420,8 @@ function ShopOrdersPage() {
 
       {/* Tab: Returns & Refund Status */}
       {activeSubTab === "returns" && (
-        <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-6 sm:p-8 rounded-3xl space-y-6 shadow-xl dark:shadow-none">
-          <div className="flex justify-between items-center pb-2 border-b border-black/10 dark:border-white/10">
+        <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-4 sm:p-8 rounded-3xl space-y-6 shadow-xl dark:shadow-none">
+          <div className="flex justify-between items-center gap-3 pb-2 border-b border-black/10 dark:border-white/10">
             <div>
               <h2 className="font-serif text-xl sm:text-2xl font-bold">Returns & Refunds Tracker</h2>
               <p className="text-[11px] text-muted-foreground mt-0.5">Click card to view complete return timeline, settlement statement, and refund transaction details</p>
@@ -486,7 +477,7 @@ function ShopOrdersPage() {
                     </div>
 
                     {/* Right: Status Badge & Refund Amount */}
-                    <div className="flex sm:flex-col justify-between sm:justify-center items-end gap-2 shrink-0 border-t sm:border-t-0 border-black/5 dark:border-white/5 pt-2 sm:pt-0">
+                    <div className="flex flex-wrap sm:flex-col sm:flex-nowrap justify-between sm:justify-center items-center sm:items-end gap-2 shrink-0 border-t sm:border-t-0 border-black/5 dark:border-white/5 pt-2 sm:pt-0">
                       <span className={`px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider ${getStatusBadge(r.status)}`}>
                         {r.status}
                       </span>
@@ -868,7 +859,7 @@ function ShopOrdersPage() {
                               });
                               setSelectedOrderDetails(null);
                             }}
-                            className="text-[9px] uppercase font-bold px-3 py-1 rounded-full border border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-white cursor-pointer transition-colors flex items-center gap-1"
+                            className="text-[9px] uppercase font-bold px-3 py-1 rounded-full border border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-obsidian cursor-pointer transition-colors flex items-center gap-1"
                           >
                             <Star className="w-2.5 h-2.5 fill-current" />
                             <span>Rate Product</span>

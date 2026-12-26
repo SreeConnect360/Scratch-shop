@@ -1,17 +1,22 @@
 import { createFileRoute, Link, Outlet, useNavigate, useLocation } from "@tanstack/react-router";
 import { useState, useEffect, useRef, createContext, useContext, useMemo } from "react";
-import { searchPagePath } from "@/lib/clean-urls";
+import { HeaderIconLink } from "@/components/shop/HeaderIconLink";
+import { rememberReturnPath } from "@/lib/return-path";
+import { getSizeStock } from "@/lib/size-stock";
 import { usePortal, useCartTotal, DEFAULT_HOMEPAGE_LAYOUT } from "@/lib/portal-state";
 import { Search, Heart, ShoppingBag, Bell, Sun, Moon, ArrowRight, User, X, Minus, Plus, Menu, LogOut, LogIn } from "lucide-react";
 import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
 import { toast } from "sonner";
 import AssistantLauncher from "@/components/ai-assistant/AssistantLauncher";
-import { motion, useMotionValue, useSpring, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import SearchOverlay from "@/components/public/SearchOverlay";
 import Particles from "@/components/public/Particles";
 import BottomNav from "@/components/public/BottomNav";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
+
+/** Long enough to read the message and reach Undo. */
+const POPUP_MS = 4500;
 
 export interface QuickAddContextType {
   openQuickAdd: (product: any) => void;
@@ -98,7 +103,8 @@ function ShopLayout() {
     reloadHomepageLayout?.(true);
   }, [reloadHomepageLayout]);
 
-  const { shopCount, shopTotal } = useCartTotal();
+  const { shopCount } = useCartTotal();
+  const wishlistCount = state.user ? (state.shopWishlist[state.user.id] || []).length : 0;
   const navigate = useNavigate();
   const location = useLocation();
   const isHomepage = location.pathname === "/";
@@ -164,131 +170,10 @@ function ShopLayout() {
     el.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
   };
 
-  // Mouse Interaction States
-  const cursorX = useMotionValue(-100);
-  const cursorY = useMotionValue(-100);
-  const ringX = useMotionValue(-100);
-  const ringY = useMotionValue(-100);
-
-  const springConfig = { damping: 35, stiffness: 350, mass: 0.3 };
-  const ringSpringConfig = { damping: 25, stiffness: 150, mass: 0.6 };
-
-  const cursorXSpring = useSpring(cursorX, springConfig);
-  const cursorYSpring = useSpring(cursorY, springConfig);
-  const ringXSpring = useSpring(ringX, ringSpringConfig);
-  const ringYSpring = useSpring(ringY, ringSpringConfig);
-
-  const [cursorType, setCursorType] = useState<"default" | "hover" | "view" | "explore" | "pill">("default");
-  const [cursorText, setCursorText] = useState("");
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
-
+  // Signing in returns to the last page visited before the sign-in pages.
   useEffect(() => {
-    const checkTouch = () => {
-      setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    };
-    checkTouch();
-
-    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) return;
-
-    const moveCursor = (e: MouseEvent) => {
-      cursorX.set(e.clientX);
-      cursorY.set(e.clientY);
-      ringX.set(e.clientX);
-      ringY.set(e.clientY);
-    };
-
-    window.addEventListener("mousemove", moveCursor);
-    return () => window.removeEventListener("mousemove", moveCursor);
-  }, []);
-
-  // Event delegation for cursor types
-  useEffect(() => {
-    if (isTouchDevice) return;
-
-    const handleMouseOver = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target) return;
-
-      const magneticBtn = target.closest(".magnetic-btn");
-      if (magneticBtn) {
-        setCursorType("hover");
-        return;
-      }
-
-      const button = target.closest("button, a, input, select, textarea, [role='button']");
-      if (button) {
-        if (button.classList.contains("nav-link") || button.closest("nav")) {
-          setCursorType("pill");
-        } else if (button.closest(".product-card-hover") || button.classList.contains("product-card-link")) {
-          setCursorType("view");
-          setCursorText("View");
-        } else {
-          setCursorType("hover");
-        }
-        return;
-      }
-
-      const img = target.closest("img, .explore-img");
-      if (img) {
-        setCursorType("explore");
-        setCursorText("Explore");
-        return;
-      }
-
-      setCursorType("default");
-    };
-
-    window.addEventListener("mouseover", handleMouseOver);
-    return () => window.removeEventListener("mouseover", handleMouseOver);
-  }, [isTouchDevice]);
-
-  // Magnetic button physics
-  useEffect(() => {
-    if (isTouchDevice) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const magneticElements = document.querySelectorAll(".magnetic-btn");
-      magneticElements.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        const elX = rect.left + rect.width / 2;
-        const elY = rect.top + rect.height / 2;
-
-        const distX = e.clientX - elX;
-        const distY = e.clientY - elY;
-        const distance = Math.sqrt(distX * distX + distY * distY);
-
-        if (distance < 75) {
-          const strength = 0.2;
-          const x = distX * strength;
-          const y = distY * strength;
-          (el as HTMLElement).style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.05)`;
-          (el as HTMLElement).style.transition = "transform 0.1s ease-out";
-        } else {
-          (el as HTMLElement).style.transform = "";
-          (el as HTMLElement).style.transition = "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)";
-        }
-      });
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [isTouchDevice]);
-
-  // Glass moving light reflections
-  useEffect(() => {
-    const handleGlassReflection = (e: MouseEvent) => {
-      const cards = document.querySelectorAll(".glass-shine-container");
-      cards.forEach((card) => {
-        const rect = card.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * 100;
-        const y = ((e.clientY - rect.top) / rect.height) * 100;
-        (card as HTMLElement).style.setProperty("--mouse-x", `${x}%`);
-        (card as HTMLElement).style.setProperty("--mouse-y", `${y}%`);
-      });
-    };
-    window.addEventListener("mousemove", handleGlassReflection);
-    return () => window.removeEventListener("mousemove", handleGlassReflection);
-  }, []);
+    rememberReturnPath(window.location.pathname + window.location.search);
+  }, [location.href]);
 
   const [popup, setPopup] = useState<{
     visible: boolean;
@@ -323,7 +208,7 @@ function ShopLayout() {
     });
     popupTimerRef.current = setTimeout(() => {
       setPopup(prev => ({ ...prev, visible: false }));
-    }, 2000);
+    }, POPUP_MS);
   };
 
   const handleUndoClick = () => {
@@ -336,7 +221,7 @@ function ShopLayout() {
     }));
     popupTimerRef.current = setTimeout(() => {
       setPopup(prev => ({ ...prev, visible: false }));
-    }, 2000);
+    }, POPUP_MS);
   };
 
   const handleRedoClick = () => {
@@ -349,32 +234,17 @@ function ShopLayout() {
     }));
     popupTimerRef.current = setTimeout(() => {
       setPopup(prev => ({ ...prev, visible: false }));
-    }, 2000);
+    }, POPUP_MS);
   };
 
   const openQuickAdd = (product: any) => {
     setQuickAddProduct(product);
   };
 
-  // Search autocomplete state
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const searchRef = useRef<HTMLDivElement>(null);
-
-  // Suggested keywords
-  const trendingSearches = ["Corset", "Cashmere", "Trousers", "Linen", "Maison", "Atelier"];
-
-  // Filter products by autocomplete
   const products = (state.products || []).filter(p => !p.status || p.status === "PUBLISHED" || p.status === "published");
-  const suggestions = searchQuery.trim()
-    ? products.filter(p => (p.name || "").toLowerCase().includes(searchQuery.toLowerCase()) || (p.house || "").toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5)
-    : [];
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setShowSuggestions(false);
-      }
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setShowNotifications(false);
       }
@@ -382,14 +252,6 @@ function ShopLayout() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      setShowSuggestions(false);
-      window.open(searchPagePath(searchQuery), '_blank');
-    }
-  };
 
   // User notifications & wishlist count
   const user = state.user;
@@ -471,7 +333,7 @@ function ShopLayout() {
 
         {/* Premium Full-Width Liquid Glass Header (flush top, left, right) */}
         <div className={cn(
-          "sticky top-0 z-50 transition-all duration-500 ease-in-out w-full",
+          "shop-header sticky top-0 z-50 transition-[transform,opacity] duration-500 ease-out w-full",
           isProductPage && !showNavbar && "-translate-y-28 opacity-0 pointer-events-none"
         )}>
           <header
@@ -515,11 +377,20 @@ function ShopLayout() {
                       <Link
                         to={item.to as any}
                         search={item.search as any}
-                        className="relative rounded-full px-3 py-1.5 text-base lg:text-lg tracking-[0.04em] font-bold transition-colors duration-300 outline-none focus:outline-none focus-visible:outline-none whitespace-nowrap"
+                        className="relative rounded-full px-3 py-1.5 text-base lg:text-lg tracking-[0.04em] font-bold transition-colors duration-300 outline-none focus-visible:ring-2 focus-visible:ring-gold whitespace-nowrap"
+                        aria-current={isActive ? "page" : undefined}
                       >
                         <span className={isActive ? "text-gold font-extrabold" : "text-ink-muted hover:text-ink"}>
                           {item.name}
                         </span>
+                        {isActive && (
+                          <motion.span
+                            layoutId="nav-underline"
+                            aria-hidden="true"
+                            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                            className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-gold"
+                          />
+                        )}
                       </Link>
                     </li>
                   );
@@ -531,6 +402,7 @@ function ShopLayout() {
             <div className="flex items-center gap-2 z-10">
               <motion.button
                 type="button"
+                aria-label="Search"
                 onClick={() => setSearchOpen(true)}
                 whileHover={{ scale: 1.12, rotate: 4 }}
                 whileTap={{ scale: 0.9 }}
@@ -539,42 +411,14 @@ function ShopLayout() {
                 <Search size={18} strokeWidth={1.8} />
               </motion.button>
 
-              <Link to="/wishlist" className="hidden md:block">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.12, rotate: 4 }}
-                  whileTap={{ scale: 0.9 }}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer"
-                >
-                  <Heart size={18} strokeWidth={1.8} />
-                </motion.button>
-              </Link>
-
-              <Link to="/cart" className="hidden md:block">
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.12, rotate: 4 }}
-                  whileTap={{ scale: 0.9 }}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer"
-                >
-                  <ShoppingBag size={18} strokeWidth={1.8} />
-                </motion.button>
-              </Link>
+              <HeaderIconLink to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} />
+              <HeaderIconLink to="/cart" icon={ShoppingBag} label="Bag" count={shopCount} />
 
               {(!layout || !layout.navigation || !layout.navigation.visibleItems || layout.navigation.visibleItems.includes("Account")) && (
                 <div className="relative group py-2 hidden md:block">
-                  <Link to="/account" search={{ tab: "profile" }}>
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.12, rotate: 4 }}
-                      whileTap={{ scale: 0.9 }}
-                      className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer"
-                    >
-                      <User size={18} strokeWidth={1.8} />
-                    </motion.button>
-                  </Link>
+                  <HeaderIconLink to="/account" search={{ tab: "profile" }} icon={User} label="Account" />
                   {/* Dropdown Menu */}
-                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-52 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
+                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-52 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
                     <div className="space-y-1.5">
                       {[
                         { tab: "profile", label: "Profile" },
@@ -620,6 +464,7 @@ function ShopLayout() {
               <div ref={notifRef} className="relative group py-2 hidden md:block" onMouseEnter={markNotificationsRead}>
                 <motion.button
                   type="button"
+                  aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}
                   whileHover={{ scale: 1.12, rotate: 4 }}
                   whileTap={{ scale: 0.9 }}
                   className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer focus:outline-none animate-in"
@@ -630,7 +475,7 @@ function ShopLayout() {
                   )}
                 </motion.button>
 
-                <div className="absolute right-0 top-full mt-1 w-80 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-5 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-all duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
+                <div className="absolute right-0 top-full mt-1 w-80 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-5 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
                   <div className="flex justify-between items-center border-b border-black/10 dark:border-white/10 pb-3 mb-3">
                     <h4 className="font-serif text-sm font-semibold text-foreground">Notifications</h4>
                     <button
@@ -837,37 +682,47 @@ function ShopLayout() {
         {(!layout || layout.footer?.enabled !== false) ? (
           <footer className="relative z-10 w-full pt-10 sm:pt-14 pb-20 sm:pb-12 bg-white/40 dark:bg-black/40 backdrop-blur-xl border-0 !border-none mt-16 sm:mt-24">
             <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
-              <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-3">
+              <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
                 <div className="space-y-3">
                   <Link to="/" className="inline-block transition-opacity hover:opacity-90">
                     <BrandLogo className="h-10 sm:h-12 w-auto max-w-[180px] sm:max-w-[220px] object-contain" />
                   </Link>
                   <p className="leading-relaxed text-xs text-muted-foreground">{layout?.footer?.aboutText || "ReeVibes is a high-fidelity luxury e-commerce experience designed for global styling curators."}</p>
                 </div>
+                <nav aria-label="Shop" className="space-y-3">
+                  <div className="text-foreground font-semibold uppercase tracking-wider text-xs">Shop</div>
+                  <div className="flex flex-col gap-2">
+                    {FOOTER_SHOP_LINKS.map((item) => (
+                      <Link key={item.label} to="/categories" search={item.search as any} className="hover:text-accent transition-colors font-semibold text-xs text-muted-foreground">
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                </nav>
                 <div className="space-y-3">
                   <div className="text-foreground font-semibold uppercase tracking-wider text-xs">Quick Links</div>
                   <div className="flex flex-col gap-2">
                     <button onClick={() => setActiveFooterPopup('about')} className="hover:text-accent transition-colors text-left font-semibold cursor-pointer bg-transparent border-none p-0 outline-none text-xs text-muted-foreground">About Us</button>
-                    <button onClick={() => setActiveFooterPopup('returns')} className="hover:text-accent transition-colors text-left font-semibold cursor-pointer bg-transparent border-none p-0 outline-none text-xs text-muted-foreground">Returns & Exchanges</button>
+                    <button onClick={() => setActiveFooterPopup('returns')} className="hover:text-accent transition-colors text-left font-semibold cursor-pointer bg-transparent border-none p-0 outline-none text-xs text-muted-foreground">Returns</button>
                     <Link to="/privacy" className="hover:text-accent transition-colors text-left font-semibold text-xs text-muted-foreground">Privacy Policy</Link>
                     <Link to="/terms" className="hover:text-accent transition-colors text-left font-semibold text-xs text-muted-foreground">Terms of Service</Link>
                   </div>
                 </div>
                 <div className="space-y-3 font-mono text-[11px] text-muted-foreground">
                   <div className="text-foreground font-serif font-semibold uppercase tracking-wider not-mono text-xs">Concierge Desk</div>
-                  <div>Phone: {layout?.footer?.phone || "+91 98765 43210"}</div>
-                  <div>Email: {layout?.footer?.email || "concierge@reevibes.com"}</div>
+                  <div>Phone: <a href={`tel:${(layout?.footer?.phone || "").replace(/[^+\d]/g, "")}`} className="hover:text-accent transition-colors">{layout?.footer?.phone}</a></div>
+                  <div>Email: <a href={`mailto:${layout?.footer?.email || "concierge@reevibes.com"}`} className="hover:text-accent transition-colors">{layout?.footer?.email || "concierge@reevibes.com"}</a></div>
                   <div className="not-mono text-xs mt-2">{layout?.footer?.address || "UB City, Level 14, Bangalore, Karnataka - 560001"}</div>
                 </div>
               </div>
               <div className="border-t border-white/10 mt-10 pt-6 text-center text-[10px] text-muted-foreground">
-                © 2026 ReeVibes. Designed by Google DeepMind Team. All Rights Reserved.
+                © {new Date().getFullYear()} ReeVibes. All rights reserved.
               </div>
             </div>
           </footer>
         ) : (
           <footer className="relative z-10 w-full py-8 text-center text-[10px] text-muted-foreground bg-white/40 dark:bg-black/40 backdrop-blur-xl border-0 !border-none">
-            © 2026 ReeVibes. Designed by Google DeepMind Team. All Rights Reserved.
+            © {new Date().getFullYear()} ReeVibes. All rights reserved.
           </footer>
         )}
       </div>
@@ -930,8 +785,8 @@ function ShopLayout() {
 
       {/* Floating Bottom Popup */}
       {popup.visible && (
-        <div className="fixed bottom-10 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 fade-in duration-300">
-          <div className="liquid-glass border border-white/20 bg-black/95 text-white px-6 py-3 rounded-full flex items-center gap-4 shadow-2xl">
+        <div role="status" className={cn("fixed bottom-24 left-1/2 w-max max-w-[92vw] -translate-x-1/2 z-[95] animate-in slide-in-from-bottom-5 fade-in duration-300", !isProductPage && "md:bottom-10")}>
+          <div className="border border-white/20 bg-obsidian text-white px-6 py-3 rounded-full flex items-center gap-4 shadow-2xl">
             <span className="text-xs font-semibold">{popup.message}</span>
             <div className="h-4 w-px bg-white/20" />
             {popup.isUndoState ? (
@@ -953,12 +808,20 @@ function ShopLayout() {
         </div>
       )}
 
-      {(!layout || layout.chatbot?.enabled !== false) && <AssistantLauncher />}
+      {(!layout || layout.chatbot?.enabled !== false) && <AssistantLauncher isRaised={isProductPage} />}
       
       </ShopNotificationContext.Provider>
     </QuickAddContext.Provider>
   );
 }
+
+const FOOTER_SHOP_LINKS = [
+  { label: "New arrivals", search: { tag: "New" } },
+  { label: "Trending", search: { tag: "Trending" } },
+  { label: "Women", search: { gender: "Women" } },
+  { label: "Men", search: { gender: "Men" } },
+  { label: "Collections", search: { view: "collections" } },
+];
 
 function FooterPopupModal({
   type,
@@ -974,9 +837,9 @@ function FooterPopupModal({
       body: "Maison ReeVibes represents the zenith of high-fidelity luxury digital curations. Founded in 2024, our platform bridges the gap between avant-garde runway styling and digital-first pageantry. We curate works from top-tier fashion designers, independent couturiers, and global styling visionaries. Our mission is to democratize high fashion while preserving its pristine artisanal excellence."
     },
     returns: {
-      title: "Returns & Exchanges Curation",
-      subtitle: "CONCIERGE EXCHANGE POLICY",
-      body: "We offer a 14-day complimentary returns concierge service for all unworn, tag-intact garments. To initiate a return, navigate to your Account Portal, select Order History, and request a return. A courier concierge will be scheduled for home pick-up within 48 hours. Refunds are credited directly to your ReeVibes Wallet or original payment method upon standard quality inspections."
+      title: "Returns",
+      subtitle: "WITHIN 7 DAYS OF DELIVERY",
+      body: "Unworn pieces with their tags still on can be returned within 7 days of delivery. Open My Orders, choose the delivered order and request a return. Once it is approved, a courier collects the piece from your address. Your refund is issued after we have checked it."
     },
     privacy: {
       title: "Privacy & Data Protection",
@@ -1018,7 +881,7 @@ function FooterPopupModal({
           <div className="pt-6 flex justify-end">
             <button
               onClick={onClose}
-              className="px-6 py-2 bg-accent text-white font-bold text-xs uppercase tracking-widest rounded-full hover:bg-accent-foreground transition-all duration-300 shadow-[0_0_12px_rgba(212,175,55,0.3)] border border-accent/20 cursor-pointer"
+              className="px-6 py-2 bg-accent text-white font-bold text-xs uppercase tracking-widest rounded-full hover:brightness-105 transition-all duration-300 shadow-[0_0_12px_rgba(212,175,55,0.3)] border border-accent/20 cursor-pointer"
             >
               Acknowledge
             </button>
@@ -1043,8 +906,17 @@ function QuickAddModal({
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [qty, setQty] = useState<number>(1);
 
-  const availableSizes = product.sizes || ["S", "M", "L", "XL"];
-  const stockPerSize = product.stockPerSize || { S: 5, M: 8, L: 4, XL: 2 };
+  const sizeStock = getSizeStock(product);
+  const availableSizes = sizeStock.map(({ size }) => size);
+  const stockPerSize = Object.fromEntries(sizeStock.map(({ size, units }) => [size, units]));
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
 
   const handleAdd = () => {
     if (!selectedSize) {
@@ -1062,22 +934,23 @@ function QuickAddModal({
     };
     addToShopCart(item);
     triggerPopup(
-      `${product.name} (${selectedSize} x ${qty}) added to cart!`,
+      `${product.name} (${selectedSize} x ${qty}) added to bag`,
       () => removeFromShopCart(product.id, selectedSize),
-      `${product.name} (${selectedSize}) removed from cart.`,
+      `${product.name} (${selectedSize}) removed from bag`,
       () => addToShopCart(item),
-      `${product.name} (${selectedSize}) added to cart!`
+      `${product.name} (${selectedSize}) added to bag`
     );
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-[92%] sm:w-[95%] max-w-lg max-h-[90vh] md:max-h-none overflow-hidden bg-background/95 border border-border-subtle rounded-3xl shadow-2xl p-5 sm:p-6 md:p-8 text-foreground animate-in zoom-in-95 duration-200 flex flex-col">
+    <div onClick={onClose} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 animate-in fade-in duration-200 sm:items-center sm:p-4">
+      <div role="dialog" aria-modal="true" aria-label={`Choose a size for ${product.name}`} onClick={(e) => e.stopPropagation()} className="relative w-full max-w-lg max-h-[90vh] overflow-hidden bg-background border border-border-subtle rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 text-foreground animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-2 duration-300 ease-out flex flex-col">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 text-muted-foreground hover:text-foreground transition-colors rounded-full bg-foreground/5 hover:bg-foreground/10 z-10"
+          aria-label="Close"
+          className="absolute top-4 right-4 p-3 text-muted-foreground hover:text-foreground transition-colors rounded-full bg-foreground/5 hover:bg-foreground/10 z-10"
         >
           <X className="w-4 h-4" />
         </button>
@@ -1117,8 +990,12 @@ function QuickAddModal({
                     <button
                       key={size}
                       disabled={!hasStock}
-                      onClick={() => setSelectedSize(size)}
-                      className={`text-xs min-w-[42px] h-9 font-bold rounded-full transition-all duration-200 flex items-center justify-center px-3 ${
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setSelectedSize(size);
+                        setQty((prev) => Math.min(prev, stock));
+                      }}
+                      className={`text-xs min-w-[48px] h-11 font-bold rounded-full transition-all duration-200 flex items-center justify-center px-3 ${
                         !hasStock
                           ? "opacity-30 bg-foreground/5 line-through text-muted-foreground cursor-not-allowed border border-transparent"
                           : isSelected
@@ -1141,18 +1018,20 @@ function QuickAddModal({
               <div className="flex items-center gap-4">
                 <div className="flex items-center border border-border-subtle rounded-full bg-foreground/5 p-1">
                   <button
+                    aria-label="One fewer"
                     onClick={() => setQty(prev => Math.max(1, prev - 1))}
-                    className="w-8 h-8 flex items-center justify-center hover:text-accent transition-colors rounded-full hover:bg-foreground/5"
+                    className="w-10 h-10 flex items-center justify-center hover:text-accent transition-colors rounded-full hover:bg-foreground/5"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <span className="w-8 text-center text-xs font-mono font-bold">{qty}</span>
                   <button
+                    aria-label="One more"
                     onClick={() => {
-                      const maxStock = selectedSize ? (stockPerSize[selectedSize] ?? 10) : 10;
+                      const maxStock = selectedSize ? (stockPerSize[selectedSize] ?? 0) : 10;
                       setQty(prev => Math.min(maxStock, prev + 1));
                     }}
-                    className="w-8 h-8 flex items-center justify-center hover:text-accent transition-colors rounded-full hover:bg-foreground/5"
+                    className="w-10 h-10 flex items-center justify-center hover:text-accent transition-colors rounded-full hover:bg-foreground/5"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -1172,13 +1051,9 @@ function QuickAddModal({
           <button
             onClick={handleAdd}
             disabled={!selectedSize}
-            className={`w-full py-3.5 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 rounded-full transition-all duration-300 shadow-md ${
-              selectedSize
-                ? "bg-foreground text-background hover:bg-accent hover:text-white cursor-pointer"
-                : "bg-foreground/10 text-muted-foreground/50 cursor-not-allowed opacity-50"
-            }`}
+            className="gold-btn w-full"
           >
-            <ShoppingBag className="w-4 h-4" /> Add to Cart
+            <ShoppingBag className="w-4 h-4" /> {selectedSize ? "Add to bag" : "Choose a size"}
           </button>
         </div>
       </div>
