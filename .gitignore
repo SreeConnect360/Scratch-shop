@@ -46,6 +46,5 @@ history_dirs.txt
 %TEMP%/
 *.apk
 
-
-
-
+# Kept on this computer only: old copies, crash logs, app builds
+_local/

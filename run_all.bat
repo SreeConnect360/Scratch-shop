@@ -24,7 +24,7 @@ echo.
 
 :: 2. Start Spring Boot Backend
 echo [2/3] Starting Spring Boot Backend...
-start "ReeVibes Backend" cmd /c "echo Starting Spring Boot Backend... && cd backend-spring-boot && mvnw spring-boot:run"
+start "ReeVibes Backend" cmd /c "echo Starting Spring Boot Backend... && cd backend && set SPRING_JPA_HIBERNATE_DDL_AUTO=none&& mvnw spring-boot:run"
 echo [SUCCESS] Backend startup initiated in a new window.
 echo.
 
@@ -32,20 +32,20 @@ echo.
 echo [3/3] Starting Vite React Frontend...
 where bun >nul 2>&1
 if %errorlevel% equ 0 (
-    if exist bun.lock (
-        start "ReeVibes Frontend" cmd /c "echo Starting Vite Frontend via Bun... && bun run dev"
+    if exist frontend\bun.lock (
+        start "ReeVibes Frontend" cmd /c "echo Starting Vite Frontend via Bun... && cd frontend && bun run dev"
     ) else (
-        start "ReeVibes Frontend" cmd /c "echo Starting Vite Frontend via NPM... && npm run dev"
+        start "ReeVibes Frontend" cmd /c "echo Starting Vite Frontend via NPM... && cd frontend && npm run dev"
     )
 ) else (
-    start "ReeVibes Frontend" cmd /c "echo Starting Vite Frontend via NPM... && npm run dev"
+    start "ReeVibes Frontend" cmd /c "echo Starting Vite Frontend via NPM... && cd frontend && npm run dev"
 )
 echo [SUCCESS] Frontend startup initiated in a new window.
 echo.
 
 echo ===================================================
 echo All services initiated! Keep the windows open.
-echo Frontend: http://localhost:5173
+echo Frontend: http://localhost:8080
 echo Backend:  http://localhost:8081
 echo ===================================================
 pause

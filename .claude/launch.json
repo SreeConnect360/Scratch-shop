@@ -4,7 +4,7 @@
     {
       "name": "reevibes-frontend",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": ["run", "--cwd", "frontend", "dev"],
       "port": 8080,
       "autoPort": true
     }
