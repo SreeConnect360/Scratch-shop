@@ -125,7 +125,7 @@ public class AIFunctionRegistry {
 
                 case "BLOCKED":
                     result.put("status", "BLOCKED");
-                    result.put("message", "Action restricted. Cannot access vendor/contest/admin systems.");
+                    result.put("message", "Action restricted. Cannot access vendor or admin systems.");
                     break;
 
                 default:

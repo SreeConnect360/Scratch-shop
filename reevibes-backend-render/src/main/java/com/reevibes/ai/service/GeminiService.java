@@ -146,7 +146,7 @@ public class GeminiService {
                "BUILD_COMPLETE_OUTFIT, SUGGEST_MATCHING_PRODUCTS\n" +
                "\n" +
                "CRITICAL SECURITY:\n" +
-               "- Access to Admin portal, Contest registry or walk moderation is strictly restricted. Return intent: \"BLOCKED\" if requested.\n" +
+               "- Access to the Admin portal is strictly restricted. Return intent: \"BLOCKED\" if requested.\n" +
                "- Checkout operations must require user confirmation.";
     }
 }

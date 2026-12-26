@@ -518,7 +518,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
                   <div className="space-y-1.5 text-center py-2 text-rose-400">
                     <ShieldAlert className="w-7 h-7 mx-auto text-rose-400 mb-1" />
                     <div className="text-xs font-bold">Restricted Operation</div>
-                    <div className="text-[10px] text-muted-foreground">Maison Concierge is restricted from altering admin, vendor, or contest data.</div>
+                    <div className="text-[10px] text-muted-foreground">Maison Concierge is restricted from altering admin or vendor data.</div>
                   </div>
                 )}
 

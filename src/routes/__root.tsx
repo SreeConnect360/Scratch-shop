@@ -61,26 +61,26 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "ReeVibes — Indian Editorial Fashion Platform" },
+      { title: "ReeVibes — Indian Fashion, Curated" },
       {
         name: "description",
         content:
-          "ReeVibes is a luxury editorial platform celebrating beauty through Indian fashion contests, runway storytelling and cinematic photography.",
+          "Shop curated Indian fashion at ReeVibes: new arrivals, best sellers and limited pieces, delivered across India.",
       },
       { name: "author", content: "ReeVibes" },
-      { property: "og:title", content: "ReeVibes — Indian Editorial Fashion Platform" },
+      { property: "og:title", content: "ReeVibes — Indian Fashion, Curated" },
       {
         property: "og:description",
         content:
-          "ReeVibes is a luxury editorial platform celebrating beauty through Indian fashion contests, runway storytelling and cinematic photography.",
+          "Shop curated Indian fashion at ReeVibes: new arrivals, best sellers and limited pieces, delivered across India.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "ReeVibes — Indian Editorial Fashion Platform" },
+      { name: "twitter:title", content: "ReeVibes — Indian Fashion, Curated" },
       {
         name: "twitter:description",
         content:
-          "ReeVibes is a luxury editorial platform celebrating beauty through Indian fashion contests, runway storytelling and cinematic photography.",
+          "Shop curated Indian fashion at ReeVibes: new arrivals, best sellers and limited pieces, delivered across India.",
       },
       {
         property: "og:image",

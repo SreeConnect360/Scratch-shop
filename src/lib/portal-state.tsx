@@ -1,11 +1,10 @@
 // Centralized client-only store for ReeVibes.
-// Persists to localStorage and powers BOTH the public portal and admin portal.
+// Persists to localStorage and powers BOTH the shop and its admin portal.
 // Admin writes propagate instantly to public reads (and vice versa) because
 // every page reads from the same single React context.
 
 import type { SavedRecord } from "./fulfillment";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
-import { NOTIFICATIONS_SEED, SEED_COMMENTS, type CommentItem } from "./portal-data";
 import { BACKEND_URL } from "./config";
 import {
   apiFetch,
@@ -21,10 +20,7 @@ import {
   type AuthSession,
 } from "./auth-session";
 import { toast } from "sonner";
-import {
-  PLATFORM_USERS, CONTESTANT_APPLICATIONS, ABUSE_REPORTS, PRODUCTS,
-  type PlatformUser, type ContestantApplication, type AbuseReport, type Role, type Product,
-} from "./data";
+import { PRODUCTS, type PlatformUser, type Role, type Product } from "./data";
 import { slugify, getProductSlug } from "./slug";
 import {
   fetchAdminCatalogFromSupabase,
@@ -169,24 +165,6 @@ export type PortalUser = {
 
 export type CartItem = { productId: string; name: string; house: string; price: string; image: string; qty: number; selectedSize?: string; sizeBreakdown?: Record<string, number> };
 export type Notif = { id: string; icon: string; title: string; body: string; time: string; unread: boolean; createdAt?: number };
-export type DraftApp = Record<string, unknown> & { id: string; updatedAt: string; step: number };
-
-/* ───────── Admin-side domain slices ───────── */
-export type Position = "Top16" | "Top8" | "Top4" | "Top2" | "Winner";
-
-export type PublishedContest = {
-  id: string;
-  country: string;
-  year: number;
-  stage: string;
-  published: boolean;
-  logo?: string;
-  logoWhite?: string;
-  logoBlack?: string;
-};
-
-export type WorkflowStatus = "Applied" | "Approved" | "Hold" | "Thank You" | "Block" | "Selected";
-export type JudgeCriteria = "catwalk" | "personality" | "communication" | "q1" | "q2" | "appearance" | "friendliness" | "interaction" | "q3" | "q4";
 
 export type ReturnRequest = {
   id: string;
@@ -304,27 +282,10 @@ export type WalletGiftCard = {
 export type PortalState = {
   buckets: Bucket[];
   user: PortalUser | null;
-  votesByDay: Record<string, string>;
-  ratings: Record<string, number>;
-  favorites: string[];
-  comments: Record<string, CommentItem[]>;
   cart: CartItem[];
   notifications: Notif[];
-  userNotifications: Record<string, Notif[]>; // userId -> custom notifications
-  drafts: DraftApp[];
-  submitted: DraftApp[];
+  userNotifications: Record<string, Notif[]>;
   users: PlatformUser[];
-  applications: ContestantApplication[];
-  reports: AbuseReport[];
-  contests: PublishedContest[];
-  positions: Record<string, Position>;
-  bestPhotos: string[];
-  voting: { open: boolean; rating: boolean };
-  sponsorAssignments: Record<string, string>;
-  applicationsWorkflow: Record<string, WorkflowStatus>;
-  castingWorkflow: Record<string, WorkflowStatus>;
-  judgeRatings: Record<string, Record<string, Partial<Record<JudgeCriteria, number>>>>;
-  rateScores: Record<string, Record<string, number>>;
   majorAddresses: Record<string, string>; // userId -> major address string
   addresses: Record<string, string[]>;
   wishlist: Record<string, string[]>; // Main portal wishlist
@@ -373,22 +334,13 @@ export type PortalState = {
   wallets: Record<string, number>; // userId -> balance (INR)
   userRedeemedGiftCards: Record<string, string[]>; // userId -> redeemed gift card codes
   vendors: Vendor[];
-  productReviews: Record<string, ProductReview[]>; // productId -> reviews
-  adminMode: "Contest" | "Shop";
+  productReviews: Record<string, ProductReview[]>;
   productViews: Record<string, number>; // Keep track of product views for trending logic
   productCartAdditions: Record<string, number>; // Keep track of cart additions for trending logic
   productPurchases: Record<string, number>; // Keep track of purchases for trending logic
   homepageLayout: any;
   homepageLayoutDraft: any;
 };
-
-const DEFAULT_CONTESTS: PublishedContest[] = [
-  { id: "ct-mh-26", country: "Maharashtra", year: 2026, stage: "Application", published: true },
-  { id: "ct-ka-26", country: "Karnataka", year: 2026, stage: "Application", published: true },
-  { id: "ct-dl-26", country: "Delhi", year: 2026, stage: "Casting", published: true },
-  { id: "ct-tn-26", country: "Tamil Nadu", year: 2026, stage: "Application", published: true },
-  { id: "ct-ts-26", country: "Telangana", year: 2026, stage: "Judgement", published: false },
-];
 
 const DEFAULT_REVIEWS: Record<string, ProductReview[]> = {};
 
@@ -610,34 +562,11 @@ export const DEFAULT_HOMEPAGE_LAYOUT = {
 const DEFAULT: PortalState = {
   buckets: DEFAULT_BUCKETS,
   user: null,
-  votesByDay: {},
-  ratings: {},
-  favorites: [],
-  comments: {},
   cart: [],
   shopCart: [],
-  notifications: NOTIFICATIONS_SEED.map(n => {
-    let offset = 0;
-    if (n.time.includes("2h")) offset = 2 * 3600 * 1000;
-    else if (n.time.includes("1d")) offset = 24 * 3600 * 1000;
-    else if (n.time.includes("3d")) offset = 3 * 24 * 3600 * 1000;
-    return { ...n, createdAt: Date.now() - offset };
-  }),
+  notifications: [],
   userNotifications: {},
-  drafts: [],
-  submitted: [],
   users: [],
-  applications: CONTESTANT_APPLICATIONS,
-  reports: ABUSE_REPORTS,
-  contests: DEFAULT_CONTESTS,
-  positions: {},
-  bestPhotos: [],
-  voting: { open: true, rating: true },
-  sponsorAssignments: {},
-  applicationsWorkflow: {},
-  castingWorkflow: {},
-  judgeRatings: {},
-  rateScores: {},
   addresses: {},
   majorAddresses: {},
   wishlist: {},
@@ -654,7 +583,6 @@ const DEFAULT: PortalState = {
   walletGiftCards: [],
   vendors: DEFAULT_VENDORS,
   productReviews: DEFAULT_REVIEWS,
-  adminMode: "Contest",
   productViews: {},
   productCartAdditions: {},
   productPurchases: {},
@@ -668,6 +596,9 @@ function reportSaveFailure(context: string, cause: unknown): void {
   toast.error("That change was not saved. Check your connection, sign in again if needed, and retry.", { id: "save-failed" });
 }
 
+/** Contest messages older versions gave every visitor. */
+const RETIRED_SAMPLE_NOTIFICATIONS = ["n1", "n2", "n3", "n4"];
+
 function load(): PortalState {
   if (typeof window === "undefined") return { ...DEFAULT, products: PRODUCTS || [] };
   try {
@@ -675,7 +606,9 @@ function load(): PortalState {
     if (!raw) return { ...DEFAULT, products: PRODUCTS || [] };
     const parsed = JSON.parse(raw);
     let prods = Array.isArray(parsed.products) && parsed.products.length > 0 ? parsed.products : (PRODUCTS || []);
-    const merged = { ...DEFAULT, ...parsed };
+    // Anything the store no longer has, such as old contest data, is dropped from the browser copy.
+    const known = Object.entries(parsed).filter(([key]) => key in DEFAULT);
+    const merged: PortalState = { ...DEFAULT, ...Object.fromEntries(known) };
 
     // Filter out mock USR-1000 and legacy test mock objects
     const cleanedOrders = { ...(merged.orders || {}) };
@@ -712,7 +645,7 @@ function load(): PortalState {
     return scopeToViewer({
       ...merged,
       products: prods,
-      notifications: Array.isArray(merged.notifications) ? merged.notifications : DEFAULT.notifications,
+      notifications: Array.isArray(merged.notifications) ? merged.notifications.filter((n) => !RETIRED_SAMPLE_NOTIFICATIONS.includes(n.id)) : [],
       returns: Array.isArray(merged.returns) ? merged.returns.filter((r: any) => r && r.customerId !== "USR-1000") : [],
       users: Array.isArray(merged.users) ? merged.users.filter((u: any) => u && u.id !== "USR-1000" && u.email && !u.email.toLowerCase().endsWith("@reevibes.com")) : [],
       orders: cleanedOrders,
@@ -721,8 +654,6 @@ function load(): PortalState {
       wishlist: cleanedWishlist,
       shopWishlist: cleanedShopWishlist,
       productReviews: cleanedReviews,
-      contests: Array.isArray(merged.contests) ? merged.contests : DEFAULT.contests,
-      applications: Array.isArray(merged.applications) ? merged.applications : DEFAULT.applications,
       homepageLayout: (() => {
         try {
           const cachedLayoutStr = window.localStorage.getItem("reevibes_live_homepage_layout");
@@ -827,59 +758,18 @@ type Ctx = {
   // session
   startSession: (session: AuthSession) => Promise<void>;
   signOut: () => void;
-
-  // public engagement
-  voteFor: (contestantId: string) => { ok: boolean; reason?: string };
-  rate: (contestantId: string, stars: number) => void;
-  toggleFavorite: (contestantId: string) => void;
-  comment: (contestantId: string, text: string) => void;
-  likeComment: (contestantId: string, commentId: string) => void;
-  addToCart: (item: Omit<CartItem, "qty"> & { qty?: number; selectedSize?: string }) => void;
-  removeFromCart: (productId: string) => void;
-  clearCart: () => void;
-  saveDraft: (d: DraftApp) => void;
-  submitDraft: (d: DraftApp) => void;
   markNotificationsRead: () => void;
   dismissNotification: (id: string) => void;
-
-  // public -> admin
-  registerUser: (u: { firstName: string; lastName: string; email: string; phone?: string; country?: string; dob?: string; gender?: string }) => PlatformUser;
-  submitApplication: (a: Partial<ContestantApplication> & { fullName: string; country: string; email: string }) => void;
-  reportAbuse: (r: { target: string; reason: string; reporter?: string; severity?: "Low" | "Medium" | "High" }) => void;
 
   // admin actions
   updateUser: (id: string, patch: Partial<PlatformUser>) => void;
   deleteUser: (id: string) => Promise<void>;
-  setUserRoles: (id: string, roles: Role[]) => void;
-
-  publishContest: (id: string, published: boolean) => void;
-  upsertContest: (c: PublishedContest) => void;
-  removeContest: (id: string) => void;
-  replaceContests: (list: PublishedContest[]) => void;
-
-  setPosition: (contestantId: string, position: Position | null) => void;
-  setMultiplePositions: (contestantIds: string[], position: Position | null) => void;
-  updateApplication: (contestantId: string, patch: Partial<ContestantApplication>) => void;
-  tagBestPhoto: (photoId: string, on: boolean) => void;
-  assignSponsor: (contestantId: string, sponsorId: string | null) => void;
-
-  toggleVoting: (open: boolean) => void;
-  toggleRating: (open: boolean) => void;
-
-  resolveReport: (id: string, status: AbuseReport["status"]) => void;
-
-  // role workflow
-  setApplicationStatus: (contestantId: string, status: WorkflowStatus) => void;
-  setCastingStatus: (contestantId: string, status: WorkflowStatus) => void;
-  setJudgeRating: (userId: string, contestantId: string, criteria: JudgeCriteria, score: number) => void;
-  setRateScore: (userId: string, contestantId: string, score: number) => void;
 
   // Addresses, Wishlist, Coupons, Orders
   addAddress: (userId: string, address: string) => void;
   removeAddress: (userId: string, index: number) => void;
   updateAddress: (userId: string, index: number, address: string) => void;
   setMajorAddress: (userId: string, address: string) => void;
-  toggleWishlist: (userId: string, productId: string) => void;
   createOrder: (userId: string, order: { items: CartItem[]; total: number; address: string; appliedCoupon?: string; paymentStatus?: string; razorpayPaymentId?: string; razorpayOrderId?: string; razorpaySignature?: string; walletAmountUsed?: number; razorpayAmountPaid?: number; paymentMethod?: string }) => Promise<string>;
   /** Shows an order or return the server has just changed, without waiting for the next reload. */
   applySavedOrder: (saved: SavedRecord) => void;
@@ -894,9 +784,6 @@ type Ctx = {
   toggleWalletGiftCardStatus: (id: string) => void;
   deleteWalletGiftCard: (id: string) => void;
   redeemWalletGiftCard: (userId: string, code: string) => Promise<{ success: boolean; message: string; amount?: number }>;
-
-  // Shopping Platform Actions
-  setAdminMode: (mode: "Contest" | "Shop") => void;
   createProduct: (p: Omit<Product, "id"> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
   updateProduct: (id: string, patch: Partial<Product> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
   deleteProduct: (id: string) => void;
@@ -1732,242 +1619,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         return next;
       });
     },
-
-    /* ───── engagement ───── */
-    voteFor: (contestantId) => {
-      if (!state.voting.open) return { ok: false, reason: "Voting closed by editor" };
-      const today = new Date().toISOString().slice(0, 10);
-      const last = state.votesByDay[contestantId];
-      if (last === today) return { ok: false, reason: "Already voted today" };
-      setState(s => ({ ...s, votesByDay: { ...s.votesByDay, [contestantId]: today } }));
-      return { ok: true };
-    },
-    rate: (contestantId, stars) => {
-      if (!state.voting.rating) return;
-      setState(s => ({ ...s, ratings: { ...s.ratings, [contestantId]: stars } }));
-    },
-    toggleFavorite: (id) => setState(s => ({ ...s, favorites: s.favorites.includes(id) ? s.favorites.filter(x => x !== id) : [...s.favorites, id] })),
-    comment: (contestantId, text) => setState(s => {
-      const list = s.comments[contestantId] ?? SEED_COMMENTS;
-      const next: CommentItem = { id: `cm-${Date.now()}`, user: s.user ? `@${s.user.firstName.toLowerCase()}` : "@guest", avatar: s.user?.avatar ?? "", time: "now", text, likes: 0 };
-      return { ...s, comments: { ...s.comments, [contestantId]: [next, ...list] } };
-    }),
-    likeComment: (contestantId, commentId) => setState(s => {
-      const list = (s.comments[contestantId] ?? SEED_COMMENTS).map(c => c.id === commentId ? { ...c, likes: c.likes + 1 } : c);
-      return { ...s, comments: { ...s.comments, [contestantId]: list } };
-    }),
-    addToCart: (item) => {
-      lastCartMutationRef.current = Date.now();
-      let nextCart: CartItem[] = [];
-      setState(s => {
-        const currentList = s.shopCart || s.cart || [];
-        const existing = currentList.find(c => c.productId === item.productId && (!item.selectedSize || c.selectedSize === item.selectedSize));
-        const qty = item.qty ?? 1;
-        if (existing) {
-          nextCart = currentList.map(c => (c.productId === item.productId && (!item.selectedSize || c.selectedSize === item.selectedSize)) ? { ...c, qty: c.qty + qty } : c);
-        } else {
-          nextCart = [...currentList, { ...item, qty }];
-        }
-        const next = { ...s, cart: nextCart, shopCart: nextCart };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      if (state.user) {
-        syncUserCartToSupabase(state.user.id, nextCart).catch(err => console.error("Failed to sync cart to Supabase:", err));
-        apiFetch(`/api/customers/${state.user.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cart: JSON.stringify(nextCart) })
-        }).catch(() => null);
-      }
-    },
-    removeFromCart: (id) => {
-      lastCartMutationRef.current = Date.now();
-      let nextCart: CartItem[] = [];
-      setState(s => {
-        nextCart = (s.shopCart || s.cart || []).filter(c => c.productId !== id);
-        const next = { ...s, cart: nextCart, shopCart: nextCart };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      if (state.user) {
-        syncUserCartToSupabase(state.user.id, nextCart).catch(err => console.error("Failed to sync cart removal to Supabase:", err));
-        apiFetch(`/api/customers/${state.user.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cart: JSON.stringify(nextCart) })
-        }).catch(() => null);
-      }
-    },
-    clearCart: () => {
-      lastCartMutationRef.current = Date.now();
-      setState(s => {
-        const next = { ...s, cart: [], shopCart: [] };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      if (state.user) {
-        syncUserCartToSupabase(state.user.id, []).catch(err => console.error("Failed to clear cart in Supabase:", err));
-        apiFetch(`/api/customers/${state.user.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cart: "[]" })
-        }).catch(() => null);
-      }
-    },
-    saveDraft: (d) => setState(s => {
-      const exists = s.drafts.some(x => x.id === d.id);
-      return { ...s, drafts: exists ? s.drafts.map(x => x.id === d.id ? d : x) : [...s.drafts, d] };
-    }),
-    submitDraft: (d) => setState(s => {
-      const userId = s.user?.id;
-      const nextUsers = userId
-        ? s.users.map(u => u.id === userId ? { ...u, roles: Array.from(new Set([...u.roles, "Contestant"])) as Role[] } : u)
-        : s.users;
-      return {
-        ...s,
-        drafts: s.drafts.filter(x => x.id !== d.id),
-        submitted: [...s.submitted, d],
-        users: nextUsers,
-        user: s.user ? { ...s.user, roles: Array.from(new Set([...s.user.roles, "Contestant"])) as PortalUser["roles"] } : s.user,
-        notifications: [{ id: `n-${Date.now()}`, icon: "approved", title: "Application Submitted", body: "Our casting team will be in touch within 14 days.", time: "now", unread: true }, ...s.notifications],
-      };
-    }),
     markNotificationsRead: () => setState(s => ({ ...s, notifications: s.notifications.map(n => ({ ...n, unread: false })) })),
     dismissNotification: (id) => setState(s => ({ ...s, notifications: s.notifications.filter(n => n.id !== id) })),
-
-    /* ───── public → admin sync ───── */
-    registerUser: (u) => {
-      const existing = state.users.find(x => x.email.toLowerCase() === u.email.toLowerCase());
-      if (existing && existing.status?.toLowerCase() === "suspended") {
-        toast.error("This account has been suspended. For any queries, please email us at concierge@reevibes.com");
-        throw new Error("This account has been suspended. For any queries, please email us at concierge@reevibes.com");
-      }
-      if (existing) {
-        return existing;
-      }
-
-      const id = `USR-${String(2000 + Date.now()).slice(-6)}`;
-      const year = u.dob ? Number(u.dob.slice(0, 4)) : 1998;
-      const newUser: PlatformUser = {
-        id,
-        firstName: u.firstName,
-        lastName: u.lastName,
-        gender: (u.gender as PlatformUser["gender"]) ?? "",
-        dob: u.dob ?? "",
-        age: 2026 - year,
-        country: u.country ?? "—",
-        email: u.email,
-        phone: u.phone ?? "",
-        avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.firstName + u.lastName)}`,
-        registeredAt: new Date().toISOString().slice(0, 10),
-        roles: ["General"],
-        status: "Active",
-      };
-      
-      upsertCustomerAccountInSupabase({
-        id,
-        email: u.email,
-        firstName: u.firstName,
-        lastName: u.lastName,
-        gender: u.gender || "",
-        dob: u.dob || "",
-        age: 2026 - year,
-        country: u.country || "India",
-        phone: u.phone || "",
-        avatar: newUser.avatar,
-        status: "Active",
-        roles: ["General"],
-        cart: [],
-        wishlist: [],
-        addresses: [],
-        orders: [],
-        walletBalance: 0
-      }).catch(err => console.error("Failed to register customer on Supabase:", err));
-
-      apiFetch(`/api/customers`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newUser)
-      }).catch(err => console.error("Failed to register customer on backend:", err));
-
-      setState(s => {
-        const next = { ...s, users: [newUser, ...s.users] };
-        save(next);
-        return next;
-      });
-      return newUser;
-    },
-
-    submitApplication: (a) => setState(s => {
-      const userId = s.user?.id ?? `usr-${Date.now()}`;
-      const cid = `MC-${new Date().getFullYear()}-${String(s.applications.length + 100).padStart(3, "0")}`;
-      const full: ContestantApplication = {
-        userId,
-        contestantId: cid,
-        contestYear: new Date().getFullYear(),
-        contestCountry: a.country,
-        fullName: a.fullName,
-        country: a.country,
-        email: a.email,
-        phone: a.phone ?? "",
-        dob: a.dob ?? "",
-        age: a.age ?? 25,
-        height: a.height ?? "",
-        weight: a.weight ?? "",
-        bust: a.bust ?? "",
-        waist: a.waist ?? "",
-        hips: a.hips ?? "",
-        eyeColour: a.eyeColour ?? "",
-        hairColour: a.hairColour ?? "",
-        shoeSize: a.shoeSize ?? "",
-        biography: a.biography ?? "",
-        education: a.education ?? "",
-        profession: a.profession ?? "",
-        social: a.social ?? {},
-        socialLinks: a.socialLinks ?? [],
-        streetAddress: a.streetAddress ?? "",
-        city: a.city ?? "",
-        stateProvince: a.stateProvince ?? "",
-        zipCode: a.zipCode ?? "",
-        experience: a.experience ?? "",
-        photos: a.photos ?? { portrait: "", fullBody: "", sideProfile: "", candid: "", additional: [] },
-        videos: a.videos ?? { intro: "", additional: [] },
-        numPhotos: a.numPhotos ?? 0,
-        numVideos: a.numVideos ?? 0,
-        applicationDate: new Date().toISOString().slice(0, 10),
-        currentStage: "Applied",
-        status: "Pending",
-      };
-      
-      const nextUsers = s.users.map(u => u.id === userId ? { ...u, roles: Array.from(new Set([...u.roles, "Contestant"])) as Role[] } : u);
-      const nextUser = s.user ? { ...s.user, roles: Array.from(new Set([...s.user.roles, "Contestant"])) as PortalUser["roles"] } : null;
-
-      const next = {
-        ...s,
-        applications: [full, ...s.applications],
-        users: nextUsers,
-        user: nextUser,
-        notifications: [{ id: `n-${Date.now()}`, icon: "approved", title: "Application Received", body: `Your ${a.country} application is now in review.`, time: "now", unread: true }, ...s.notifications],
-      };
-      save(next);
-      return next;
-    }),
-
-    reportAbuse: (r) => setState(s => ({
-      ...s,
-      reports: [{
-        id: `r-${Date.now()}`,
-        target: r.target,
-        reason: r.reason,
-        reporter: r.reporter ?? (s.user ? `@${s.user.firstName.toLowerCase()}` : "@guest"),
-        severity: r.severity ?? "Medium",
-        status: "Open",
-      }, ...s.reports],
-    })),
 
     /* ───── admin actions ───── */
     updateUser: (id, patch) => {
@@ -2034,66 +1687,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         };
       });
     },
-    setUserRoles: (id, roles) => setState(s => {
-      const nextUsers = s.users.map(u => u.id === id ? { ...u, roles } : u);
-      const isSelf = s.user?.id === id;
-      return {
-        ...s,
-        users: nextUsers,
-        user: isSelf && s.user ? { ...s.user, roles } : s.user,
-      };
-    }),
-
-    publishContest: (id, published) => setState(s => ({ ...s, contests: s.contests.map(c => c.id === id ? { ...c, published } : c) })),
-    upsertContest: (c) => setState(s => {
-      const exists = s.contests.some(x => x.id === c.id);
-      return { ...s, contests: exists ? s.contests.map(x => x.id === c.id ? c : x) : [c, ...s.contests] };
-    }),
-    removeContest: (id) => setState(s => ({ ...s, contests: s.contests.filter(c => c.id !== id) })),
-    replaceContests: (list) => setState(s => ({ ...s, contests: list })),
-
-    setPosition: (contestantId, position) => setState(s => {
-      const next = { ...s.positions };
-      if (position) next[contestantId] = position; else delete next[contestantId];
-      return { ...s, positions: next };
-    }),
-    setMultiplePositions: (contestantIds, position) => setState(s => {
-      const next = { ...s.positions };
-      contestantIds.forEach(id => {
-        if (position) next[id] = position; else delete next[id];
-      });
-      return { ...s, positions: next };
-    }),
-    updateApplication: (contestantId, patch) => setState(s => ({
-      ...s,
-      applications: s.applications.map(a => a.contestantId === contestantId ? { ...a, ...patch } : a)
-    })),
-    tagBestPhoto: (photoId, on) => setState(s => ({
-      ...s,
-      bestPhotos: on ? Array.from(new Set([...s.bestPhotos, photoId])) : s.bestPhotos.filter(p => p !== photoId),
-    })),
-    assignSponsor: (contestantId, sponsorId) => setState(s => {
-      const next = { ...s.sponsorAssignments };
-      if (sponsorId) next[contestantId] = sponsorId; else delete next[contestantId];
-      return { ...s, sponsorAssignments: next };
-    }),
-
-    toggleVoting: (open) => setState(s => ({ ...s, voting: { ...s.voting, open } })),
-    toggleRating: (open) => setState(s => ({ ...s, voting: { ...s.voting, rating: open } })),
-
-    resolveReport: (id, status) => setState(s => ({ ...s, reports: s.reports.map(r => r.id === id ? { ...r, status } : r) })),
-
-    setApplicationStatus: (contestantId, status) => setState(s => ({ ...s, applicationsWorkflow: { ...s.applicationsWorkflow, [contestantId]: status } })),
-    setCastingStatus: (contestantId, status) => setState(s => ({ ...s, castingWorkflow: { ...s.castingWorkflow, [contestantId]: status } })),
-    setJudgeRating: (userId, contestantId, criteria, score) => setState(s => {
-      const userMap = s.judgeRatings[userId] ?? {};
-      const cMap = userMap[contestantId] ?? {};
-      return { ...s, judgeRatings: { ...s.judgeRatings, [userId]: { ...userMap, [contestantId]: { ...cMap, [criteria]: score } } } };
-    }),
-    setRateScore: (userId, contestantId, score) => setState(s => {
-      const userMap = s.rateScores[userId] ?? {};
-      return { ...s, rateScores: { ...s.rateScores, [userId]: { ...userMap, [contestantId]: score } } };
-    }),
 
     addAddress: (userId, address) => {
       lastAddressMutationRef.current = Date.now();
@@ -2189,28 +1782,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       save(next);
       return next;
     }),
-    toggleWishlist: (userId, productId) => {
-      lastWishlistMutationRef.current = Date.now();
-      let nextWish: string[] = [];
-      setState(s => {
-        const list = s.shopWishlist[userId] ?? s.wishlist[userId] ?? [];
-        nextWish = list.includes(productId) ? list.filter(id => id !== productId) : [productId, ...list];
-        const next = {
-          ...s,
-          wishlist: { ...s.wishlist, [userId]: nextWish },
-          shopWishlist: { ...s.shopWishlist, [userId]: nextWish }
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      syncUserWishlistToSupabase(userId, nextWish).catch(err => console.error("Failed to sync toggleWishlist to Supabase:", err));
-      apiFetch(`/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wishlist: JSON.stringify(nextWish) })
-      }).catch(err => console.error("Failed to sync toggleWishlist:", err));
-    },
     createOrder: async (userId, order) => {
       const walletUsed = order.walletAmountUsed || 0;
       const razorpayPaid = order.razorpayAmountPaid ?? order.total - walletUsed;
@@ -2565,8 +2136,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }).catch(() => null);
       }
     },
-
-    setAdminMode: (mode) => setState(s => ({ ...s, adminMode: mode })),
     createProduct: (p) => {
       const id = (p as any).id || `prd-${Date.now()}`;
       const slug = (p as any).slug ? slugify((p as any).slug) : slugify(p.name || id);
