@@ -154,7 +154,9 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 import { useEffect } from "react";
 import { startRenderKeepAlive } from "@/lib/render-keep-alive";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
+import { springs } from "@/lib/motion";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
@@ -169,7 +171,10 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <PortalProvider storefront={storefront}>
-          <Outlet />
+          {/* Moves nothing for people who asked their device for less motion; fades stay. */}
+          <MotionConfig reducedMotion="user" transition={springs.smooth}>
+            <Outlet />
+          </MotionConfig>
           <PressEffects />
           <Toaster duration={2000} position="top-right" closeButton />
         </PortalProvider>

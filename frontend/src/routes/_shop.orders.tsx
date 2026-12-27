@@ -51,7 +51,7 @@ function OrdersPage() {
     if (openId) return <Empty text="This order is not in your account." />;
     if (showsReturns) {
       return data.returns.length === 0 ? <Empty text="You have no returns. Open a delivered order to send something back within 7 days." /> : (
-        <ul className="space-y-4">
+        <ul className="motion-stagger space-y-4">
           {data.returns.map((entry) => (
             <ReturnCard key={entry.id} entry={entry} onReturn={putReturn} image={data.orders.flatMap(({ lines }) => lines).find(({ productId }) => productId === entry.productId)?.image} />
           ))}
@@ -59,7 +59,7 @@ function OrdersPage() {
       );
     }
     return data.orders.length === 0 ? <Empty text="You have no orders yet." /> : (
-      <ul className="space-y-4">
+      <ul className="motion-stagger space-y-4">
         {data.orders.map((order) => (
           <OrderCard key={order.id} order={order} unrated={data.purchases.find(({ orderId, review }) => orderId === order.id && !review)} onRate={(purchase, stars) => setReviewing({ purchase, stars })} />
         ))}
@@ -79,7 +79,7 @@ function Loading() {
   return (
     <div role="status" className="space-y-4">
       <span className="sr-only">Loading your orders</span>
-      {[0, 1, 2].map((row) => <div key={row} className="h-28 animate-pulse rounded-2xl bg-foreground/10" />)}
+      {[0, 1, 2].map((row) => <div key={row} className="skeleton h-28 rounded-2xl" />)}
     </div>
   );
 }

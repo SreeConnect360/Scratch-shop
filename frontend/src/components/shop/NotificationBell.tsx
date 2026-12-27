@@ -35,9 +35,10 @@ export function NotificationBell({ userId, accountMessages }: NotificationBellPr
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} new` : "Notifications"}
         className="icon-hover relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted"
       >
-        <Bell size={22} />
+        {/* A new message rings the bell once. */}
+        <span key={unreadCount} className={cn("flex", unreadCount > 0 && "motion-ring")}><Bell size={22} /></span>
         {unreadCount > 0 && !isOpen && (
-          <span aria-hidden="true" className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 font-sans text-[10px] font-bold leading-none tabular-nums text-obsidian">
+          <span aria-hidden="true" key={unreadCount} className="motion-pop absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 font-sans text-[10px] font-bold leading-none tabular-nums text-obsidian">
             {unreadCount > MAX_COUNT ? `${MAX_COUNT}+` : unreadCount}
           </span>
         )}
@@ -47,7 +48,7 @@ export function NotificationBell({ userId, accountMessages }: NotificationBellPr
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="shop-portal-layout z-[140] flex max-h-[min(70svh,34rem)] w-[min(calc(100vw-1.5rem),24rem)] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-2"
+          className="shop-portal-layout z-[140] flex max-h-[min(70svh,34rem)] w-[min(calc(100vw-1.5rem),24rem)] flex-col overflow-hidden rounded-3xl border border-border bg-background text-foreground motion-popover outline-none"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border py-3 pl-5 pr-3">
             <h2 className="font-serif text-lg">Notifications</h2>
@@ -60,7 +61,7 @@ export function NotificationBell({ userId, accountMessages }: NotificationBellPr
           {items.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-muted-foreground">Nothing new. New pieces, price drops and order updates show up here.</p>
           ) : (
-            <ul className="flex-1 divide-y divide-border overflow-y-auto overscroll-contain">
+            <ul className="motion-stagger flex-1 divide-y divide-border overflow-y-auto overscroll-contain">
               {items.map((item) => (
                 <NotificationRow key={item.id} item={item} onOpen={() => changeOpen(false)} onDismiss={() => dismiss([item.id])} />
               ))}

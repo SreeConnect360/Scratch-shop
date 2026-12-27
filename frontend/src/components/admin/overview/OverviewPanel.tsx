@@ -27,7 +27,7 @@ function Figure({ label, value, note }: { label: string; value: string | number;
   return (
     <div className="py-4 sm:px-6 sm:first:pl-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-serif text-3xl tabular-nums tracking-tight text-foreground">{value}</dd>
+      <dd key={value} className="motion-appear mt-1 font-serif text-3xl tabular-nums tracking-tight text-foreground">{value}</dd>
       {note && <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>}
     </div>
   );
@@ -91,7 +91,7 @@ export function OverviewPanel({ attention, orders, returns, customers, products,
               return (
                 <li key={label}>
                   <div className="flex justify-between text-sm"><span className="text-muted-foreground">{label}</span><span className="tabular-nums text-foreground">{formatRupees(amount)} · {share}%</span></div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-foreground/10"><div className="h-full rounded-full bg-accent" style={{ width: `${share}%` }} /></div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-foreground/10"><div key={`${period}-${share}`} className="motion-fill h-full rounded-full bg-accent" style={{ width: `${share}%` }} /></div>
                 </li>
               );
             })}

@@ -92,6 +92,7 @@ function NavTab({ tab, isActive, count }: { tab: Tab; isActive: boolean; count: 
       {...link}
       aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
       aria-current={isActive ? "page" : undefined}
+      data-bag={tab.key === "bag" || undefined}
       className="select-none"
     >
       <motion.span

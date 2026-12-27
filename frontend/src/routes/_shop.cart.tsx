@@ -4,7 +4,12 @@ import { EmptyState } from "@/components/shop/EmptyState";
 import { checkBag, findCheckoutProblem } from "@/lib/bag";
 import { getProductPricing } from "@/lib/product-pricing";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { RollingNumber } from "@/components/motion/RollingNumber";
+import { SuccessTick } from "@/components/motion/SuccessTick";
+import { easings, presence, seconds, springs } from "@/lib/motion";
+import { growFromPress, shake } from "@/lib/motion-actions";
 import { usePortal } from "@/lib/portal-state";
 import { apiPost } from "@/lib/auth-session";
 import { getProductSlug } from "@/lib/slug";
@@ -28,7 +33,8 @@ import {
   Wallet,
   X,
   AlertCircle,
-  Navigation
+  Navigation,
+  Loader2
 } from "@/components/icons";
 import { toast } from "sonner";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
@@ -104,9 +110,18 @@ function ShopCart() {
   const [checkoutStep, setCheckoutStep] = useState<"cart" | "address" | "payment">(
     isBuyNow ? "address" : "cart"
   );
+  const shownStep = useRef(checkoutStep);
+
+  // Each step starts at its heading, not where the last button happened to be.
+  useEffect(() => {
+    if (shownStep.current === checkoutStep) return;
+    shownStep.current = checkoutStep;
+    window.scrollTo({ top: 0 });
+  }, [checkoutStep]);
 
   // Selection states
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const payButton = useRef<HTMLButtonElement>(null);
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
 
   // Combined Size & Quantity Selection Modal state
@@ -887,6 +902,12 @@ function ShopCart() {
     setCheckoutStep("payment");
   };
 
+  /** A payment that did not go through shakes its button as well as saying why. */
+  const refuse = (reason: string) => {
+    shake(payButton.current);
+    toast.error(reason);
+  };
+
   // Place order final checkout
   const handleFinalOrderSubmit = async () => {
     if (!user || isPlacingOrder) return;
@@ -947,7 +968,7 @@ function ShopCart() {
             { duration: Infinity }
           );
         } else {
-          toast.error(reason);
+          refuse(reason);
           fetchBackendState(true);
         }
       } finally {
@@ -999,7 +1020,7 @@ function ShopCart() {
       if (isInApp()) {
         const paid = await askApp("pay", payment);
         if (paid) await placeOrder(paid);
-        else toast.error("The payment was cancelled.");
+        else refuse("The payment was cancelled.");
         return;
       }
       const rzp = new (window as any).Razorpay({
@@ -1007,11 +1028,11 @@ function ShopCart() {
         handler: (paid: RazorpayPayment) => placeOrder(paid),
         modal: { ondismiss: () => toast.error("Payment checkout window cancelled.") }
       });
-      rzp.on("payment.failed", (response: any) => toast.error(`Payment Failed: ${response.error.description}`));
+      rzp.on("payment.failed", (response: any) => refuse(`Payment Failed: ${response.error.description}`));
       rzp.open();
     } catch (err) {
       console.error("Payment could not start:", err);
-      toast.error(`Payment could not start, so no order was placed. ${errorMessage(err)}`);
+      refuse(`Payment could not start, so no order was placed. ${errorMessage(err)}`);
       fetchBackendState(true);
     } finally {
       toast.dismiss(loadingToast);
@@ -1039,7 +1060,7 @@ function ShopCart() {
       <div className="flex justify-center items-center gap-3 sm:gap-4 whitespace-nowrap text-xs font-bold uppercase tracking-wider sm:tracking-widest pb-4 border-b border-white/10">
         <button
           onClick={() => setCheckoutStep("cart")}
-          className={`pb-1 ${checkoutStep === "cart" ? "text-accent border-b-2 border-accent" : "text-muted-foreground"}`}
+          className={`tap-area pb-1 ${checkoutStep === "cart" ? "text-accent border-b-2 border-accent" : "text-muted-foreground"}`}
         >
           1. <span className="max-sm:hidden">Shopping </span>Cart
         </button>
@@ -1047,14 +1068,14 @@ function ShopCart() {
         <button
           disabled={checkoutStep === "cart"}
           onClick={() => setCheckoutStep("address")}
-          className={`pb-1 ${checkoutStep === "address" ? "text-accent border-b-2 border-accent" : "text-muted-foreground disabled:opacity-50"}`}
+          className={`tap-area pb-1 ${checkoutStep === "address" ? "text-accent border-b-2 border-accent" : "text-muted-foreground disabled:opacity-50"}`}
         >
           2. <span className="max-sm:hidden">Delivery </span>Address
         </button>
         <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
         <button
           disabled={checkoutStep !== "payment"}
-          className={`pb-1 ${checkoutStep === "payment" ? "text-accent border-b-2 border-accent" : "text-muted-foreground disabled:opacity-50"}`}
+          className={`tap-area pb-1 ${checkoutStep === "payment" ? "text-accent border-b-2 border-accent" : "text-muted-foreground disabled:opacity-50"}`}
         >
           3. <span className="max-sm:hidden">Secure </span>Payment
         </button>
@@ -1093,7 +1114,8 @@ function ShopCart() {
               </div>
 
               {/* Cart List */}
-              <div className="space-y-4">
+              <div className="motion-stagger space-y-4">
+                <AnimatePresence mode="popLayout" initial={false}>
                 {cartItems.map((item) => {
                   const itemKey = getItemKey(item);
                   const isSelected = validSelectedKeys.includes(itemKey);
@@ -1106,9 +1128,12 @@ function ShopCart() {
                   const discountPct = hasDiscount ? Math.round(((origPriceVal - priceVal) / origPriceVal) * 100) : 0;
 
                   return (
-                    <div
+                    <motion.div
                       key={itemKey}
-                      className={`liquid-glass relative p-4 sm:p-5 rounded-3xl border border-white/10 flex flex-row gap-3 sm:gap-5 items-start transition-all duration-300 ${
+                      layout="position"
+                      exit={{ opacity: 0, x: -40, transition: { duration: seconds("fast"), ease: easings.exit } }}
+                      transition={springs.smooth}
+                      className={`liquid-glass relative p-4 sm:p-5 rounded-3xl border border-white/10 flex flex-row gap-3 sm:gap-5 items-start !transition-[background-color,box-shadow,opacity] duration-200 ${
                         isSelected ? "bg-white/[0.04] ring-1 ring-accent/30" : item.unavailable ? "" : "opacity-75 hover:opacity-100"
                       }`}
                     >
@@ -1129,7 +1154,7 @@ function ShopCart() {
                         type="button"
                         aria-label="Remove item"
                         onClick={() => removeFromShopCart(item.productId, item.selectedSize)}
-                        className="absolute top-3 right-3 sm:top-4 sm:right-4 text-rose-400/80 hover:text-rose-400 p-2 rounded-full hover:bg-rose-500/10 border border-transparent transition-all cursor-pointer z-10"
+                        className="tap-area absolute top-3 right-3 sm:top-4 sm:right-4 text-rose-400/80 hover:text-rose-400 p-2 rounded-full hover:bg-rose-500/10 border border-transparent transition-all cursor-pointer z-10"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1203,7 +1228,7 @@ function ShopCart() {
                                 aria-label="Edit multi-size quantities"
                                 title="Edit Size & Quantity"
                                 onClick={() => handleOpenEditModal(item)}
-                                className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-accent/40 text-accent rounded-xl transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center shadow-sm"
+                                className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-accent/40 text-accent rounded-xl transition-all cursor-pointer  flex items-center justify-center shadow-sm"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
@@ -1217,7 +1242,7 @@ function ShopCart() {
 
                               <span className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl text-xs font-medium text-foreground">
                                 <span className="text-muted-foreground">Qty:</span>
-                                <span className="font-bold text-accent">{item.qty}</span>
+                                <span className="font-bold text-accent"><RollingNumber value={item.qty} /></span>
                               </span>
 
                               {/* Single Edit Icon to right of Quantity */}
@@ -1226,7 +1251,7 @@ function ShopCart() {
                                 aria-label="Edit size and quantity"
                                 title="Edit Size & Quantity"
                                 onClick={() => handleOpenEditModal(item)}
-                                className="p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-accent/40 text-accent rounded-xl transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center shadow-sm"
+                                className="tap-area p-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-accent/40 text-accent rounded-xl transition-all cursor-pointer  flex items-center justify-center shadow-sm"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
@@ -1244,15 +1269,16 @@ function ShopCart() {
                           </button>}
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
+                </AnimatePresence>
               </div>
             </>
           )}
 
           {checkoutStep === "address" && (
-            <div className="liquid-glass p-6 space-y-6">
+            <div className="liquid-glass motion-rise p-6 space-y-6">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div className="flex items-center gap-2">
                   <MapPin className="w-5 h-5 text-accent" />
@@ -1559,7 +1585,7 @@ function ShopCart() {
                         </button>
                         <button
                           onClick={handleProceedToPayment}
-                          className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 flex items-center gap-1.5"
+                          className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform  flex items-center gap-1.5"
                         >
                           Proceed to Payment <ArrowRight className="w-4 h-4" />
                         </button>
@@ -1576,7 +1602,7 @@ function ShopCart() {
           )}
 
           {checkoutStep === "payment" && (
-            <div className="liquid-glass p-6 space-y-6">
+            <div className="liquid-glass motion-rise p-6 space-y-6">
               <div className="flex items-center gap-2 border-b border-white/10 pb-4">
                 <CreditCard className="w-5 h-5 text-accent" />
                 <h3 className="font-serif text-xl">Select Secure Payment Method</h3>
@@ -1659,12 +1685,12 @@ function ShopCart() {
                         }}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
+                      <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-transform after:duration-200 transition-colors peer-checked:bg-accent"></div>
                     </label>
                   </div>
 
                   {useWalletSplit && (
-                    <div className="mt-4 pt-3 border-t border-white/10 space-y-2 text-xs">
+                    <div className="motion-rise mt-4 pt-3 border-t border-white/10 space-y-2 text-xs">
                       <div className="flex justify-between text-muted-foreground">
                         <span>Total Product Price:</span>
                         <span className="font-mono text-foreground font-semibold">₹{finalTotal.toLocaleString()}</span>
@@ -1708,10 +1734,13 @@ function ShopCart() {
                   Back to Address
                 </button>
                 <button
+                  ref={payButton}
+                  aria-busy={isPlacingOrder}
                   onClick={handleFinalOrderSubmit}
                   disabled={isPlacingOrder || (paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal)}
-                  className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                  className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-[opacity,filter] hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                 >
+                  {isPlacingOrder && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
                   {useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal
                     ? `Pay Remaining ₹${(finalTotal - Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal)).toLocaleString()} via Razorpay`
                     : "Confirm Payment & Place Order"}
@@ -1796,7 +1825,7 @@ function ShopCart() {
               <button
                 onClick={handleStartPlaceOrder}
                 disabled={selectedItems.length === 0}
-                className="w-full bg-gradient-to-r from-accent to-accent-rose text-obsidian py-4 text-xs font-bold uppercase tracking-widest transition-all rounded-full flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
+                className="w-full bg-gradient-to-r from-accent to-accent-rose text-obsidian py-4 text-xs font-bold uppercase tracking-widest transition-[filter,opacity] rounded-full flex items-center justify-center gap-2 hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
               >
                 {user ? "Place Order" : "Sign In to Order"} <ArrowRight className="w-4 h-4" />
               </button>
@@ -1807,8 +1836,8 @@ function ShopCart() {
 
       {/* Stock Check Modal / Dialog */}
       {stockCheckDialog?.open && (
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-6 z-50 animate-in fade-in duration-300">
-          <div role="alertdialog" aria-modal="true" aria-labelledby="stock-notice-title" className="border border-border-subtle max-w-xl w-full bg-background text-foreground p-6 rounded-3xl space-y-6 shadow-2xl">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center p-6 z-[100] motion-backdrop">
+          <div ref={growFromPress} role="alertdialog" aria-modal="true" aria-labelledby="stock-notice-title" className="motion-window border border-border-subtle max-w-xl w-full bg-background text-foreground p-6 rounded-3xl space-y-6 shadow-2xl">
             <div className="text-center space-y-2">
               <h3 id="stock-notice-title" className="font-serif text-2xl">Some pieces are limited</h3>
               <p className="text-xs text-muted-foreground">{stockCheckDialog.inStockItems.length > 0 ? "You can carry on with what is available, or go back and change your bag." : "None of the pieces you chose can be ordered right now."}</p>
@@ -1871,9 +1900,10 @@ function ShopCart() {
       )}
 
       {/* Combined Size & Quantity Selection Modal */}
+      <AnimatePresence>
       {editItemModal && (
-        <div role="dialog" aria-modal="true" aria-label="Change size and quantity" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
-          <div className="liquid-glass relative w-full max-w-md p-6 rounded-3xl border border-white/15 shadow-[0_10px_40px_rgba(0,0,0,0.6)] space-y-6 text-foreground">
+        <motion.div {...presence.backdrop} role="dialog" aria-modal="true" aria-label="Change size and quantity" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+          <motion.div {...presence.window} ref={growFromPress} className="liquid-glass !transition-none relative w-full max-w-md p-6 rounded-3xl border border-white/15 shadow-[0_10px_40px_rgba(0,0,0,0.6)] space-y-6 text-foreground">
             
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
@@ -1972,18 +2002,18 @@ function ShopCart() {
                             type="button"
                             disabled={count <= 0}
                             onClick={() => handleModalMultiQtyStep(sz, -1)}
-                            className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-foreground font-bold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-all hover:scale-105 active:scale-95"
+                            className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-foreground font-bold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-all "
                           >
                             -
                           </button>
                           <span className="w-8 text-center font-mono font-bold text-sm text-foreground">
-                            {count}
+                            <RollingNumber value={count} />
                           </span>
                           <button
                             type="button"
                             disabled={!isAvailable || count >= maxStock}
                             onClick={() => handleModalMultiQtyStep(sz, 1)}
-                            className="w-8 h-8 rounded-xl bg-accent text-obsidian flex items-center justify-center font-bold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-sm"
+                            className="w-8 h-8 rounded-xl bg-accent text-obsidian flex items-center justify-center font-bold disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-all  shadow-sm"
                           >
                             +
                           </button>
@@ -2106,34 +2136,28 @@ function ShopCart() {
                 type="button"
                 disabled={Boolean(editItemModal.errorMsg) || editItemModal.qty <= 0}
                 onClick={handleModalSave}
-                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent-rose text-obsidian text-xs font-bold uppercase tracking-wider shadow-md hover:scale-105 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent-rose text-obsidian text-xs font-bold uppercase tracking-wider shadow-md hover:brightness-105 transition-[filter,opacity] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Save / Update
               </button>
             </div>
 
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Fullscreen Order Confirmed Emerald Animation Overlay */}
       {confirmedOrder && (
-        <div className="fixed inset-0 z-[300] bg-gradient-to-br from-emerald-950 via-emerald-900 to-black flex flex-col items-center justify-center p-6 text-center text-white overflow-hidden animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-[300] bg-gradient-to-br from-emerald-950 via-emerald-900 to-black flex flex-col items-center justify-center p-6 text-center text-white overflow-y-auto motion-backdrop">
           {/* Glowing background light effects */}
           <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
 
-          {/* Animated Glowing Tick Mark Circle */}
-          <div className="relative flex items-center justify-center mb-6">
-            <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-emerald-500/20 border-2 border-emerald-400/60 flex items-center justify-center shadow-[0_0_80px_rgba(16,185,129,0.6)] animate-pulse">
-              <div className="w-20 h-20 sm:w-26 sm:h-26 rounded-full bg-emerald-500/30 border border-emerald-300/80 flex items-center justify-center shadow-inner">
-                <CheckCircle2 className="w-12 h-12 sm:w-16 sm:h-16 text-emerald-300 stroke-[2.5]" />
-              </div>
-            </div>
-          </div>
+          <SuccessTick className="mb-6 h-28 w-28 shrink-0 text-emerald-300 sm:h-36 sm:w-36" />
 
           {/* Typography */}
-          <div className="space-y-2 max-w-lg">
+          <div className="motion-stagger space-y-2 max-w-lg">
             <div className="inline-block px-4 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-mono font-bold uppercase tracking-widest mb-1">
               Payment Successful • Order Placed
             </div>
@@ -2146,7 +2170,7 @@ function ShopCart() {
           </div>
 
           {/* Order Summary Card */}
-          <div className="mt-8 w-full max-w-md bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-6 text-left space-y-4 shadow-2xl">
+          <div style={{ animationDelay: "240ms" }} className="motion-rise mt-8 w-full max-w-md bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-6 text-left space-y-4 shadow-2xl">
             <div className="flex justify-between items-center border-b border-white/10 pb-3">
               <span className="text-xs text-emerald-200/70 uppercase tracking-wider font-semibold">Order Reference:</span>
               <span className="font-mono text-sm font-bold text-accent">#{confirmedOrder.orderId}</span>
@@ -2180,18 +2204,18 @@ function ShopCart() {
 
             <div className="pt-2 flex items-center justify-between text-[11px] text-emerald-200/80 font-mono">
               <span>Estimated Delivery:</span>
-              <span className="text-accent font-bold">Today Evening / Tomorrow</span>
+              <span className="text-accent font-bold">See your order page</span>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="mt-8 flex flex-col sm:flex-row gap-3 w-full max-w-md">
+          <div style={{ animationDelay: "360ms" }} className="motion-rise mt-8 flex flex-col sm:flex-row gap-3 w-full max-w-md">
             <button
               onClick={() => {
                 setConfirmedOrder(null);
                 navigate({ to: "/account", search: { tab: "orders" } as any });
               }}
-              className="flex-1 bg-accent hover:bg-accent/90 text-white font-bold text-xs uppercase tracking-widest py-3.5 rounded-full shadow-lg transition-all hover:scale-105 cursor-pointer"
+              className="flex-1 bg-accent hover:bg-accent/90 text-white font-bold text-xs uppercase tracking-widest py-3.5 rounded-full shadow-lg transition-colors cursor-pointer"
             >
               View Order Details
             </button>

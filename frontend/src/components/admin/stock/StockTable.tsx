@@ -125,7 +125,7 @@ export function StockTable({ products, lowStockLimit, initialFilter, onSaved }: 
       </AdminCard>
 
       {changedIds.length > 0 && (
-        <div className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center justify-center gap-3 rounded-3xl border border-border-subtle bg-background px-5 py-3 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="sticky bottom-4 z-20 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center justify-center gap-3 rounded-3xl border border-border-subtle bg-background px-5 py-3 shadow-2xl motion-rise">
           <span role="status" className="text-sm">
             {hasInvalid ? "Use whole numbers from 0 up" : `${changedIds.length} ${changedIds.length === 1 ? "product" : "products"} changed`}
           </span>

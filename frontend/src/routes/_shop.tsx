@@ -12,7 +12,10 @@ import { Search, Heart, ShoppingBag, Sun, Moon, User, X, Minus, Plus, LogOut, Lo
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { toast } from "sonner";
 import AssistantLauncher from "@/components/ai-assistant/AssistantLauncher";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
+import { RollingNumber } from "@/components/motion/RollingNumber";
+import { isThrownAway, presence, SHEET_ELASTIC, springs } from "@/lib/motion";
+import { flyToBag, growFromPress } from "@/lib/motion-actions";
 import SearchOverlay from "@/components/public/SearchOverlay";
 import Particles from "@/components/public/Particles";
 import BottomNav from "@/components/public/BottomNav";
@@ -215,7 +218,8 @@ function ShopLayout() {
           </div>
         )}
 
-        {!isHomepage && <Particles />}
+        {/* Paying and signing in are decisions, so nothing floats around them. */}
+        {!isHomepage && !CALM_PAGES.has(location.pathname) && <Particles />}
         {!isProductPage && <BottomNav bagCount={shopCount} onSearch={() => setSearchOpen(true)} />}
         <ImageGuard />
         <ImageWarmup />
@@ -275,7 +279,7 @@ function ShopLayout() {
                           <motion.span
                             layoutId="nav-underline"
                             aria-hidden="true"
-                            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                            transition={springs.smooth}
                             className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-gold"
                           />
                         )}
@@ -293,13 +297,13 @@ function ShopLayout() {
               </button>
 
               <HeaderIconLink to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} />
-              <HeaderIconLink to="/cart" icon={ShoppingBag} label="Bag" count={shopCount} />
+              <HeaderIconLink isBag to="/cart" icon={ShoppingBag} label="Bag" count={shopCount} />
 
               {(!layout || !layout.navigation || !layout.navigation.visibleItems || layout.navigation.visibleItems.includes("Account")) && (
                 <div className="relative group py-2 hidden md:block">
                   <HeaderIconLink to="/account" search={{ tab: "profile" }} icon={User} label="Account" />
                   {/* Dropdown Menu */}
-                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-52 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
+                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 w-52 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-4 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto motion-hover-menu before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
                     <div className="space-y-1.5">
                       {[
                         { tab: "profile", label: "Profile" },
@@ -349,7 +353,8 @@ function ShopLayout() {
                 type="button"
                 aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
                 onClick={toggleTheme}
-                whileHover={{ scale: 1.1, rotate: 8 }}
+                data-no-press
+                whileHover={{ rotate: 8 }}
                 whileTap={{ scale: 0.88 }}
                 className="relative ml-1 hidden md:flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[var(--glass-border)] bg-gold/5 text-gold transition-colors duration-300 hover:bg-gold/15 cursor-pointer"
               >
@@ -359,7 +364,7 @@ function ShopLayout() {
                     initial={{ y: 14, opacity: 0, rotate: -90, scale: 0.5 }}
                     animate={{ y: 0, opacity: 1, rotate: 0, scale: 1 }}
                     exit={{ y: -14, opacity: 0, rotate: 90, scale: 0.5 }}
-                    transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    transition={springs.snappy}
                     className="flex"
                   >
                     {theme === "dark" ? (
@@ -439,18 +444,22 @@ function ShopLayout() {
         )}
       </div>
 
-      {quickAddProduct && (
-        <QuickAddModal
-          product={quickAddProduct}
-          onClose={() => setQuickAddProduct(null)}
-          addToShopCart={addToShopCart}
-        />
-      )}
+      <AnimatePresence>
+        {quickAddProduct && (
+          <QuickAddModal
+            key={quickAddProduct.id}
+            product={quickAddProduct}
+            onClose={() => setQuickAddProduct(null)}
+            addToShopCart={addToShopCart}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Logout Confirmation Modal */}
+      <AnimatePresence>
       {showLogoutConfirmModal && (
-        <div role="dialog" aria-modal="true" aria-label="Sign out" className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="liquid-glass border border-white/20 p-6 sm:p-8 max-w-sm w-full rounded-3xl shadow-2xl space-y-6 text-center animate-in zoom-in-95 duration-200">
+        <motion.div {...presence.backdrop} role="dialog" aria-modal="true" aria-label="Sign out" className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <motion.div {...presence.window} ref={growFromPress} className="liquid-glass border border-white/20 p-6 sm:p-8 max-w-sm w-full rounded-3xl shadow-2xl space-y-6 text-center">
             <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
               <LogOut className="w-6 h-6" />
             </div>
@@ -484,15 +493,18 @@ function ShopLayout() {
                 Cancel
               </button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {(!layout || layout.chatbot?.enabled !== false) && <AssistantLauncher isRaised={isProductPage} />}
       
     </QuickAddContext.Provider>
   );
 }
+
+const CALM_PAGES = new Set(["/cart", "/checkout", "/login", "/register", "/forgot-password"]);
 
 const FOOTER_SHOP_LINKS = [
   { label: "New arrivals", search: { tag: "New" } },
@@ -513,6 +525,11 @@ function QuickAddModal({
 }) {
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [qty, setQty] = useState<number>(1);
+  const sheet = useRef<HTMLDivElement>(null);
+  const photo = useRef<HTMLImageElement>(null);
+  const pull = useDragControls();
+  // Phones get a sheet from the bottom edge, larger screens a window from the pressed button.
+  const [isSheet] = useState(() => !window.matchMedia("(min-width: 640px)").matches);
 
   const sizeStock = getSizeStock(product);
   const availableSizes = sizeStock.map(({ size }) => size);
@@ -541,12 +558,31 @@ function QuickAddModal({
       qty
     };
     addToShopCart(item);
+    flyToBag(photo.current);
     onClose();
   };
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 animate-in fade-in duration-200 sm:items-center sm:p-4">
-      <div role="dialog" aria-modal="true" aria-label={`Choose a size for ${product.name}`} onClick={(e) => e.stopPropagation()} className="relative w-full max-w-lg max-h-[90vh] overflow-hidden bg-background border border-border-subtle rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 text-foreground animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-2 duration-300 ease-out flex flex-col">
+    <motion.div {...presence.backdrop} onClick={onClose} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/70 sm:items-center sm:p-4">
+      <motion.div
+        ref={(element) => {
+          sheet.current = element;
+          if (!isSheet) growFromPress(element);
+        }}
+        {...(isSheet ? presence.sheet : presence.window)}
+        drag="y"
+        dragListener={false}
+        dragControls={pull}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: SHEET_ELASTIC, bottom: 1 }}
+        onDragEnd={(_, { offset, velocity }) => {
+          if (isThrownAway(offset.y, velocity.y, sheet.current?.offsetHeight ?? 0)) onClose();
+        }}
+        role="dialog" aria-modal="true" aria-label={`Choose a size for ${product.name}`} onClick={(e) => e.stopPropagation()} className="relative w-full max-w-lg max-h-[90vh] overflow-hidden bg-background border border-border-subtle rounded-t-3xl sm:rounded-3xl shadow-[var(--depth-3)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 text-foreground flex flex-col">
+        {/* Phones: pull the sheet down to close it. */}
+        <div aria-hidden="true" onPointerDown={(event) => pull.start(event)} className="absolute inset-x-0 top-0 z-[5] flex h-8 touch-none items-start justify-center pt-2.5 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-foreground/20" />
+        </div>
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -561,7 +597,7 @@ function QuickAddModal({
           <div className="flex gap-4 md:gap-6 items-start">
             {/* Image */}
             <div className="w-20 sm:w-24 md:w-1/3 aspect-[3/4] bg-foreground/5 rounded-2xl overflow-hidden border border-border-subtle/50 shrink-0">
-              <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+              <img ref={photo} src={product.image} alt={product.name} className="w-full h-full object-cover" />
             </div>
 
             {/* Details */}
@@ -625,7 +661,7 @@ function QuickAddModal({
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
-                  <span className="w-8 text-center text-xs font-mono font-bold">{qty}</span>
+                  <span className="w-8 text-center text-xs font-mono font-bold"><RollingNumber value={qty} /></span>
                   <button
                     aria-label="One more"
                     onClick={() => {
@@ -657,8 +693,8 @@ function QuickAddModal({
             <ShoppingBag className="w-4 h-4" /> {selectedSize ? "Add to bag" : "Choose a size"}
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { springs } from "@/lib/motion";
 import { useState, useRef, useCallback, useContext, useMemo, memo, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Heart, ShoppingBag, ChevronLeft, ChevronRight, Star } from "@/components/icons";
@@ -195,7 +196,7 @@ export const ProductCard = memo(function ProductCard({
               alt={p.name}
               widths={CARD_WIDTHS}
               sizes={CARD_SIZES}
-              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
             />
           </Link>
           <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 md:block" />
@@ -361,7 +362,7 @@ export const ProductCard = memo(function ProductCard({
                   key={String(isFavorite)}
                   initial={{ scale: 0.5 }}
                   animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 480, damping: 15 }}
+                  transition={springs.bouncy}
                   className="flex"
                 >
                   <Heart
@@ -378,7 +379,7 @@ export const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={handleAddToCartClick}
-                className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep px-3.5 py-1.5 md:px-4 md:py-2 text-[9px] md:text-[10px] font-semibold tracking-[0.14em] uppercase text-obsidian transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 active:scale-[0.97] cursor-pointer"
+                className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep px-3.5 py-1.5 md:px-4 md:py-2 text-[9px] md:text-[10px] font-semibold tracking-[0.14em] uppercase text-obsidian transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 cursor-pointer"
               >
                 <ShoppingBag size={12} strokeWidth={2} />
                 {soldOut ? "View details" : "Add to Bag"}
@@ -407,7 +408,7 @@ export const ProductCard = memo(function ProductCard({
             alt={p.name}
             widths={CARD_WIDTHS}
             sizes={CARD_SIZES}
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
           />
         </Link>
         <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 md:block" />
@@ -469,7 +470,7 @@ export const ProductCard = memo(function ProductCard({
             key={String(isFavorite)}
             initial={{ scale: 0.4 }}
             animate={{ scale: 1 }}
-            transition={{ type: "spring", stiffness: 480, damping: 15 }}
+            transition={springs.bouncy}
             className="flex"
           >
             <Heart
@@ -498,7 +499,7 @@ export const ProductCard = memo(function ProductCard({
           <button
             type="button"
             onClick={handleAddToCartClick}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2.5 text-[11px] font-semibold tracking-[0.2em] uppercase text-obsidian transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 active:scale-[0.97] cursor-pointer"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2.5 text-[11px] font-semibold tracking-[0.2em] uppercase text-obsidian transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 cursor-pointer"
           >
             <ShoppingBag size={14} strokeWidth={2} />
             {soldOut ? "View details" : "Add to Bag"}
@@ -556,7 +557,7 @@ export const ProductCard = memo(function ProductCard({
 
         {/* Sizes Row */}
         <div
-          className="transition-all duration-350 ease-in-out overflow-hidden"
+          className="transition-[max-height,opacity,margin] duration-300 ease-out overflow-hidden"
           style={{
             maxHeight: isTitleHovered && sizeNames.length > 0 ? "24px" : "0px",
             opacity: isTitleHovered ? 1 : 0,

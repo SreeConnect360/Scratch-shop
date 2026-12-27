@@ -64,7 +64,7 @@ export function ProductGallery({ photos, name, children }: Props) {
       {count > 1 && thumbnails("no-scrollbar hidden max-h-[480px] shrink-0 flex-col gap-2.5 overflow-y-auto md:flex")}
 
       <div className="relative aspect-[3/4] min-w-0 flex-1 overflow-hidden rounded-2xl border border-border/40 bg-black/5 sm:aspect-[4/5] sm:rounded-3xl dark:bg-black/40">
-        <div ref={track} onScroll={readPosition} className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
+        <div ref={track} data-gallery onScroll={readPosition} className="no-scrollbar flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
           {photos.map((photo, place) => (
             <button
               key={photo + place}

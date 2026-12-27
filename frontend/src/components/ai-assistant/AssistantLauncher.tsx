@@ -1,5 +1,7 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { useState } from "react";
 import { MessageCircleCode, X } from "@/components/icons";
+import { presence } from "@/lib/motion";
 import AssistantWindow from "./AssistantWindow";
 import "./assistant.css";
 
@@ -19,11 +21,11 @@ export default function AssistantLauncher({ isRaised = false }: { isRaised?: boo
       >
         <div className="ai-assistant-pulse" />
         
-        {isOpen ? (
-          <X className="w-6 h-6 text-accent" />
-        ) : (
-          <MessageCircleCode className="w-6 h-6 text-accent" />
-        )}
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span key={String(isOpen)} {...presence.swap} className="flex text-accent">
+            {isOpen ? <X className="h-6 w-6" /> : <MessageCircleCode className="h-6 w-6" />}
+          </motion.span>
+        </AnimatePresence>
       </button>
 
       {/* Floating Chat Assistant Panel */}

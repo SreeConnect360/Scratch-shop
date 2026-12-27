@@ -1,3 +1,4 @@
+import { SuccessTick } from "@/components/motion/SuccessTick";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useGoogleLogin } from "@react-oauth/google";
 import { CheckCircle2, Lock, Mail, User as UserIcon } from "@/components/icons";
@@ -190,7 +191,7 @@ function ShopRegisterPage() {
   if (success) {
     return (
       <AuthShell title="You're in" intro="Your account is ready. We've sent a welcome email." back={null}>
-        <CheckCircle2 className="h-14 w-14 text-gold animate-in zoom-in-90 fade-in duration-300" strokeWidth={1.4} />
+        <SuccessTick className="h-14 w-14 text-gold" />
         <button type="button" onClick={() => router.history.push(getReturnPath())} className="gold-btn w-full">
           Continue shopping
         </button>

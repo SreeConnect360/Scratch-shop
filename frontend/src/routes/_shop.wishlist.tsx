@@ -4,7 +4,7 @@ import { usePortal } from "@/lib/portal-state";
 import { useMemo } from "react";
 import { ArrowLeft, Heart } from "@/components/icons";
 import { AnimatePresence, motion } from "framer-motion";
-import { easings } from "@/lib/motion";
+import { easings, seconds, springs } from "@/lib/motion";
 import { ProductCard } from "@/components/public/ProductCard";
 import { EmptyState } from "@/components/shop/EmptyState";
 import { SignInGate } from "@/components/shop/SignInGate";
@@ -79,16 +79,15 @@ function ShopWishlistPage() {
         </div>
       </div>
 
-      <ul className="grid grid-cols-3 items-start gap-2 sm:gap-4 md:gap-6 lg:grid-cols-4">
+      <ul className="motion-stagger grid grid-cols-3 items-start gap-2 sm:gap-4 md:gap-6 lg:grid-cols-4">
         <AnimatePresence mode="popLayout">
-          {wishlistItems.map((product, index) => (
+          {wishlistItems.map((product) => (
             <motion.li
               key={product.id}
-              layout
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.45, ease: easings.settle, delay: Math.min(index, 6) * 0.04 }}
+              layout="position"
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94, transition: { duration: seconds("fast"), ease: easings.exit } }}
+              transition={springs.smooth}
             >
               <ProductCard
                 p={product}

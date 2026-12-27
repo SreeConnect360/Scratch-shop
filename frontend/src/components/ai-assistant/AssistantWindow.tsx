@@ -447,7 +447,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
       <div className="flex items-center justify-between p-5 border-b border-accent/20 bg-black/10 dark:bg-white/5 relative z-20">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-accent/25 flex items-center justify-center border border-accent">
-            <Award className="w-5 h-5 text-accent animate-pulse" />
+            <Award className="w-5 h-5 text-accent" />
           </div>
           <div>
             <h3 className="font-serif text-base font-bold text-foreground tracking-wide">Shopping assistant</h3>
@@ -455,7 +455,8 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 rounded-full hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+          aria-label="Close the assistant"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-all cursor-pointer"
         >
           <X className="w-4.5 h-4.5" />
         </button>
@@ -464,7 +465,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
       {/* Message Chat Feed */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4 relative z-20 scrollbar-thin">
         {messages.map((msg) => (
-          <div key={msg.id} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
+          <div key={msg.id} className={`motion-rise flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
             
             <div
               className={`max-w-[85%] rounded-3xl p-4 text-xs leading-relaxed ${

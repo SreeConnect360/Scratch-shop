@@ -1,3 +1,6 @@
+import { flyToBag, growFromPress, shake, shownPhoto } from "@/lib/motion-actions";
+import { presence } from "@/lib/motion";
+import { BagState } from "@/components/shop/BagState";
 import { ProductSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
@@ -9,7 +12,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   Heart,
-  ShoppingBag,
   ArrowLeft,
   Share2,
   Star,
@@ -318,6 +320,7 @@ function ProductDetail() {
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   useEscape(showAuthModal, () => setShowAuthModal(false));
+  useEscape(showShareModal, () => setShowShareModal(false));
 
   useEffect(() => {
     if (availableSizes && availableSizes.length > 0) {
@@ -551,10 +554,12 @@ function ProductDetail() {
       }
       addToShopCart(item);
       showAdded();
+      flyToBag(shownPhoto());
       return;
     }
 
     if (!selectedSize) {
+      shake(document.getElementById("size-choice"));
       toast.error("Please select a size before adding to bag.");
       return;
     }
@@ -575,6 +580,7 @@ function ProductDetail() {
     }
     addToShopCart(item);
     showAdded();
+    flyToBag(shownPhoto());
   };
 
   const handleBuyNow = () => {
@@ -622,6 +628,7 @@ function ProductDetail() {
     }
 
     if (!selectedSize) {
+      shake(document.getElementById("size-choice"));
       toast.error("Please select a size before proceeding.");
       return;
     }
@@ -859,10 +866,7 @@ function ProductDetail() {
                 <AnimatePresence initial={false}>
                   {couponsExpanded && (
                     <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25, ease: "easeInOut" }}
+                      {...presence.unfold}
                       className="overflow-hidden"
                     >
                       <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4 space-y-2 pt-1 border-t border-accent/15">
@@ -968,7 +972,7 @@ function ProductDetail() {
             <div className="h-px w-full bg-border/40" />
 
             {/* Size Selector */}
-            <div className="flex flex-col gap-3">
+            <div id="size-choice" className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs sm:text-sm">
                 <span className="font-bold uppercase tracking-widest text-accent">
                   {isMultiSizeMode ? "MULTI-SIZE / BULK SELECTION" : "SELECT SIZE"}
@@ -1205,15 +1209,13 @@ function ProductDetail() {
                         />
                       </button>
 
-                      <AnimatePresence>
+                      <AnimatePresence initial={false}>
                         {isOpen && (
                           <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25 }}
-                            className="overflow-hidden border-t border-border/40 p-4 space-y-3 text-xs sm:text-sm"
+                            {...presence.unfold}
+                            className="overflow-hidden"
                           >
+                            <div className="border-t border-border/40 p-4 space-y-3 text-xs sm:text-sm">
                             {sec.subtitle && (
                               <p className="text-xs text-muted-foreground italic font-medium">
                                 {sec.subtitle}
@@ -1227,6 +1229,7 @@ function ProductDetail() {
                                   <span className="text-foreground font-medium col-span-2">{row.value}</span>
                                 </div>
                               ))}
+                            </div>
                             </div>
                           </motion.div>
                         )}
@@ -1265,13 +1268,13 @@ function ProductDetail() {
                     disabled={soldOut}
                     onClick={handleAddToCart}
                     className={cn(
-                      "flex-1 py-3.5 px-4 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2 group",
+                      "flex-1 py-3.5 px-4 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2 group",
                       isDark
                         ? "border-accent text-white hover:bg-accent/10"
                         : "border-accent text-slate-900 hover:bg-accent/10"
                     )}
                   >
-                    <ShoppingBag className="w-4 h-4 text-accent group-hover:scale-110 transition-transform shrink-0" />
+                    <BagState isAdded={justAdded} />
                     <span aria-live="polite">{soldOut ? "Out of stock" : justAdded ? "Added to bag" : "Add to bag"}</span>
                   </button>
 
@@ -1280,7 +1283,7 @@ function ProductDetail() {
                     type="button"
                     disabled={soldOut}
                     onClick={handleBuyNow}
-                    className="flex-1 py-3.5 px-4 rounded-xl bg-accent text-black font-extrabold text-xs uppercase tracking-wider shadow-lg hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2 group"
+                    className="flex-1 py-3.5 px-4 rounded-xl bg-accent text-black font-extrabold text-xs uppercase tracking-wider shadow-lg hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2 group"
                   >
                     <ShoppingCart className="w-4 h-4 shrink-0 group-hover:scale-110 transition-transform" />
                     <span>Buy now</span>
@@ -1413,11 +1416,10 @@ function ProductDetail() {
       {/* ─── ELEGANT SHARE APPS MODAL ─────────────────────────────────────── */}
       <AnimatePresence>
         {showShareModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <motion.div {...presence.backdrop} role="dialog" aria-modal="true" aria-label="Share" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+              {...presence.window}
+              ref={growFromPress}
               className={cn(
                 "relative w-full max-w-md p-6 rounded-3xl border shadow-2xl space-y-5 overflow-hidden",
                 isDark ? "bg-[#121212] border-white/15 text-white" : "bg-white border-slate-200 text-slate-900"
@@ -1536,7 +1538,7 @@ function ProductDetail() {
                 </div>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -1553,13 +1555,13 @@ function ProductDetail() {
             disabled={soldOut}
             onClick={handleAddToCart}
             className={cn(
-              "flex-1 py-3.5 sm:py-4 px-4 rounded-xl border-2 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2",
+              "flex-1 py-3.5 sm:py-4 px-4 rounded-xl border-2 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2",
               isDark
                 ? "border-accent text-white hover:bg-accent/10"
                 : "border-accent text-slate-900 hover:bg-accent/10"
             )}
           >
-            <ShoppingBag className="w-4 h-4 text-accent" />
+            <BagState isAdded={justAdded} />
             <span aria-live="polite">{soldOut ? "Out of stock" : justAdded ? "Added to bag" : "Add to bag"}</span>
           </button>
 
@@ -1568,7 +1570,7 @@ function ProductDetail() {
             type="button"
             disabled={soldOut}
             onClick={handleBuyNow}
-            className="flex-1 py-3.5 sm:py-4 px-4 rounded-xl bg-accent text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 sm:py-4 px-4 rounded-xl bg-accent text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2"
           >
             <ShoppingCart className="w-4 h-4" />
             <span>Buy now</span>
@@ -1581,9 +1583,7 @@ function ProductDetail() {
       <AnimatePresence>
         {showAuthModal && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            {...presence.backdrop}
             onClick={() => setShowAuthModal(false)}
             role="dialog"
             aria-modal="true"
@@ -1591,9 +1591,8 @@ function ProductDetail() {
             className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
+              {...presence.window}
+              ref={growFromPress}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-sm bg-[#18181B] border border-white/10 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-2xl"
             >

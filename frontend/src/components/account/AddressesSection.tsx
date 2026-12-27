@@ -31,7 +31,7 @@ export function AddressesSection({ user }: { user: PortalUser }) {
       {saved.length === 0 ? (
         <p className={cn(CARD, "p-6 text-base text-foreground")}>You have no saved addresses. Add one to check out faster.</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="motion-stagger grid gap-4 sm:grid-cols-2">
           {saved.map((entry, index) => {
             const address = readAddress(entry, owner);
             const isMain = entry === main;

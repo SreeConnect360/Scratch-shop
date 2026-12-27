@@ -36,7 +36,7 @@ export function AuthField({ label, icon: Icon, onChange, problem, end, className
         {end && <div className="absolute inset-y-0 right-1.5 flex items-center">{end}</div>}
       </div>
       {problem && (
-        <p id={problemId} className="flex items-center gap-1.5 text-sm text-rose-500">
+        <p id={problemId} className="motion-rise flex items-center gap-1.5 text-sm text-rose-500">
           <AlertCircle className="h-4 w-4 shrink-0" /> {problem}
         </p>
       )}
@@ -73,7 +73,7 @@ export function FormProblem({ message }: { message: string | null }) {
   return (
     <p
       role="alert"
-      className="flex items-start gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500 animate-in fade-in slide-in-from-top-1 duration-200"
+      className="flex items-start gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-500 motion-shake"
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {message}
     </p>

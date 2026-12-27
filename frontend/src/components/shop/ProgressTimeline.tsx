@@ -15,7 +15,7 @@ export function ProgressTimeline({ timeline, label }: ProgressTimelineProps) {
       <span aria-hidden="true" className="absolute inset-x-0 top-[18px] h-1 rounded-full bg-black/10 dark:bg-white/10" />
       <span
         aria-hidden="true"
-        className="absolute left-0 top-[18px] h-1 rounded-full bg-accent"
+        className="motion-fill absolute left-0 top-[18px] h-1 rounded-full bg-accent"
         style={{ width: `${(current / (steps.length - 1)) * 100}%` }}
       />
       {steps.map((step, index) => {
@@ -23,9 +23,10 @@ export function ProgressTimeline({ timeline, label }: ProgressTimelineProps) {
         return (
           <li key={step} aria-current={index === current ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-2 first:items-start last:items-end">
             <span
+              style={{ animationDelay: `${120 + index * 70}ms` }}
               className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] ${
                 isReached
-                  ? "border-accent bg-accent text-white"
+                  ? "motion-pop border-accent bg-accent text-white"
                   : "border-black/20 bg-white text-muted-foreground dark:border-white/20 dark:bg-zinc-950"
               }`}
             >

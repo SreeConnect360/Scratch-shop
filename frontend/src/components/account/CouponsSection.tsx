@@ -69,7 +69,7 @@ export function CouponsSection({ user }: { user: PortalUser }) {
         {coupons.length === 0 ? (
           <p className={`${CARD} p-6 text-base text-foreground`}>There are no coupons right now. We send a notification when there is one.</p>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="motion-stagger grid gap-4 sm:grid-cols-2">
             {coupons.map((coupon) => (
               <li key={coupon.code} className={`${CARD} flex items-center justify-between gap-4 p-5`}>
                 <div className="min-w-0">

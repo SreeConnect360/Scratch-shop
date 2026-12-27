@@ -14,7 +14,7 @@ export function AttentionPanel({ items }: { items: AttentionItem[] }) {
             All clear. New orders, returns and stock problems appear here.
           </p>
         ) : (
-          <ul className="grid gap-x-10 lg:grid-cols-2">
+          <ul className="motion-stagger grid gap-x-10 lg:grid-cols-2">
             {items.map((item) => (
               <li key={item.id} className="border-t border-border-subtle">
                 <Link

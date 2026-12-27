@@ -1,6 +1,9 @@
 import { endAdminSession, getAdminToken, SESSION_ENDED_EVENT, signInAdmin } from "@/lib/auth-session";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { SlidingMarker } from "@/components/motion/SlidingMarker";
+import { useEscape } from "@/hooks/use-escape";
+import { easings, isThrownAway, presence, seconds, SHEET_ELASTIC, springs } from "@/lib/motion";
 import { useInBrowser } from "@/hooks/use-in-browser";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -25,14 +28,24 @@ const SHOP_NAV = [
   { to: "/admin", search: { tab: "reviews" }, label: "Reviews", icon: Star },
 ] as const;
 
-function NavList({ onClick }: { onClick?: () => void }) {
+function NavList({ id, onClick }: { id: string; onClick?: () => void }) {
   const search: any = useRouterState({ select: (s) => s.location.search });
 
+  const isOpenTab = (tab: string | undefined) => search.tab === tab || (!tab && search.tab === "overview");
+  const spot = SHOP_NAV.findIndex((item) => isOpenTab(item.search?.tab));
+
   return (
-    <ul className="flex flex-col gap-0.5">
+    <div className="relative">
+    {spot >= 0 && (
+      <SlidingMarker id={id} axis="y" index={spot} count={SHOP_NAV.length}>
+        <span className="absolute inset-y-0.5 left-2 right-2 rounded-lg bg-accent/10" />
+        <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-accent" />
+      </SlidingMarker>
+    )}
+    <ul className="grid auto-rows-fr">
       {SHOP_NAV.map((item) => {
         const itemTab = item.search?.tab;
-        const active = search.tab === itemTab || (!itemTab && search.tab === "overview");
+        const active = isOpenTab(itemTab);
         const Icon = item.icon;
         return (
           <li key={item.label}>
@@ -42,7 +55,6 @@ function NavList({ onClick }: { onClick?: () => void }) {
               onClick={onClick}
               className="group relative flex items-center gap-3 min-h-11 pl-6 pr-4 text-sm text-foreground/65 hover:text-foreground transition-colors"
             >
-              <span className={`absolute left-0 top-1/2 -translate-y-1/2 h-4 w-px transition-all ${active ? "bg-accent" : "bg-transparent"}`} />
               <Icon className={`w-3.5 h-3.5 ${active ? "text-accent" : "text-foreground/40"}`} />
               <span className={active ? "text-foreground" : ""} style={{ letterSpacing: "0.04em" }}>{item.label}</span>
             </Link>
@@ -50,6 +62,7 @@ function NavList({ onClick }: { onClick?: () => void }) {
         );
       })}
     </ul>
+    </div>
   );
 }
 
@@ -58,6 +71,8 @@ export function AdminLayout() {
   // The session lives in the browser, so the first drawing cannot know about it yet.
   const isInBrowser = useInBrowser();
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useEscape(open, () => setOpen(false));
   const search: any = useRouterState({ select: (s) => s.location.search });
   const activeTab = search.tab || "overview";
   const pageTitle = SHOP_NAV.find((item) => item.search?.tab === search.tab)?.label ?? "Overview";
@@ -99,14 +114,14 @@ export function AdminLayout() {
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 relative overflow-hidden">
         {/* Abstract background graphics */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
-          <div className="absolute -top-1/4 -right-1/4 w-[600px] h-[600px] rounded-full bg-accent blur-[120px] animate-pulse" />
-          <div className="absolute -bottom-1/4 -left-1/4 w-[600px] h-[600px] rounded-full bg-primary blur-[120px] animate-pulse" />
+          <div className="absolute -top-1/4 -right-1/4 w-[600px] h-[600px] rounded-full bg-accent blur-[120px]" />
+          <div className="absolute -bottom-1/4 -left-1/4 w-[600px] h-[600px] rounded-full bg-primary blur-[120px]" />
         </div>
 
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
+          transition={{ duration: seconds("slow"), ease: easings.settle }}
           className="w-full max-w-md bg-surface-2 border border-border-subtle p-8 rounded-2xl liquid-glass shadow-2xl relative z-10"
         >
           <div className="flex flex-col items-center text-center mb-8">
@@ -117,13 +132,7 @@ export function AdminLayout() {
 
           <form method="post" onSubmit={handleLogin} className="space-y-6">
             {error && (
-              <motion.div 
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                className="p-3.5 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg"
-              >
-                {error}
-              </motion.div>
+              <div role="alert" className="motion-shake p-3.5 bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg">{error}</div>
             )}
 
             <div className="space-y-2">
@@ -173,7 +182,7 @@ export function AdminLayout() {
           <BrandLogo className="w-32 h-auto" />
         </Link>
 
-        <nav aria-label="Admin" className="flex-1 overflow-y-auto"><NavList /></nav>
+        <nav aria-label="Admin" className="flex-1 overflow-y-auto"><NavList id="admin-side" /></nav>
         <div className="flex items-center justify-between border-t border-border-subtle px-6 py-4">
           <button type="button" onClick={handleSignOut} className="min-h-10 cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground">Sign out</button>
           <ThemeToggle />
@@ -190,12 +199,33 @@ export function AdminLayout() {
       </header>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="lg:hidden fixed inset-0 z-50 bg-background">
+          <motion.div key="shade" {...presence.backdrop} onClick={() => setOpen(false)} className="lg:hidden fixed inset-0 z-50 bg-black/60" />
+        )}
+        {open && (
+          <motion.div
+            key="menu"
+            ref={menu}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Admin menu"
+            initial={{ x: "-100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "-100%", transition: { duration: seconds("base"), ease: easings.exit } }}
+            transition={springs.smooth}
+            drag="x"
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={{ left: 1, right: SHEET_ELASTIC }}
+            onDragEnd={(_, { offset, velocity }) => {
+              if (isThrownAway(-offset.x, -velocity.x, menu.current?.offsetWidth ?? 0)) setOpen(false);
+            }}
+            className="lg:hidden fixed inset-y-0 left-0 z-50 w-[min(86vw,20rem)] touch-pan-y overflow-y-auto bg-background shadow-2xl before:absolute before:inset-y-0 before:right-full before:w-16 before:bg-background"
+          >
             <div className="flex items-center justify-between px-5 py-3 border-b border-border-subtle">
               <span className="font-serif">Admin</span>
               <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="flex h-11 w-11 items-center justify-center"><X className="w-5 h-5" /></button>
             </div>
-            <NavList onClick={() => setOpen(false)} />
+            <NavList id="admin-menu" onClick={() => setOpen(false)} />
             <button type="button" onClick={handleSignOut} className="mt-4 min-h-11 cursor-pointer px-6 text-sm text-muted-foreground">Sign out</button>
           </motion.div>
         )}
@@ -203,7 +233,7 @@ export function AdminLayout() {
 
       <div className="lg:pl-60">
         <header className="flex flex-wrap items-center justify-between gap-3 px-5 pb-6 pt-8 lg:px-10">
-          <h1 className="font-serif text-3xl tracking-tight lg:text-4xl">{pageTitle}</h1>
+          <h1 key={pageTitle} className="motion-appear font-serif text-3xl tracking-tight lg:text-4xl">{pageTitle}</h1>
           <a href="/" target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
             Open the shop <ArrowUpRight className="h-4 w-4" />
           </a>

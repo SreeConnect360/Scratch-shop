@@ -13,7 +13,7 @@ export function AdminButton({ children, variant = "default", className, ...props
     ghost: "text-foreground/70 hover:text-foreground hover:bg-surface-2",
     accent: "bg-accent text-white hover:bg-accent/90",
   }[variant];
-  return <button {...props} className={`editorial-label px-5 py-2.5 transition-all duration-300 active:scale-95 hover:scale-[1.03] rounded-full ${styles} ${className ?? ""}`}>{children}</button>;
+  return <button {...props} className={`editorial-label px-5 py-2.5 transition-[color,background-color,border-color,opacity] duration-200 rounded-full ${styles} ${className ?? ""}`}>{children}</button>;
 }
 
 export function StatusChip({ status, tone = "neutral" }: { status: string; tone?: "neutral" | "accent" | "success" | "warn" | "danger" }) {

@@ -111,7 +111,7 @@ export function ShopAdminPortal({ tab, show }: { tab: string; show?: string }) {
 
   // --- Render Sections ---
   return (
-    <div className="space-y-6">
+    <div key={tab} className="motion-rise space-y-6">
       {openedCustomer && (
         <CustomerProfile
           customer={openedCustomer}

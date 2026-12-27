@@ -1,3 +1,4 @@
+import { growFromPress } from "@/lib/motion-actions";
 import { CheckCircle2, X } from "@/components/icons";
 import { useEffect, type FormEvent } from "react";
 import { FormProblem } from "./AuthFields";
@@ -32,12 +33,13 @@ export function EmailCodeDialog(props: Props) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 motion-backdrop">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="email-code-title"
-        className="w-full max-w-sm space-y-5 rounded-3xl border border-white/10 bg-background p-6 shadow-2xl animate-in zoom-in-95 duration-200 sm:p-8"
+        className="w-full max-w-sm space-y-5 rounded-3xl border border-white/10 bg-background p-6 motion-window sm:p-8"
+        ref={growFromPress}
       >
         <div className="flex items-start justify-between gap-4">
           <h2 id="email-code-title" className="font-serif text-2xl">

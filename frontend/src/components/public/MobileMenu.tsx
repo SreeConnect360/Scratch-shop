@@ -1,8 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRight, Heart, LogIn, LogOut, MapPin, Menu, Moon, Package, Sun, Ticket, User, X, type ShopIcon } from "@/components/icons";
-import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useRef, useState } from "react";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
+import { easings, isThrownAway, presence, seconds, SHEET_ELASTIC, springs } from "@/lib/motion";
 import type { CategoryCount } from "@/lib/homepage-content";
 
 const SHOP_LINKS: { label: string; link: LinkProps }[] = [
@@ -33,30 +35,47 @@ const ROW = "flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl p
 /** Side panel for phones: shopping first, then the shopper's own pages. */
 export function MobileMenu({ categories, userName, theme, onToggleTheme, onSignOut }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
   const close = () => setIsOpen(false);
   const ThemeIcon = theme === "dark" ? Sun : Moon;
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
-      <Dialog.Trigger aria-label="Open menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink transition-transform active:scale-90 md:hidden">
+      <Dialog.Trigger aria-label="Open menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink md:hidden">
         <Menu size={22} strokeWidth={1.8} />
       </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[150] bg-black/55 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 md:hidden" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="shop-portal-layout fixed inset-y-0 right-0 z-[160] flex w-[min(86vw,22rem)] flex-col bg-background text-foreground shadow-2xl outline-none duration-300 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right md:hidden"
+      <AnimatePresence>
+      {isOpen && (
+      <Dialog.Portal forceMount>
+        <Dialog.Overlay asChild forceMount>
+          <motion.div {...presence.backdrop} className="fixed inset-0 z-[150] bg-black/55 md:hidden" />
+        </Dialog.Overlay>
+        <Dialog.Content asChild forceMount aria-describedby={undefined}>
+        <motion.div
+          ref={panel}
+          initial={{ x: "100%" }}
+          animate={{ x: 0 }}
+          exit={{ x: "100%", transition: { duration: seconds("base"), ease: easings.exit } }}
+          transition={springs.smooth}
+          drag="x"
+          dragDirectionLock
+          dragConstraints={{ left: 0, right: 0 }}
+          dragElastic={{ left: SHEET_ELASTIC, right: 1 }}
+          onDragEnd={(_, { offset, velocity }) => {
+            if (isThrownAway(offset.x, velocity.x, panel.current?.offsetWidth ?? 0)) close();
+          }}
+          className="shop-portal-layout fixed inset-y-0 right-0 z-[160] flex w-[min(86vw,22rem)] touch-pan-y flex-col bg-background text-foreground shadow-2xl outline-none after:absolute after:inset-y-0 after:left-full after:w-16 after:bg-background md:hidden"
         >
           <Dialog.Title className="sr-only">Menu</Dialog.Title>
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-border-subtle pl-5 pr-3">
             <BrandLogo className="h-8 w-auto max-w-[150px] object-contain" />
-            <Dialog.Close aria-label="Close menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90">
+            <Dialog.Close aria-label="Close menu" className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full">
               <X size={21} />
             </Dialog.Close>
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain px-2 pb-6 pt-3">
-            <nav aria-label="Shop">
+            <nav aria-label="Shop" className="motion-stagger">
               {SHOP_LINKS.map(({ label, link }) => (
                 <Link key={label} {...link} onClick={close} className="flex min-h-12 items-center justify-between rounded-xl px-3 font-serif text-xl active:bg-foreground/5">
                   {label}
@@ -76,7 +95,7 @@ export function MobileMenu({ categories, userName, theme, onToggleTheme, onSignO
               </ul>
             )}
             <div aria-hidden="true" className="mx-3 my-4 border-t-2 border-dashed border-gold/50" />
-            <nav aria-label="Your account">
+            <nav aria-label="Your account" className="motion-stagger">
               {ACCOUNT_LINKS.map(({ label, icon: Icon, link }) => (
                 <Link key={label} {...link} onClick={close} className={ROW}>
                   <Icon size={18} aria-hidden="true" className="text-accent" /> {label}
@@ -102,8 +121,11 @@ export function MobileMenu({ categories, userName, theme, onToggleTheme, onSignO
               </Link>
             )}
           </div>
+        </motion.div>
         </Dialog.Content>
       </Dialog.Portal>
+      )}
+      </AnimatePresence>
     </Dialog.Root>
   );
 }

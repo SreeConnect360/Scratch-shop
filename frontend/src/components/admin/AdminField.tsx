@@ -19,7 +19,7 @@ export function AdminField({ label, hint, error, children }: AdminFieldProps) {
       <span className="block text-sm font-medium text-foreground">{label}</span>
       {children}
       {error ? (
-        <span role="alert" className="block text-xs text-rose-500">{error}</span>
+        <span role="alert" className="motion-rise block text-xs text-rose-500">{error}</span>
       ) : (
         hint && <span className="block text-xs text-muted-foreground">{hint}</span>
       )}

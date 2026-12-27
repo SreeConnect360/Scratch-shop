@@ -1,5 +1,6 @@
+import { SuccessTick } from "@/components/motion/SuccessTick";
 import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
-import { CheckCircle2, Lock, Mail } from "@/components/icons";
+import { Lock, Mail } from "@/components/icons";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -157,7 +158,7 @@ function ShopForgotPasswordPage() {
   if (success) {
     return (
       <AuthShell title="Password updated" intro="Taking you to sign in…" back={null}>
-        <CheckCircle2 className="h-14 w-14 text-gold animate-in zoom-in-90 fade-in duration-300" strokeWidth={1.4} />
+        <SuccessTick className="h-14 w-14 text-gold" />
       </AuthShell>
     );
   }

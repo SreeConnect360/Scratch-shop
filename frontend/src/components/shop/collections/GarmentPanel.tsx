@@ -87,7 +87,7 @@ export function GarmentPanel({
   return (
     <section
       aria-label={product.name}
-      className="mx-auto w-full max-w-sm animate-in fade-in slide-in-from-bottom-3 duration-500"
+      className="mx-auto w-full max-w-sm motion-rise"
     >
       <div className="flex items-center justify-between">
         <p className="text-xs tabular-nums tracking-widest text-muted-foreground">

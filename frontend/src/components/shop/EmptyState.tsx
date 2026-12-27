@@ -1,7 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { motion } from "framer-motion";
 import type { ShopIcon } from "@/components/icons";
-import { easings } from "@/lib/motion";
 import { usePortal } from "@/lib/portal-state";
 import { isSoldOut } from "@/lib/size-stock";
 import { ProductRow } from "./ProductRow";
@@ -25,11 +23,7 @@ export function EmptyState({ icon: Icon, title, text }: Props) {
 
   return (
     <div className="space-y-14 pb-8">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: easings.settle }}
-        className="flex flex-col items-center gap-5 px-6 pt-16 text-center"
+      <div className="motion-stagger flex flex-col items-center gap-5 px-6 pt-16 text-center"
       >
         <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold">
           <span aria-hidden="true" className="absolute inset-0 rounded-full bg-gold/20 blur-2xl" />
@@ -40,7 +34,7 @@ export function EmptyState({ icon: Icon, title, text }: Props) {
         <Link to="/categories" className="gold-btn">
           Browse all pieces
         </Link>
-      </motion.div>
+      </div>
 
       {suggestions.length > 0 && (
         <section className="mx-auto max-w-7xl space-y-6 px-3 sm:px-5">

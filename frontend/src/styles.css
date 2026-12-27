@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -396,6 +397,13 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
 .glass-reflect {
   background-image: radial-gradient(circle 200px at var(--mx, 50%) var(--my, 50%), var(--reflect, rgba(255, 255, 255, 0.15)) 0%, transparent 80%), var(--glass-bg);
 }
+/* A grid shows dozens of cards over a plain page, where the blur cannot be seen but is still
+   recalculated on every frame, three layers per card. */
+.glass-reflect,
+.glass-reflect .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 
 .gold-text {
   background: linear-gradient(115deg, #a98a4f 0%, #e4cfa3 45%, #c8a96a 70%, #a98a4f 100%);
@@ -418,7 +426,7 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
   backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
   border-radius: 28px;
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color var(--motion-base) var(--motion-settle), border-color var(--motion-base) var(--motion-settle), box-shadow var(--motion-slow) var(--motion-settle), translate var(--motion-base) var(--motion-spring), opacity var(--motion-base) var(--motion-settle);
 }
 
 .light .liquid-glass,
@@ -435,7 +443,7 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
 }
 
 .liquid-glass-card-hover {
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color var(--motion-base) var(--motion-settle), border-color var(--motion-base) var(--motion-settle), box-shadow var(--motion-slow) var(--motion-settle), translate var(--motion-base) var(--motion-spring), opacity var(--motion-base) var(--motion-settle);
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   will-change: transform;
   transform: translateZ(0);
@@ -447,7 +455,7 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
   border: 1px solid rgba(255, 255, 255, 0.6) !important;
 }
 .liquid-glass-card-hover:hover {
-  transform: translateY(-6px) scale(1.02);
+  translate: 0 -4px;
   box-shadow: 0 20px 40px 0 rgba(0, 0, 0, 0.25) !important;
 }
 .light .liquid-glass-card-hover:hover {
@@ -458,15 +466,12 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
   backdrop-filter: blur(15px);
   -webkit-backdrop-filter: blur(15px);
   border-radius: 9999px;
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color var(--motion-base) var(--motion-settle), border-color var(--motion-base) var(--motion-settle), box-shadow var(--motion-slow) var(--motion-settle), translate var(--motion-base) var(--motion-spring), opacity var(--motion-base) var(--motion-settle);
   box-shadow: 0 4px 15px rgba(0,0,0,0.1);
 }
 .liquid-glass-btn:hover {
-  transform: scale(1.05);
+  translate: 0 -1px;
   box-shadow: none;
-}
-.liquid-glass-btn:active {
-  transform: scale(0.95);
 }
 
 .light .liquid-glass-btn,
@@ -1019,10 +1024,10 @@ html:not(.dark) .fill-gold {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 300ms ease,
-    border-color 200ms ease,
-    filter 200ms ease;
+    border-color var(--motion-fast) var(--motion-settle),
+    background-color var(--motion-fast) var(--motion-settle),
+    opacity var(--motion-base) var(--motion-settle),
+    filter var(--motion-fast) var(--motion-settle);
 }
 .gold-btn {
   color: #0a0a0d;
@@ -1031,10 +1036,6 @@ html:not(.dark) .fill-gold {
 }
 .outline-btn {
   border: 1px solid var(--input);
-}
-.gold-btn:active:not(:disabled),
-.outline-btn:active:not(:disabled) {
-  transform: scale(0.97);
 }
 .gold-btn:disabled,
 .outline-btn:disabled {
@@ -1203,7 +1204,7 @@ html {
   transition: color 0.2s, background-color 0.2s;
 }
 .link-slide {
-  transition: color 0.2s, translate 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: color 0.2s, translate var(--motion-slow) var(--motion-spring);
 }
 @media (hover: hover) {
   .icon-hover:hover {

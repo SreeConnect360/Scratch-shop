@@ -9,13 +9,15 @@ type Props = LinkProps & {
   icon: ShopIcon;
   label: string;
   count?: number;
+  /** Pieces added to the bag fly to this one. */
+  isBag?: boolean;
   /** Phones show only the few shortcuts that ask for it. */
   isOnPhone?: boolean;
 };
 
 const MAX_COUNT = 99;
 /** Header shortcut with an optional count that pops when it changes. */
-export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, isOnPhone = false, ...link }: Props) {
+export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, isOnPhone = false, isBag, ...link }: Props) {
   // Counts live in the browser, so the server page and the first client render both show none.
   const isHydrated = useInBrowser();
   const count = isHydrated ? savedCount : 0;
@@ -24,6 +26,7 @@ export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, isOnP
     <Link
       {...link}
       data-no-press
+      data-bag={isBag || undefined}
       aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
       className={cn("icon-hover h-11 w-11 rounded-full text-ink-muted md:block", isOnPhone ? "block" : "hidden")}
     >

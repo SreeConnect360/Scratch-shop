@@ -105,7 +105,7 @@ export function ImageGuard() {
       ref={box}
       role="menu"
       style={{ left: menu.x, top: menu.y, width: MENU_SIZE.width }}
-      className="pointer-events-auto fixed z-[300] rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100"
+      className="pointer-events-auto fixed z-[300] rounded-xl border border-border bg-popover p-1.5 motion-popover"
     >
       <button type="button" role="menuitem" className={ITEM} onClick={() => { window.open(menu.href, "_blank", "noopener"); setMenu(null); }}>
         <ExternalLink size={16} /> Open in new tab

@@ -24,11 +24,11 @@ export function StarPicker({ value, onChange, label, size = "lg" }: StarPickerPr
             onClick={() => onChange(stars)}
             className="flex h-11 w-10 cursor-pointer items-center justify-center"
           >
-            <Star className={cn(size === "lg" ? "h-8 w-8" : "h-6 w-6", stars <= value ? "text-amber-400" : "text-foreground/25")} />
+            <Star key={String(stars <= value)} style={{ animationDelay: `${stars * 30}ms` }} className={cn("transition-colors", stars <= value && "motion-pop", size === "lg" ? "h-8 w-8" : "h-6 w-6", stars <= value ? "text-amber-400" : "text-foreground/25")} />
           </button>
         ))}
       </div>
-      {size === "lg" && <span aria-hidden="true" className="text-sm font-semibold text-foreground">{WORDS[value]}</span>}
+      {size === "lg" && <span key={value} aria-hidden="true" className="motion-appear text-sm font-semibold text-foreground">{WORDS[value]}</span>}
     </div>
   );
 }

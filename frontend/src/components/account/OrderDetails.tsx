@@ -62,7 +62,7 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
     );
 
   return (
-    <div className="space-y-6">
+    <div className="motion-stagger space-y-6">
       <Link to="/orders" search={{ tab: "history" } as never} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> All orders
       </Link>

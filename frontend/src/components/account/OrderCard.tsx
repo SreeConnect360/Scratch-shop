@@ -17,7 +17,7 @@ interface OrderCardProps {
 export function OrderCard({ order, unrated, onRate }: OrderCardProps) {
   const [first, ...others] = order.lines;
   return (
-    <li className={cn(CARD, "overflow-hidden")}>
+    <li className={cn(CARD, "motion-lift overflow-hidden")}>
       <Link to="/orders" search={{ order: order.id } as never} className="flex items-center gap-4 p-4 transition-colors hover:bg-foreground/[0.03] sm:p-5">
         <span className="flex shrink-0 -space-x-8">
           {order.lines.slice(0, PICTURES).map((line, index) => (

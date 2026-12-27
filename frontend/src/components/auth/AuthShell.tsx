@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { ArrowLeft } from "@/components/icons";
 import type { ReactNode } from "react";
-import { easings } from "@/lib/motion";
+import { easings, seconds } from "@/lib/motion";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { usePortal } from "@/lib/portal-state";
 
@@ -24,7 +24,7 @@ export function AuthShell({ title, intro, back, children }: Props) {
         aria-hidden="true"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.8, ease: easings.settle }}
+        transition={{ duration: seconds("grand"), ease: easings.settle }}
         className="relative hidden min-h-[600px] overflow-hidden rounded-[2rem] border border-white/10 bg-surface-2 lg:block"
       >
         {photo && <img src={photo} alt="" className="auth-photo absolute inset-0 h-full w-full object-cover" />}
@@ -40,7 +40,7 @@ export function AuthShell({ title, intro, back, children }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: easings.settle }}
+        transition={{ duration: seconds("slow"), ease: easings.settle }}
         className="mx-auto flex w-full max-w-md flex-col justify-center gap-6 py-2"
       >
         {back && (

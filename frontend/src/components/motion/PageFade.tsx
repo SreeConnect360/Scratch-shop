@@ -1,6 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
-import { easings, toCssEasing } from "@/lib/motion";
+import { durations, easings, toCssEasing } from "@/lib/motion";
+import { prefersReducedMotion } from "@/lib/utils";
 
 /**
  * Fades each new page in. Only this area changes, so the top bar and the bottom menu keep moving
@@ -14,8 +15,10 @@ export function PageFade({ children, className }: { children: ReactNode; classNa
   useEffect(() => {
     if (shown.current === pathname) return;
     shown.current = pathname;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    area.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 320, easing: toCssEasing(easings.enter) });
+    if (prefersReducedMotion()) return;
+    // Opacity only: moving this area would pull the bars that are fixed inside it along.
+    const fade = area.current?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: durations.slow, easing: toCssEasing(easings.enter) });
+    return () => fade?.cancel();
   }, [pathname]);
 
   return <main ref={area} className={className}>{children}</main>;

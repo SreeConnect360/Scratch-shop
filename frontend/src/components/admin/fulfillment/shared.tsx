@@ -1,6 +1,8 @@
+import { motion } from "framer-motion";
 import { useState, type ReactNode } from "react";
 import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
+import { springs } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { AdminButton } from "@/components/layout/AdminCommon";
 import type { OrderItem } from "@/lib/fulfillment";
@@ -66,7 +68,7 @@ interface StageTabsProps<T extends string> {
 
 export function StageTabs<T extends string>({ label, stages, counts, active, onSelect }: StageTabsProps<T>) {
   return (
-    <nav aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border-subtle">
+    <motion.nav layoutScroll aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border-subtle">
       {stages.map((stage) => (
         <button
           key={stage.id}
@@ -74,14 +76,15 @@ export function StageTabs<T extends string>({ label, stages, counts, active, onS
           aria-current={stage.id === active ? "true" : undefined}
           onClick={() => onSelect(stage.id)}
           className={cn(
-            "min-h-11 shrink-0 cursor-pointer border-b-2 px-4 text-sm font-medium transition-colors",
-            stage.id === active ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            "relative min-h-11 shrink-0 cursor-pointer px-4 text-sm font-medium transition-colors",
+            stage.id === active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
+          {stage.id === active && <motion.span layoutId={`stage-${label}`} aria-hidden="true" transition={springs.smooth} className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" />}
           {stage.label} <span className="ml-1 tabular-nums text-muted-foreground">{counts[stage.id]}</span>
         </button>
       ))}
-    </nav>
+    </motion.nav>
   );
 }
 

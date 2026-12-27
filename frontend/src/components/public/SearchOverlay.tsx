@@ -1,3 +1,5 @@
+import { growFromPress } from "@/lib/motion-actions";
+import { presence } from "@/lib/motion";
 import { CARD_WIDTHS, getSizedImage } from "@/lib/image-size";
 import { searchPagePath } from "@/lib/clean-urls";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -58,18 +60,13 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
           role="dialog"
           aria-modal="true"
           aria-label="Search products"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
+          {...presence.backdrop}
           className="fixed inset-0 z-[200] flex items-start justify-center bg-black/60 px-4 pt-[14vh] backdrop-blur-2xl"
           onClick={onClose}
         >
           <motion.div
-            initial={{ y: 24, scale: 0.97, opacity: 0 }}
-            animate={{ y: 0, scale: 1, opacity: 1 }}
-            exit={{ y: 24, scale: 0.97, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            {...presence.window}
+            ref={growFromPress}
             className="glass glass-strong glass-edge w-full max-w-xl rounded-[2rem] p-2 border border-white/10 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -82,7 +79,7 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search luxury fashion curation…"
                 aria-label="Search products"
-                className="w-full bg-transparent text-lg text-ink placeholder:text-ink-muted/50 focus:outline-none border-none outline-none ring-0 text-foreground"
+                className="w-full [&::-webkit-search-cancel-button]:hidden bg-transparent text-lg text-ink placeholder:text-ink-muted/50 focus:outline-none border-none outline-none ring-0 text-foreground"
               />
               <button
                 type="button"
@@ -95,7 +92,7 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
             </form>
 
             {query && (
-              <ul role="list" className="border-t border-white/10 p-2 space-y-1">
+              <ul role="list" className="motion-stagger border-t border-white/10 p-2 space-y-1">
                 {results.length === 0 && (
                   <li className="px-4 py-6 text-center text-sm text-ink-muted">
                     Nothing found for “{query}” — try different tags or collections.
