@@ -1,9 +1,10 @@
 # Build Stage
 FROM maven:3.8-eclipse-temurin-17 AS build
 WORKDIR /app
-COPY pom.xml .
+COPY pom.xml maven-settings.xml ./
 COPY src ./src
-RUN mvn clean package -DskipTests
+# Libraries come from Google's mirror; if it fails, the second try uses Maven Central itself.
+RUN mvn -B -s maven-settings.xml clean package -DskipTests || (sleep 20 && mvn -B -U clean package -DskipTests)
 
 # Run Stage
 FROM eclipse-temurin:17-jre-alpine

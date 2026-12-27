@@ -12,7 +12,12 @@
           "package_name": "com.reevibes.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "28862910574-5uk6u1pmqcc8sto09eijjr24jiq6vf2v.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCRboDrEmFVzHTa4LrojNCzAGrqD7Wk_I4"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "28862910574-5uk6u1pmqcc8sto09eijjr24jiq6vf2v.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

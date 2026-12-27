@@ -1,0 +1,10 @@
+<settings>
+  <!-- Google's copy of Maven Central. Central itself refuses busy shared addresses such as Render's (error 429). -->
+  <mirrors>
+    <mirror>
+      <id>google-maven-central</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+    </mirror>
+  </mirrors>
+</settings>

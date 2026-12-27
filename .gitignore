@@ -48,3 +48,6 @@ history_dirs.txt
 
 # Kept on this computer only: old copies, crash logs, app builds
 _local/
+
+# Firebase private keys
+*firebase-adminsdk*.json
