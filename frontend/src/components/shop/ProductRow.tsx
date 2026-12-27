@@ -1,6 +1,4 @@
-import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
-import { ease } from "@/components/motion/Reveal";
+import { ArrowRight } from "@/components/icons";
 import { ProductCard } from "@/components/public/ProductCard";
 import type { Product } from "@/lib/data";
 import { usePortal } from "@/lib/portal-state";
@@ -45,14 +43,10 @@ export function ProductRow({ products, viewAll, getStockWarning }: Props) {
         largeColumns === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4",
       )}
     >
-      {products.map((product, index) => (
-        <motion.div
+      {products.map((product) => (
+        <div
           key={product.id}
-          initial={{ opacity: 0, y: 28 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "0px 0px -40px 0px" }}
-          transition={{ duration: 0.7, ease, delay: Math.min(index, 4) * 0.07 }}
-          className="w-[58vw] max-w-[260px] shrink-0 snap-start md:w-auto md:max-w-none"
+          className="rise-in w-[58vw] max-w-[260px] shrink-0 snap-start md:w-auto md:max-w-none"
         >
           <ProductCard
             p={product}
@@ -61,7 +55,7 @@ export function ProductRow({ products, viewAll, getStockWarning }: Props) {
             wishlist={wishlist}
             stockWarningText={getStockWarning?.(product)}
           />
-        </motion.div>
+        </div>
       ))}
 
       {viewAll && (

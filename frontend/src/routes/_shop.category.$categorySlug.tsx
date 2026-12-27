@@ -1,6 +1,7 @@
+import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { usePortal } from "@/lib/portal-state";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import { useEffect } from "react";
 import { ProductCard } from "@/components/public/ProductCard";
 
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/_shop/category/$categorySlug")({
 
 function CategoryProductsPage() {
   const { categorySlug } = Route.useParams();
-  const { state, toggleShopWishlist, addToShopCart } = usePortal();
+  const { state, toggleShopWishlist, addToShopCart, isProductsLoading } = usePortal();
 
   // Find category display name from the slug
   const allProducts = (state.products && state.products.length > 0) ? (state.products as any[]) : [];
@@ -56,7 +57,9 @@ function CategoryProductsPage() {
 
       {/* Grid */}
       <div className="max-w-7xl mx-auto">
-        {filteredProducts.length === 0 ? (
+        {isProductsLoading && state.products.length === 0 ? (
+          <ProductGridSkeleton />
+        ) : filteredProducts.length === 0 ? (
           <div className="min-h-[40vh] flex flex-col items-center justify-center text-center py-12 border border-white/5 rounded-2xl bg-white/[0.02] backdrop-blur-md">
             <p className="text-muted-foreground text-sm mb-4">No statement pieces found in this category.</p>
             <Link

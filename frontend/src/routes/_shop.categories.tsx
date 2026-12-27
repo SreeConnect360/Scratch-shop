@@ -1,3 +1,4 @@
+import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FadeUp, ease } from "@/components/motion/Reveal";
 import { ProductGrid } from "@/components/shop/ProductGrid";
@@ -5,12 +6,11 @@ import { SectionHeading } from "@/components/shop/SectionHeading";
 import { arrangeProducts, SORT_OPTIONS, type SortId } from "@/lib/product-sort";
 import { usePortal } from "@/lib/portal-state";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { ChevronDown, Crown, Search, X } from "lucide-react";
+import { ChevronDown, Crown, Search, X } from "@/components/icons";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { findCollection, getCollectionSlug, slugify } from "@/lib/slug";
 import { motion } from "framer-motion";
-import { ProductCard } from "@/components/public/ProductCard";
 import { CollectionsShowroom } from "@/components/shop/collections/CollectionsShowroom";
 
 const categoriesSearchSchema = z.object({
@@ -181,18 +181,11 @@ function parseStyleQuery(q: string): StyleFilters {
 }
 
 function CategoriesPage() {
-  const { state, toggleShopWishlist, addToShopCart, reloadProducts } = usePortal();
+  const { state, isProductsLoading } = usePortal();
   const searchParams = Route.useSearch();
   const navigate = useNavigate();
   
   const [styleInput, setStyleInput] = useState(searchParams.q || "");
-
-  // Re-verify latest catalog from Supabase on mount across any device/session
-  useEffect(() => {
-    if (reloadProducts) {
-      reloadProducts(true);
-    }
-  }, [reloadProducts]);
 
   useEffect(() => {
     setStyleInput(searchParams.q || "");
@@ -514,7 +507,6 @@ function CategoriesPage() {
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   }, [showCollectionsGrid, state.buckets]);
 
-  const userWishlist = state.user ? (state.shopWishlist[state.user.id] || []) : [];
 
   let pageTitle = "All fashion";
   let pageEyebrow = "Shop";
@@ -644,26 +636,13 @@ function CategoriesPage() {
         <CollectionsShowroom
           collections={unhiddenBuckets}
           products={products}
-          renderFallback={(ids) => (
-            <div className="px-4 sm:px-6 lg:px-16 py-10 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 sm:gap-x-4 gap-y-8 items-start">
-              {products.filter((p) => ids.includes(p.id)).map((p) => (
-                <ProductCard
-                  key={p.id}
-                  p={p}
-                  toggleShopWishlist={toggleShopWishlist}
-                  addToShopCart={addToShopCart}
-                  wishlist={userWishlist}
-                />
-              ))}
-            </div>
-          )}
         />
       ) : (
       <header className="mt-3 px-4 lg:px-12 py-4 lg:py-10 border border-white/10 bg-white/5 rounded-3xl mx-4 lg:mx-8 relative overflow-hidden grain shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
         <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-transparent opacity-60 pointer-events-none" />
         <FadeUp className="hidden sm:block"><p className="editorial-eyebrow text-accent flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-accent" /> {pageEyebrow}</p></FadeUp>
-        <FadeUp delay={0.1}><h1 className="text-balance font-serif text-2xl sm:mt-3 sm:text-4xl lg:text-5xl text-foreground font-bold leading-[1.05]">{pageTitle}</h1></FadeUp>
-        <FadeUp delay={0.2}>
+        <FadeUp><h1 className="text-balance font-serif text-2xl sm:mt-3 sm:text-4xl lg:text-5xl text-foreground font-bold leading-[1.05]">{pageTitle}</h1></FadeUp>
+        <FadeUp>
           <p className="mt-1.5 hidden max-w-xl text-sm text-muted-foreground sm:block lg:mt-4">
             {showCollectionsGrid
               ? "Pick a collection to see its pieces."
@@ -829,14 +808,16 @@ function CategoriesPage() {
 
       {/* Main Content Area: Collections Grid OR New Arrivals Multi-Row View OR Standard Product Grid */}
       {showCollectionsGrid ? (
-        unhiddenBuckets.length === 0 && (
+        unhiddenBuckets.length === 0 && !isProductsLoading && (
           <p className="mx-4 rounded-3xl border border-white/10 bg-white/5 px-6 py-24 text-center text-sm text-muted-foreground lg:mx-16">
             No collections are currently published.
           </p>
         )
       ) : (
         <div className="space-y-12 px-4 py-6 sm:px-6 lg:px-16">
-          {visibleProducts.length === 0 ? (
+          {isProductsLoading && state.products.length === 0 ? (
+            <ProductGridSkeleton />
+          ) : visibleProducts.length === 0 ? (
             <div className="flex flex-col items-center gap-5 rounded-3xl border border-white/10 bg-white/5 px-6 py-20 text-center">
               <Search className="h-8 w-8 text-gold" strokeWidth={1.5} />
               <h2 className="font-serif text-2xl">Nothing matches those filters</h2>

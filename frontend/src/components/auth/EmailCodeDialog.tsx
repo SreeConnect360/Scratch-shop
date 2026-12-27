@@ -1,4 +1,4 @@
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2, X } from "@/components/icons";
 import { useEffect, type FormEvent } from "react";
 import { FormProblem } from "./AuthFields";
 

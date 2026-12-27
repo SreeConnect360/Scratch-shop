@@ -1,44 +1,60 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LegalPage, LegalSection } from "@/components/shop/LegalPage";
+import { EmailLink, LegalPage, LegalSection, PageLink, POLICY_DATE } from "@/components/shop/LegalPage";
 
 export const Route = createFileRoute("/_shop/terms")({
-  head: () => ({ meta: [{ title: "Terms of Service — ReeVibes" }] }),
-  component: TermsOfServicePage,
+  head: () => ({
+    meta: [{ title: "Terms of service — ReeVibes" }, { name: "description", content: "The terms that apply when you use reevibes.com or place an order." }],
+  }),
+  component: TermsPage,
 });
 
-function TermsOfServicePage() {
+function TermsPage() {
   return (
-    <LegalPage
-      title="Terms of Service"
-      intro="Welcome to Maison ReeVibes. By accessing our platform or purchasing curated items, you agree to comply with and be bound by the following conditions."
-      dateLine="Effective Date: July 24, 2026 | Version 2.4"
-    >
-      <LegalSection title="1. Acceptance of Terms">
-        <p>
-          By accessing, browsing, or placing an order on Maison ReeVibes (including our web platform and mobile services), you acknowledge having read, understood, and agreed to these Terms of Service in full. If you do not agree, please discontinue usage of the platform.
-        </p>
-      </LegalSection>
-      <LegalSection title="2. User Account & Authentication">
-        <p>
-          When creating an account or authenticating via Google Single Sign-On, you agree to provide accurate and complete credentials. You remain solely responsible for maintaining the confidentiality of your account session.
-        </p>
-      </LegalSection>
-      <LegalSection title="3. Orders, Pricing & Payments">
+    <LegalPage title="Terms of service" intro="These terms apply when you use the ReeVibes website or app, or place an order. By doing so, you agree to them." dateLine={POLICY_DATE}>
+      <LegalSection title="Your account">
         <ul>
-          <li>All product prices are stated in INR (₹) or local currency equivalents, inclusive of applicable taxes.</li>
-          <li>Payments are processed securely via encrypted gateways (Razorpay & verified payment providers).</li>
-          <li>Maison ReeVibes reserves the right to cancel or adjust orders in cases of pricing errors or inventory unavailability.</li>
+          <li>You can browse without an account. You need one to place an order.</li>
+          <li>Give accurate details and keep your password private. Tell us if you think someone else has used your account.</li>
+          <li>If you are under 18, order with the help of a parent or guardian.</li>
+          <li>We may suspend an account used for fraud, abuse or false returns.</li>
         </ul>
       </LegalSection>
-      <LegalSection title="4. Shipping, Returns & Exchanges">
-        <p>
-          We offer express delivery across covered postal zones. Items in original condition with tags intact can be returned within 7 days of delivery. Request a return from My Orders.
-        </p>
+      <LegalSection title="Products and prices">
+        <ul>
+          <li>Prices are in Indian rupees (₹) and include applicable taxes. Shipping is free.</li>
+          <li>We try to show colours and sizes accurately, but screens and brands differ. Check the size details before you order.</li>
+          <li>Stock is limited. Adding a piece to your bag does not reserve it.</li>
+        </ul>
       </LegalSection>
-      <LegalSection title="5. Intellectual Property & Governing Law">
-        <p>
-          All branding, typography, photography, design elements, and liquid glass assets are the exclusive intellectual property of Maison ReeVibes. Unauthorized reproduction is strictly prohibited. These terms are governed by the laws of India.
-        </p>
+      <LegalSection title="Orders and payment">
+        <ul>
+          <li>You can pay online through Razorpay (UPI, cards and netbanking), from your ReeVibes wallet, or with both. We do not offer cash on delivery.</li>
+          <li>Razorpay handles your card and bank details. We never see or store them.</li>
+          <li>We may cancel an order if a piece is sold out, a price was clearly wrong or we suspect fraud. You get a full refund if we do.</li>
+        </ul>
+      </LegalSection>
+      <LegalSection title="Coupons and wallet">
+        <ul>
+          <li>Each coupon shows its own conditions, such as an end date or a minimum order.</li>
+          <li>Cashback is added to your wallet after the order is delivered.</li>
+          <li>Wallet money can be spent only at ReeVibes.</li>
+        </ul>
+      </LegalSection>
+      <LegalSection title="Delivery, cancellations and returns">
+        <p>Our <PageLink to="/shipping">shipping</PageLink> and <PageLink to="/returns">returns and refunds</PageLink> pages are part of these terms.</p>
+      </LegalSection>
+      <LegalSection title="Reviews">
+        <p>Write honest reviews about pieces you have bought. We may show your review with your name on the site, and may hide reviews that are abusive, misleading or unrelated.</p>
+      </LegalSection>
+      <LegalSection title="Our content">
+        <p>The ReeVibes name, logo, text and design belong to us. Brand names and photos belong to their owners. Please do not copy them for business use without permission.</p>
+      </LegalSection>
+      <LegalSection title="Responsibility">
+        <p>We work to keep the site correct and available, but cannot promise it will never have errors or interruptions. Nothing in these terms takes away the rights you have under consumer law.</p>
+      </LegalSection>
+      <LegalSection title="Law and changes">
+        <p>The laws of India apply to these terms. We may update them, and the date at the top shows the latest version. The version in force when you order applies to that order.</p>
+        <p>Questions? Email <EmailLink />.</p>
       </LegalSection>
     </LegalPage>
   );

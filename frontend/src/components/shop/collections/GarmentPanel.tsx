@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Heart, X } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePortal } from "@/lib/portal-state";

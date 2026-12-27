@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useGoogleLogin } from "@react-oauth/google";
-import { CheckCircle2, Lock, Mail, User as UserIcon } from "lucide-react";
+import { CheckCircle2, Lock, Mail, User as UserIcon } from "@/components/icons";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AuthField, FormProblem, GoogleButton, PasswordField } from "@/components/auth/AuthFields";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { EmailCodeDialog } from "@/components/auth/EmailCodeDialog";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
@@ -14,7 +15,11 @@ import { getReturnPath } from "@/lib/return-path";
 
 export const Route = createFileRoute("/_shop/register")({
   head: () => ({ meta: [{ title: "Create Account — ReeVibes" }] }),
-  component: ShopRegisterPage,
+  component: () => (
+    <GoogleSignIn>
+      <ShopRegisterPage />
+    </GoogleSignIn>
+  ),
 });
 
 function ShopRegisterPage() {

@@ -1,10 +1,10 @@
-import { AlertCircle, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, type ShopIcon } from "@/components/icons";
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   label: string;
-  icon: LucideIcon;
+  icon: ShopIcon;
   onChange: (value: string) => void;
   problem?: string | null;
   /** Control placed inside the field, at its end. */

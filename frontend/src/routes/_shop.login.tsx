@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useGoogleLogin } from "@react-oauth/google";
-import { Lock, Mail } from "lucide-react";
+import { Lock, Mail } from "@/components/icons";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuthField, FormProblem, GoogleButton, PasswordField } from "@/components/auth/AuthFields";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { signInWithGoogle, signInWithPassword } from "@/lib/auth-session";
 import { usePortal } from "@/lib/portal-state";
@@ -11,7 +12,11 @@ import { getReturnPath } from "@/lib/return-path";
 
 export const Route = createFileRoute("/_shop/login")({
   head: () => ({ meta: [{ title: "Sign In — ReeVibes" }] }),
-  component: ShopLoginPage,
+  component: () => (
+    <GoogleSignIn>
+      <ShopLoginPage />
+    </GoogleSignIn>
+  ),
 });
 
 const getMessage = (error: unknown) =>

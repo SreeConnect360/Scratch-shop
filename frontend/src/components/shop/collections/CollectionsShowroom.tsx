@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "@/hooks/use-theme";
 import { getCollectionSlug } from "@/lib/slug";
 import { CollectionRail, type WebGLSupport } from "./CollectionRail";
@@ -7,7 +7,6 @@ import type { RailCollection } from "./rail-products";
 interface CollectionsShowroomProps {
   collections: RailCollection[];
   products: any[];
-  renderFallback: (productIds: string[]) => ReactNode;
 }
 
 function supportsWebGL(): boolean {
@@ -36,7 +35,6 @@ function usePrefersReducedMotion() {
 export function CollectionsShowroom({
   collections,
   products,
-  renderFallback,
 }: CollectionsShowroomProps) {
   const { theme } = useTheme();
   const reducedMotion = usePrefersReducedMotion();
@@ -51,7 +49,6 @@ export function CollectionsShowroom({
     const retry = setTimeout(() => setSupport(supportsWebGL() ? "ready" : "unavailable"), 800);
     return () => clearTimeout(retry);
   }, []);
-  const giveUpOn3D = useCallback(() => setSupport("unavailable"), []);
 
   return (
     <div>
@@ -67,8 +64,6 @@ export function CollectionsShowroom({
           dark={theme === "dark"}
           reducedMotion={reducedMotion}
           support={support}
-          onUnsupported={giveUpOn3D}
-          renderFallback={renderFallback}
         />
       ))}
     </div>

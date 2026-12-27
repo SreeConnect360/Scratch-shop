@@ -4,7 +4,7 @@ import { HeaderIconLink } from "@/components/shop/HeaderIconLink";
 import { rememberReturnPath } from "@/lib/return-path";
 import { getSizeStock } from "@/lib/size-stock";
 import { usePortal, useCartTotal, DEFAULT_HOMEPAGE_LAYOUT } from "@/lib/portal-state";
-import { Search, Heart, ShoppingBag, Bell, Sun, Moon, User, X, Minus, Plus, LogOut, LogIn } from "lucide-react";
+import { Search, Heart, ShoppingBag, Bell, Sun, Moon, User, X, Minus, Plus, LogOut, LogIn } from "@/components/icons";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { toast } from "sonner";
 import AssistantLauncher from "@/components/ai-assistant/AssistantLauncher";
@@ -13,6 +13,8 @@ import SearchOverlay from "@/components/public/SearchOverlay";
 import Particles from "@/components/public/Particles";
 import BottomNav from "@/components/public/BottomNav";
 import { MobileMenu } from "@/components/public/MobileMenu";
+import { HELP_PAGES } from "@/components/shop/LegalPage";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { countCategories } from "@/lib/homepage-content";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
@@ -98,12 +100,7 @@ export const Route = createFileRoute("/_shop")({
 });
 
 function ShopLayout() {
-  const { state, addToShopCart, markNotificationsRead, dismissNotification, signOut, reloadHomepageLayout } = usePortal();
-
-  // Fresh load latest layout directly from Supabase on mount
-  useEffect(() => {
-    reloadHomepageLayout();
-  }, [reloadHomepageLayout]);
+  const { state, addToShopCart, markNotificationsRead, dismissNotification, signOut } = usePortal();
 
   const { shopCount } = useCartTotal();
   const navigate = useNavigate();
@@ -112,7 +109,6 @@ function ShopLayout() {
   const isProductPage = location.pathname.includes("/product/");
 
   const [quickAddProduct, setQuickAddProduct] = useState<any | null>(null);
-  const [activeFooterPopup, setActiveFooterPopup] = useState<'about' | 'returns' | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState(false);
   const { theme, toggleTheme } = useTheme();
@@ -370,7 +366,7 @@ function ShopLayout() {
                       <Link
                         to={item.to as any}
                         search={item.search as any}
-                        className="relative rounded-full px-3 py-1.5 text-base lg:text-lg tracking-[0.04em] font-bold transition-colors duration-300 outline-none focus-visible:ring-2 focus-visible:ring-gold whitespace-nowrap"
+                        className="nav-glow relative rounded-full px-3 py-1.5 text-base lg:text-lg tracking-[0.04em] font-bold transition-colors duration-300 outline-none focus-visible:ring-2 focus-visible:ring-gold whitespace-nowrap"
                         aria-current={isActive ? "page" : undefined}
                       >
                         <span className={isActive ? "text-gold font-extrabold" : "text-ink-muted hover:text-ink"}>
@@ -393,16 +389,9 @@ function ShopLayout() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 z-10">
-              <motion.button
-                type="button"
-                aria-label="Search"
-                onClick={() => setSearchOpen(true)}
-                whileHover={{ scale: 1.12, rotate: 4 }}
-                whileTap={{ scale: 0.9 }}
-                className="relative hidden md:flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer"
-              >
-                <Search size={18} strokeWidth={1.8} />
-              </motion.button>
+              <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="icon-glow relative hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted md:flex">
+                <Search size={22} />
+              </button>
 
               <HeaderIconLink to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} />
               <HeaderIconLink to="/cart" icon={ShoppingBag} label="Bag" count={shopCount} />
@@ -458,11 +447,9 @@ function ShopLayout() {
                 <motion.button
                   type="button"
                   aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}
-                  whileHover={{ scale: 1.12, rotate: 4 }}
-                  whileTap={{ scale: 0.9 }}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer focus:outline-none animate-in"
+                  className="icon-glow relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted"
                 >
-                  <Bell size={18} strokeWidth={1.8} />
+                  <Bell size={22} />
                   {unreadNotifCount > 0 && (
                     <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 bg-accent rounded-full animate-ping" />
                   )}
@@ -517,9 +504,9 @@ function ShopLayout() {
                     className="flex"
                   >
                     {theme === "dark" ? (
-                      <Sun size={17} strokeWidth={1.8} />
+                      <Sun size={20} />
                     ) : (
-                      <Moon size={17} strokeWidth={1.8} />
+                      <Moon size={20} />
                     )}
                   </motion.span>
                 </AnimatePresence>
@@ -560,25 +547,24 @@ function ShopLayout() {
                   <div className="text-foreground font-semibold uppercase tracking-wider text-xs">Shop</div>
                   <div className="flex flex-col gap-2">
                     {FOOTER_SHOP_LINKS.map((item) => (
-                      <Link key={item.label} to="/categories" search={item.search as any} className="hover:text-accent transition-colors font-semibold text-xs text-muted-foreground">
+                      <Link key={item.label} to="/categories" search={item.search as any} className="link-slide w-fit hover:text-accent transition-colors font-semibold text-xs text-muted-foreground">
                         {item.label}
                       </Link>
                     ))}
                   </div>
                 </nav>
                 <div className="space-y-3">
-                  <div className="text-foreground font-semibold uppercase tracking-wider text-xs">Quick Links</div>
+                  <div className="text-foreground font-semibold uppercase tracking-wider text-xs">Help</div>
                   <div className="flex flex-col gap-2">
-                    <button onClick={() => setActiveFooterPopup('about')} className="hover:text-accent transition-colors text-left font-semibold cursor-pointer bg-transparent border-none p-0 outline-none text-xs text-muted-foreground">About Us</button>
-                    <button onClick={() => setActiveFooterPopup('returns')} className="hover:text-accent transition-colors text-left font-semibold cursor-pointer bg-transparent border-none p-0 outline-none text-xs text-muted-foreground">Returns</button>
-                    <Link to="/privacy" className="hover:text-accent transition-colors text-left font-semibold text-xs text-muted-foreground">Privacy Policy</Link>
-                    <Link to="/terms" className="hover:text-accent transition-colors text-left font-semibold text-xs text-muted-foreground">Terms of Service</Link>
+                    {HELP_PAGES.map(({ label, to }) => (
+                      <Link key={label} to={to} className="link-slide w-fit hover:text-accent transition-colors font-semibold text-xs text-muted-foreground">{label}</Link>
+                    ))}
                   </div>
                 </div>
                 <div className="col-span-2 space-y-3 text-xs text-muted-foreground md:col-span-1">
                   <div className="text-foreground font-serif font-semibold uppercase tracking-wider not-mono text-xs">Contact us</div>
-                  {layout?.footer?.phone && <div>Phone: <a href={`tel:${(layout?.footer?.phone || "").replace(/[^+\d]/g, "")}`} className="hover:text-accent transition-colors">{layout.footer.phone}</a></div>}
-                  <div>Email: <a href={`mailto:${layout?.footer?.email || "concierge@reevibes.com"}`} className="hover:text-accent transition-colors">{layout?.footer?.email || "concierge@reevibes.com"}</a></div>
+                  {layout?.footer?.phone?.trim() && <div>Phone: <a href={`tel:${layout.footer.phone.replace(/[^+\d]/g, "")}`} className="hover:text-accent transition-colors">{layout.footer.phone}</a></div>}
+                  <div>Email: <a href={`mailto:${layout?.footer?.email || CONTACT_EMAIL}`} className="hover:text-accent transition-colors">{layout?.footer?.email || CONTACT_EMAIL}</a></div>
                   {layout?.footer?.address && <div className="not-mono text-xs mt-2">{layout.footer.address}</div>}
                 </div>
               </div>
@@ -599,13 +585,6 @@ function ShopLayout() {
           product={quickAddProduct}
           onClose={() => setQuickAddProduct(null)}
           addToShopCart={addToShopCart}
-        />
-      )}
-
-      {activeFooterPopup && (
-        <FooterPopupModal
-          type={activeFooterPopup}
-          onClose={() => setActiveFooterPopup(null)}
         />
       )}
 
@@ -689,65 +668,6 @@ const FOOTER_SHOP_LINKS = [
   { label: "Men", search: { gender: "Men" } },
   { label: "Collections", search: { view: "collections" } },
 ];
-
-function FooterPopupModal({
-  type,
-  onClose
-}: {
-  type: 'about' | 'returns';
-  onClose: () => void;
-}) {
-  const contentMap = {
-    about: {
-      title: "About ReeVibes",
-      subtitle: "Fashion for women and men",
-      body: "ReeVibes is an online fashion store. Browse new arrivals, best sellers and collections, pay online or on delivery, and follow every order from your account."
-    },
-    returns: {
-      title: "Returns",
-      subtitle: "Within 7 days of delivery",
-      body: "Unworn pieces with their tags still on can be returned within 7 days of delivery. Open My Orders, choose the delivered order and request a return. Once it is approved, a courier collects the piece from your address. Your refund is issued after we have checked it."
-    }
-  };
-
-  const current = contentMap[type];
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl overflow-hidden liquid-glass bg-background/90 border border-accent/40 rounded-3xl shadow-[0_0_50px_rgba(212,175,55,0.25)] p-8 text-foreground animate-in zoom-in-95 duration-200">
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-6 right-6 p-2 text-muted-foreground hover:text-accent transition-colors rounded-full bg-foreground/5 hover:bg-foreground/10 border border-accent/25"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
-        <div className="space-y-6">
-          <div>
-            <span className="text-[10px] uppercase tracking-[0.2em] text-accent font-bold">
-              {current.subtitle}
-            </span>
-            <h3 className="font-serif text-3xl mt-2 text-foreground font-bold tracking-wide border-b border-accent/20 pb-4">
-              {current.title}
-            </h3>
-          </div>
-          <p className="text-sm text-muted-foreground leading-relaxed font-sans mt-4">
-            {current.body}
-          </p>
-          <div className="pt-6 flex justify-end">
-            <button
-              onClick={onClose}
-              className="px-6 py-2 bg-accent text-white font-bold text-xs uppercase tracking-widest rounded-full hover:brightness-105 transition-all duration-300 shadow-[0_0_12px_rgba(212,175,55,0.3)] border border-accent/20 cursor-pointer"
-            >
-              Acknowledge
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function QuickAddModal({
   product,

@@ -38,6 +38,8 @@ export interface RailSceneProps {
   /** False while the rail is scrolled out of view. */
   active: boolean;
   onContextLost: () => void;
+  /** Every garment has its photo, so the scene is worth showing. */
+  onPainted: () => void;
 }
 
 interface GarmentMotion {
@@ -94,7 +96,8 @@ function RailRow({
   selected,
   controller,
   reducedMotion,
-}: Pick<RailSceneProps, "products" | "selected" | "controller" | "reducedMotion">) {
+  onPainted,
+}: Pick<RailSceneProps, "products" | "selected" | "controller" | "reducedMotion" | "onPainted">) {
   const handles = useRef<(GarmentHandle | null)[]>([]);
   const motions = useRef<GarmentMotion[]>([]);
   const stage = useRef(0);
@@ -131,6 +134,14 @@ function RailRow({
   const register = useCallback((index: number, handle: GarmentHandle | null) => {
     handles.current[index] = handle;
   }, []);
+  const settled = useRef(new Set<number>());
+  const settle = useCallback(
+    (index: number) => {
+      settled.current.add(index);
+      if (settled.current.size >= products.length) onPainted();
+    },
+    [products.length, onPainted],
+  );
   const requestFrame = useCallback(() => invalidate(), [invalidate]);
 
   useFrame(({ camera, size }, delta) => {
@@ -226,6 +237,7 @@ function RailRow({
           hanger={hanger}
           register={register}
           onReady={requestFrame}
+          onSettled={settle}
         />
       ))}
     </>
@@ -240,6 +252,7 @@ export default function RailScene({
   reducedMotion,
   active,
   onContextLost,
+  onPainted,
 }: RailSceneProps) {
   // Leaving the page also drops the context; only a loss while on screen is a failure.
   const mounted = useRef(true);
@@ -270,6 +283,7 @@ export default function RailScene({
         selected={selected}
         controller={controller}
         reducedMotion={reducedMotion}
+        onPainted={onPainted}
       />
     </Canvas>
   );

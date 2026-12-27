@@ -1,7 +1,7 @@
 import { searchPagePath } from "@/lib/clean-urls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, ArrowRight } from "lucide-react";
+import { Search, X, ArrowRight } from "@/components/icons";
 import { Link, useRouter } from "@tanstack/react-router";
 import { getProductPricing } from "@/lib/product-pricing";
 import { getProductSlug } from "@/lib/slug";

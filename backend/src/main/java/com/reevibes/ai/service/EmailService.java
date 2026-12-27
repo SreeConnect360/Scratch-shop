@@ -240,7 +240,7 @@ public class EmailService {
                 "        <a href='" + frontendUrl + "' class='cta-button'>Explore Dashboard</a>" +
                 "      </div>" +
                 "      <div class='support'>" +
-                "        Need help or have questions? Reach out to us at <a href='mailto:hello@reevibes.com' style='color: #18181b; text-decoration: underline;'>hello@reevibes.com</a>" +
+                "        Need help or have questions? Reach out to us at <a href='mailto:reevibes05@gmail.com' style='color: #18181b; text-decoration: underline;'>reevibes05@gmail.com</a>" +
                 "      </div>" +
                 "    </div>" +
                 "    <div class='footer'>" +

@@ -6,7 +6,7 @@ import { type PlatformUser } from "@/lib/data";
 import { splitPhone } from "@/lib/phone";
 import { useState, useEffect, useMemo } from "react";
 import { z } from "zod";
-import { MapPin, Navigation, Tag, ListOrdered, User, Trash2, Plus, Check, Wallet as WalletIcon, ShieldCheck, X, AlertTriangle, LogOut, Search, ChevronDown, RefreshCw } from "lucide-react";
+import { MapPin, Navigation, Tag, ListOrdered, User, Trash2, Plus, Check, Wallet as WalletIcon, ShieldCheck, X, AlertTriangle, LogOut, Search, ChevronDown, RefreshCw } from "@/components/icons";
 import { toast } from "sonner";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
 import { isCouponValid } from "@/lib/supabase-coupons";

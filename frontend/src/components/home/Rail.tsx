@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { cn, prefersReducedMotion } from "@/lib/utils";
@@ -15,13 +15,14 @@ const PAGE_FRACTION = 0.8;
 const ARROW =
   "hidden h-11 w-11 items-center justify-center rounded-full border border-border-subtle transition-[color,border-color,opacity,transform] duration-200 hover:border-gold/60 hover:text-accent active:scale-95 disabled:opacity-30 md:flex cursor-pointer disabled:cursor-default";
 
-/** A titled line of cards that scrolls sideways, with arrows and a bar showing how far along it is. */
-export function Rail({ eyebrow, title, action, children, className }: Props) {
+type Edges = { canScroll: boolean; atStart: boolean; atEnd: boolean };
+
+/** Reads how far a sideways line has moved, and moves it a page at a time. */
+function useRail(children: ReactNode) {
   const trackRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
-  const [edges, setEdges] = useState({ canScroll: false, atStart: true, atEnd: false });
-
   const hasBrowsed = useRef(false);
+  const [edges, setEdges] = useState<Edges>({ canScroll: false, atStart: true, atEnd: false });
   const markBrowsed = () => {
     hasBrowsed.current = true;
   };
@@ -63,20 +64,28 @@ export function Rail({ eyebrow, title, action, children, className }: Props) {
     });
   };
 
-  const arrows = edges.canScroll && (
+  return { trackRef, barRef, edges, measure, markBrowsed, scrollPage };
+}
+
+type RailState = ReturnType<typeof useRail>;
+
+function Arrows({ label, rail: { edges, scrollPage } }: { label: string; rail: RailState }) {
+  if (!edges.canScroll) return null;
+  return (
     <div className="ml-auto flex shrink-0 gap-2">
-      <button type="button" aria-label={`${title}: previous`} disabled={edges.atStart} onClick={() => scrollPage(-1)} className={ARROW}>
+      <button type="button" aria-label={`${label}: previous`} disabled={edges.atStart} onClick={() => scrollPage(-1)} className={ARROW}>
         <ChevronLeft size={18} />
       </button>
-      <button type="button" aria-label={`${title}: next`} disabled={edges.atEnd} onClick={() => scrollPage(1)} className={ARROW}>
+      <button type="button" aria-label={`${label}: next`} disabled={edges.atEnd} onClick={() => scrollPage(1)} className={ARROW}>
         <ChevronRight size={18} />
       </button>
     </div>
   );
+}
 
+function Track({ rail: { trackRef, barRef, edges, measure, markBrowsed }, className, children }: { rail: RailState; className?: string; children: ReactNode }) {
   return (
-    <div className="space-y-3 sm:space-y-5">
-      <SectionHeading eyebrow={eyebrow} title={title} action={action} aside={arrows} />
+    <>
       <div
         ref={trackRef}
         onScroll={measure}
@@ -93,6 +102,28 @@ export function Rail({ eyebrow, title, action, children, className }: Props) {
       <div aria-hidden="true" className={cn("h-0.5 overflow-hidden rounded-full bg-foreground/10", !edges.canScroll && "hidden")}>
         <span ref={barRef} className="block h-full w-1/3 rounded-full bg-gold" />
       </div>
+    </>
+  );
+}
+
+/** A titled line of cards that scrolls sideways, with arrows and a bar showing how far along it is. */
+export function Rail({ eyebrow, title, action, children, className }: Props) {
+  const rail = useRail(children);
+  return (
+    <div className="space-y-3 sm:space-y-5">
+      <SectionHeading eyebrow={eyebrow} title={title} action={action} aside={<Arrows label={title} rail={rail} />} />
+      <Track rail={rail} className={className}>{children}</Track>
+    </div>
+  );
+}
+
+/** The same line without a heading, for sections that already have one. */
+export function RailTrack({ label, children }: { label: string; children: ReactNode }) {
+  const rail = useRail(children);
+  return (
+    <div className="space-y-3">
+      <Arrows label={label} rail={rail} />
+      <Track rail={rail}>{children}</Track>
     </div>
   );
 }

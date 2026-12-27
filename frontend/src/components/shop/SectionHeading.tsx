@@ -1,7 +1,6 @@
-import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/icons";
 import type { ReactNode } from "react";
-import { FadeUp, ease } from "@/components/motion/Reveal";
+import { FadeUp } from "@/components/motion/Reveal";
 import { ShopLink } from "./ShopLink";
 
 type Props = {
@@ -31,13 +30,9 @@ export function SectionHeading({ eyebrow, title, action, aside }: Props) {
           </ShopLink>
         )}
       </FadeUp>
-      <motion.span
+      <span
         aria-hidden="true"
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: 1.1, ease, delay: 0.15 }}
-        className="absolute inset-x-0 bottom-0 h-px origin-left bg-gradient-to-r from-gold/60 via-gold/20 to-transparent"
+        className="draw-in absolute inset-x-0 bottom-0 h-px origin-left bg-gradient-to-r from-gold/60 via-gold/20 to-transparent"
       />
     </div>
   );

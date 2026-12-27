@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { usePortal, useCartTotal } from "@/lib/portal-state";
-import { Send, X, ShoppingBag, MapPin, Wallet, ArrowRight, ShieldAlert, Award, Tag } from "lucide-react";
+import { Send, X, ShoppingBag, MapPin, Wallet, ArrowRight, ShieldAlert, Award, Tag } from "@/components/icons";
 import { answerShopperQuestion, type AssistantResponse } from "./AssistantService";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";

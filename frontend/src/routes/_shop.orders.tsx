@@ -12,7 +12,7 @@ import {
   X, Check, AlertTriangle, Star, ListOrdered, 
   RotateCcw, ArrowLeft, FileText, Copy, ExternalLink, Package, Truck, Clock, ShieldCheck,
   MapPin, CheckCircle2
-} from "lucide-react";
+} from "@/components/icons";
 import { toast } from "sonner";
 
 const ordersSearchSchema = z.object({

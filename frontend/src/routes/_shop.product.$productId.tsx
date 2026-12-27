@@ -1,3 +1,4 @@
+import { ProductSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -32,7 +33,7 @@ import {
   MessageCircle,
   Ticket,
   Clock
-} from "lucide-react";
+} from "@/components/icons";
 import { ease } from "@/components/motion/Reveal";
 import { ProductRow } from "@/components/shop/ProductRow";
 import { SectionHeading } from "@/components/shop/SectionHeading";
@@ -152,7 +153,7 @@ function getProductDisplaySections(product: any): ProductSection[] {
 
 function ProductDetail() {
   const productId = Route.useParams().productId;
-  const { state, isProductsLoading, reloadProducts, toggleShopWishlist, addToShopCart, removeFromShopCart, recordProductView, addReview } = usePortal();
+  const { state, isProductsLoading, toggleShopWishlist, addToShopCart, removeFromShopCart, recordProductView, addReview } = usePortal();
   const { triggerPopup } = useShopNotification();
   const { theme } = useTheme();
   const navigate = useNavigate();
@@ -198,13 +199,6 @@ function ProductDetail() {
       isCurrent = false;
     };
   }, [productId, contextProduct]);
-
-  // Ensure full catalog is loaded for suggestions if state.products has few items
-  useEffect(() => {
-    if (!products || products.length < 4) {
-      reloadProducts(true);
-    }
-  }, [products?.length, reloadProducts]);
 
   const product = contextProduct || directProduct;
   const isPublished = product && (!product.status || product.status === "PUBLISHED" || product.status === "published");
@@ -393,27 +387,7 @@ function ProductDetail() {
     return matches.slice(0, 4);
   }, [products, product?.id, product?.category, product?.type, product?.gender, product?.house]);
 
-  if (isStillLoading) {
-    return (
-      <div className={cn("min-h-[85vh] flex flex-col items-center justify-center p-6 text-center space-y-6 transition-colors duration-300", isDark ? "bg-[#0A0A0A] text-white" : "bg-[#F9FAFB] text-slate-900")}>
-        <div className="relative flex items-center justify-center">
-          <div className="w-20 h-20 rounded-full border-2 border-accent/20 border-t-accent animate-spin" />
-          <ShoppingBag className="w-8 h-8 text-accent absolute" />
-        </div>
-        <div className="space-y-2 max-w-sm">
-          <span className="text-[10px] uppercase font-mono font-bold tracking-[0.3em] text-accent">
-            ReeVibes
-          </span>
-          <h2 className="font-serif text-2xl font-bold text-foreground">
-            Loading…
-          </h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Getting sizes and stock.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (isStillLoading) return <ProductSkeleton />;
 
   if (!product || !isPublished) {
     return (

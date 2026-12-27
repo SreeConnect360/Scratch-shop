@@ -1,8 +1,9 @@
+import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { useState, useEffect } from "react";
 import { usePortal } from "@/lib/portal-state";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import { FadeUp } from "@/components/motion/Reveal";
 import { ProductCard } from "@/components/public/ProductCard";
 
@@ -23,14 +24,7 @@ export const Route = createFileRoute("/_shop/search")({
 
 function SearchResultsPage() {
   const { q = "" } = Route.useSearch();
-  const { state, toggleShopWishlist, addToShopCart, reloadProducts, isProductsLoading } = usePortal();
-
-  // Force refetch backend products on search page load to ensure real DB products are evaluated
-  useEffect(() => {
-    if (reloadProducts) {
-      (reloadProducts as any)(true);
-    }
-  }, [reloadProducts]);
+  const { state, toggleShopWishlist, addToShopCart, isProductsLoading } = usePortal();
 
   // Display all live published products from database catalog
   const products = (state.products || []).filter(
@@ -127,18 +121,7 @@ function SearchResultsPage() {
       {/* Product Lists */}
       <div className="space-y-12">
         {isProductsLoading && products.length === 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-1 gap-4 sm:gap-5">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="glass rounded-2xl md:rounded-3xl h-48 animate-pulse bg-white/5 p-4 flex flex-col md:flex-row gap-4 border border-white/10">
-                <div className="w-full md:w-48 h-full bg-white/10 rounded-xl shrink-0" />
-                <div className="flex-1 space-y-3 py-2">
-                  <div className="h-5 bg-white/10 rounded w-3/4" />
-                  <div className="h-3 bg-white/5 rounded w-1/2" />
-                  <div className="h-3 bg-white/5 rounded w-1/4 mt-auto" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <ProductGridSkeleton />
         ) : (
           <>
             {mainProducts.length > 0 && (

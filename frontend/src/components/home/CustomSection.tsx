@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import type { Product } from "@/lib/data";
 import type { Bucket } from "@/lib/portal-state";
 import { getCollectionSlug } from "@/lib/slug";

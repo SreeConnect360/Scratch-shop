@@ -82,8 +82,8 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
     hero: () => <SlideFields slides={section.banners ?? []} buckets={buckets} shape="aspect-[16/9]" hasClickArea onChange={(banners) => update({ banners })} />,
     categories: () => (
       <>
+        {text("subtitle", "Small text above the heading", "Leave empty to hide it.")}
         <CategoryTileFields tiles={section.items ?? []} buckets={buckets} onChange={(items) => update({ items })} />
-
       </>
     ),
     trending: () => automatic("Choose automatically", "Ranked by what shoppers view, add to their bag and buy."),
@@ -107,14 +107,13 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
           {text("ctaText", "Button")}
           <LinkField value={section.redirectUrl} buckets={buckets} onChange={(redirectUrl) => update({ redirectUrl })} />
         </div>
-        <Note>Link to one of your buckets and its products appear under the photo.</Note>
         <PictureField label="Photo" field="image" section={section} shape="aspect-[16/10]" onChange={update} />
       </>
     ),
     collections: () => (
       <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <AdminField label="Bucket to show first" hint="Every bucket that has products gets its own card.">
+          <AdminField label="Bucket to show" hint="Its products appear in a line under the cover photo. Its name is the heading unless you type one above.">
             <select
               className={FIELD_CLASS}
               value={buckets.find((bucket) => [bucket.id, bucket.name].includes(section.bucketId || section.collectionId))?.id ?? ""}
@@ -123,12 +122,12 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
                 update({ bucketId: event.target.value, collectionId: bucket?.name ?? "" });
               }}
             >
-              <option value="">Keep the order from Buckets</option>
+              <option value="">The first bucket with products</option>
               {buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.name}{bucket.hidden ? " (hidden)" : ""}</option>)}
             </select>
           </AdminField>
         </div>
-        <PictureField label="Photo for the first bucket" field="coverImage" section={section} shape="aspect-[4/5]" onChange={update} />
+        <PictureField label="Cover photo" field="coverImage" section={section} shape="aspect-[3/1]" onChange={update} />
       </>
     ),
     bestSellers: () => automatic("Rank by real sales", "Until at least three products have sold, this shows a mix called “More to discover”."),
@@ -163,12 +162,9 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Button" value={section.buttonText ?? section.linkText} onChange={(value) => update({ buttonText: value, linkText: value })} />
           <LinkField value={section.redirectUrl ?? section.linkUrl} buckets={buckets} onChange={(value) => update({ redirectUrl: value, linkUrl: value })} />
-          <TextField label="Large photo" type="url" value={section.image1} onChange={(value) => update({ image1: value.trim() })} />
-          <TextField label="Small photo" type="url" value={section.image2} onChange={(value) => update({ image2: value.trim() })} />
+          <TextField label="Photo" type="url" value={section.image1} onChange={(value) => update({ image1: value.trim() })} />
         </div>
-        <div className="flex gap-3">
-          {[section.image1, section.image2].filter(Boolean).map((image: string) => <img key={image} src={image} alt="" className="h-32 rounded-lg object-cover" />)}
-        </div>
+        {section.image1 && <img src={section.image1} alt="" className="h-32 w-fit rounded-lg object-cover" />}
       </>
     ),
     footer: () => (

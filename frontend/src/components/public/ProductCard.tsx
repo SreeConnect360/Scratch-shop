@@ -1,12 +1,14 @@
 import { useState, useRef, useCallback, useContext, useMemo, memo, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Heart, ShoppingBag, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { Heart, ShoppingBag, ChevronLeft, ChevronRight, Star } from "@/components/icons";
 import { motion } from "framer-motion";
 import { usePortal } from "@/lib/portal-state";
 import { toast } from "sonner";
 import { getProductPricing } from "@/lib/product-pricing";
 import { getProductRating } from "@/lib/product-rating";
 import { getSizeStock, isSoldOut } from "@/lib/size-stock";
+import { SmartImage } from "@/components/shop/SmartImage";
+import { CARD_SIZES, CARD_WIDTHS } from "@/lib/image-size";
 import { cn, isDesktopPointer, prefersReducedMotion } from "@/lib/utils";
 import { getProductSlug } from "@/lib/slug";
 
@@ -200,10 +202,11 @@ export const ProductCard = memo(function ProductCard({
         {/* image — left side on desktop */}
         <div className="relative w-full md:w-44 lg:w-48 h-48 md:h-full shrink-0 overflow-hidden bg-charcoal/5">
           <Link to="/product/$productId" params={{ productId: getProductSlug(p) }} className="block w-full h-full">
-            <img
+            <SmartImage
               src={gallery[activeImgIdx]}
               alt={p.name}
-              loading="lazy"
+              widths={CARD_WIDTHS}
+              sizes={CARD_SIZES}
               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
             />
           </Link>
@@ -411,10 +414,11 @@ export const ProductCard = memo(function ProductCard({
       {/* image */}
       <div className="relative aspect-[3/4] shrink-0 overflow-hidden bg-charcoal/5">
         <Link to="/product/$productId" params={{ productId: getProductSlug(p) }} className="block w-full h-full">
-          <img
+          <SmartImage
             src={gallery[activeImgIdx]}
             alt={p.name}
-            loading="lazy"
+            widths={CARD_WIDTHS}
+            sizes={CARD_SIZES}
             className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
           />
         </Link>

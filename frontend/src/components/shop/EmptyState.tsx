@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import type { LucideIcon } from "lucide-react";
+import type { ShopIcon } from "@/components/icons";
 import { ease } from "@/components/motion/Reveal";
 import { usePortal } from "@/lib/portal-state";
 import { isSoldOut } from "@/lib/size-stock";
@@ -8,7 +8,7 @@ import { ProductRow } from "./ProductRow";
 import { SectionHeading } from "./SectionHeading";
 
 type Props = {
-  icon: LucideIcon;
+  icon: ShopIcon;
   title: string;
   text: string;
 };

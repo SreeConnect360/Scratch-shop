@@ -1,62 +1,64 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { LegalPage, LegalSection } from "@/components/shop/LegalPage";
+import { createFileRoute } from "@tanstack/react-router";
+import { EmailLink, LegalPage, LegalSection, PageLink, POLICY_DATE } from "@/components/shop/LegalPage";
 
 export const Route = createFileRoute("/_shop/privacy")({
-  head: () => ({ meta: [{ title: "Privacy Policy — ReeVibes" }] }),
-  component: PrivacyPolicyPage,
+  head: () => ({
+    meta: [{ title: "Privacy policy — ReeVibes" }, { name: "description", content: "What information ReeVibes collects, why, who helps us process it and how to have it deleted." }],
+  }),
+  component: PrivacyPage,
 });
 
-function PrivacyPolicyPage() {
+function PrivacyPage() {
   return (
-    <LegalPage
-      title="Privacy & Data Policy"
-      intro="At Maison ReeVibes, we prioritize your absolute digital privacy and commit to safeguarding your personal information with bank-grade security protocols."
-      dateLine="Last Updated: July 24, 2026 | Version 2.4"
-    >
-      <LegalSection title="1. Information We Collect">
-        <p>
-          We collect information to provide superior, tailored shopping experiences. This includes:
-        </p>
+    <LegalPage title="Privacy policy" intro="This page explains what we collect when you use ReeVibes, why we need it, who helps us process it and what you can ask us to do." dateLine={POLICY_DATE}>
+      <LegalSection title="What we collect">
         <ul>
-          <li><strong>Account Information:</strong> Your name, email address, contact phone number, and delivery details provided during sign-up or checkout.</li>
-          <li><strong>Google OAuth Data:</strong> When utilizing "Continue with Google", we access your basic profile (full name, email address, profile picture URL) strictly to authenticate your account.</li>
-          <li><strong>Transactional Records:</strong> Order details, purchase history, and shipping preferences to fulfill your orders.</li>
+          <li><strong>Account details:</strong> your name, email, phone number and delivery addresses, and your date of birth and gender if you add them.</li>
+          <li><strong>Google sign-in:</strong> if you choose it, your name, email address and profile picture from Google.</li>
+          <li><strong>Shopping activity:</strong> your orders, returns, wallet, coupons, bag, wishlist and reviews.</li>
+          <li><strong>Payments:</strong> the amount, status and payment ID. Razorpay collects your card, UPI or bank details, and we do not receive them.</li>
+          <li><strong>Return photos:</strong> the pictures you add to a return request.</li>
         </ul>
       </LegalSection>
-      <LegalSection title="2. Google OAuth User Data Compliance">
-        <p>
-          ReeVibes adheres to the Google API Services User Data Policy, including the Limited Use requirements.
-        </p>
-        <p>
-          We use Google OAuth credentials strictly to authenticate your identity. We do not store, sell, or utilize your Google authentication credentials or profile data for third-party marketing, advertisement targeting, or unauthorized profiling.
-        </p>
-      </LegalSection>
-      <LegalSection title="3. How We Use Your Data">
-        <p>
-          Your personal data is used solely for the following operational purposes:
-        </p>
+      <LegalSection title="How we use it">
         <ul>
-          <li>Processing, fulfilling, and dispatching luxury product orders via logistics partners.</li>
-          <li>Sending transactional notifications, tracking updates, and account security OTP codes.</li>
-          <li>Customizing your personal fashion feed and curating bespoke recommendations.</li>
-          <li>Ensuring platform integrity and preventing fraudulent activity.</li>
+          <li>to take payment, deliver your orders and handle returns and refunds</li>
+          <li>to sign you in and keep your account safe, including emailed codes</li>
+          <li>to send emails about your account and orders</li>
+          <li>to answer you when you write to us</li>
+          <li>to see which products are popular and prevent fraud</li>
+        </ul>
+        <p>We do not sell your personal information.</p>
+      </LegalSection>
+      <LegalSection title="Google user data">
+        <p>ReeVibes’ use of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
+        <p>We use your Google name, email address and profile picture only to create your account and sign you in. We do not use them for advertising, sell them or pass them on for marketing.</p>
+      </LegalSection>
+      <LegalSection title="Who helps us">
+        <p>These companies process information for us, each only for its own part of the service:</p>
+        <ul>
+          <li><strong>Razorpay</strong> takes payments and sends refunds.</li>
+          <li><strong>Shiprocket and its couriers</strong> receive your name, address and phone number to deliver and collect parcels.</li>
+          <li><strong>Supabase, Render and Netlify</strong> store our data and run the website.</li>
+          <li><strong>Google</strong> provides Google sign-in and sends our emails.</li>
+        </ul>
+        <p>We also share information when the law requires it.</p>
+      </LegalSection>
+      <LegalSection title="Storage in your browser">
+        <p>We keep your sign-in, bag, theme choice and recently viewed products in your browser so the shop works between visits. We do not use advertising cookies. Clearing your browser data removes them and signs you out.</p>
+      </LegalSection>
+      <LegalSection title="How long we keep it">
+        <p>We keep account details while your account is open. We keep order and payment records for as long as tax and accounting rules require, even after an account is closed.</p>
+      </LegalSection>
+      <LegalSection title="Your choices">
+        <ul>
+          <li>See or correct your details in <PageLink to="/account" search={{ tab: "profile" }}>your account</PageLink>.</li>
+          <li>Ask for a copy of your information, or ask us to delete your account, by emailing <EmailLink /> from your account’s email address.</li>
+          <li>Remove ReeVibes from your Google account at any time in your Google settings.</li>
         </ul>
       </LegalSection>
-      <LegalSection title="4. Cookies & Personalization">
-        <p>
-          Maison ReeVibes utilizes essential session cookies and persistent state tokens to preserve your active shopping cart, theme preferences, and authentication state. You may clear your browser storage at any time to purge cached credentials.
-        </p>
-      </LegalSection>
-      <LegalSection title="5. Your Data Rights & Contact">
-        <p>
-          You retain full rights to request access, correction, or deletion of your personal data stored on our servers. For privacy inquiries or data deletion requests, contact our Data Concierge:
-        </p>
-        <p>
-          Data Concierge Officer: <a href="mailto:hello@reevibes.com" className="text-foreground underline underline-offset-4 hover:text-accent">hello@reevibes.com</a>
-        </p>
-        <p>
-          <Link to="/account" search={{ tab: "profile" }} className="text-foreground underline underline-offset-4 hover:text-accent">Manage Profile</Link>
-        </p>
+      <LegalSection title="Changes and questions">
+        <p>We will update this page when something changes, and the date at the top shows the latest version. For privacy questions or complaints, email <EmailLink />.</p>
       </LegalSection>
     </LegalPage>
   );

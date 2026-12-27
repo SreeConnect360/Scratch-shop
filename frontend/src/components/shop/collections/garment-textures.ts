@@ -6,10 +6,13 @@ import {
   SRGBColorSpace,
   type Texture,
 } from "three";
+import { getSizedImage } from "@/lib/image-size";
 import type { RailProduct } from "./rail-products";
 
 const PHOTO_WIDTH = 768;
 const PHOTO_HEIGHT = 1024;
+/** Sharp enough for an opened garment, and far smaller than the original upload. */
+const DOWNLOAD_WIDTH = 640;
 const SAMPLE_SIZE = 48;
 const TAG_WIDTH = 160;
 const TAG_HEIGHT = 224;
@@ -39,7 +42,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.decoding = "async";
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error(`Could not load product photo ${src}`));
-    image.src = src;
+    image.src = getSizedImage(src, DOWNLOAD_WIDTH);
   });
 }
 
@@ -152,20 +155,23 @@ export async function loadGarmentTextures({
   image: photo,
   reverseImage,
 }: Pick<RailProduct, "image" | "reverseImage">): Promise<GarmentTextures> {
-  const image = await loadImage(photo);
+  const [image, reverse] = await Promise.all([
+    loadImage(photo),
+    reverseImage
+      ? loadImage(reverseImage).catch((error) => {
+          console.warn("[collections] reverse photo skipped:", error);
+          return null;
+        })
+      : null,
+  ]);
   const { lining, bounds } = samplePhoto(image);
   const front = bounds ? drawCutout(image, bounds) : drawCover(image);
 
   let back: HTMLCanvasElement | null = bounds ? drawSilhouette(front, lining) : null;
-  if (reverseImage) {
-    try {
-      const reverse = await loadImage(reverseImage);
-      const reverseBounds = bounds ? samplePhoto(reverse).bounds : null;
-      if (!bounds) back = drawCover(reverse);
-      else if (reverseBounds) back = drawCutout(reverse, reverseBounds);
-    } catch (error) {
-      console.warn("[collections] reverse photo skipped:", error);
-    }
+  if (reverse) {
+    const reverseBounds = bounds ? samplePhoto(reverse).bounds : null;
+    if (!bounds) back = drawCover(reverse);
+    else if (reverseBounds) back = drawCutout(reverse, reverseBounds);
   }
 
   return {

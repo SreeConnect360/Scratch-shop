@@ -1,4 +1,4 @@
-import { Check, Circle } from "lucide-react";
+import { Check, Circle } from "@/components/icons";
 import { PASSWORD_RULES } from "@/lib/password-rules";
 
 interface PasswordChecklistProps {

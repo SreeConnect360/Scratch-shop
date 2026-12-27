@@ -12,7 +12,8 @@ import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { PortalProvider } from "@/lib/portal-state";
 import { loadStorefront } from "@/lib/storefront";
-import { GoogleOAuthProvider } from "@react-oauth/google";
+import { SUPABASE_URL } from "@/lib/supabase-catalog";
+import { PressEffects } from "@/components/motion/PressEffects";
 
 function NotFoundComponent() {
   return (
@@ -57,10 +58,23 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+/**
+ * Pages hold nothing personal: accounts and bags are read by the browser afterwards. So Netlify keeps a
+ * copy near each visitor, hands it out at once, and refreshes it in the background after a minute.
+ */
+const SHARED_PAGE_HEADERS = {
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  "Netlify-CDN-Cache-Control": "public, durable, s-maxage=60, stale-while-revalidate=86400",
+};
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // Only the server needs it: the browser keeps itself up to date after the first drawing.
   loader: () => (import.meta.env.SSR ? loadStorefront() : null),
   staleTime: Infinity,
+  headers: ({ loaderData, matches }) => {
+    const isAdmin = matches.some(({ pathname }) => pathname.startsWith("/admin"));
+    return loaderData && !isAdmin ? SHARED_PAGE_HEADERS : { "Cache-Control": "no-store" };
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -100,12 +114,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "stylesheet", href: appCss },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300&family=Inter:wght@300;400;500;600&display=swap",
-      },
+      { rel: "preconnect", href: "https://images.unsplash.com" },
+      { rel: "preconnect", href: SUPABASE_URL, crossOrigin: "anonymous" },
     ],
   }),
   shellComponent: RootShell,
@@ -119,7 +129,6 @@ function RootShell({ children }: { children: React.ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
-        <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -150,7 +159,6 @@ import { Toaster } from "@/components/ui/sonner";
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const storefront = Route.useLoaderData();
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "855678728689-s70vh2t24a6c7m48506416qcqt9htgfc.apps.googleusercontent.com";
 
   useEffect(() => {
     // Keep Render free backend active every 9-10 minutes to eliminate 50s cold start delay
@@ -159,14 +167,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <GoogleOAuthProvider clientId={googleClientId}>
-        <ThemeProvider>
-          <PortalProvider storefront={storefront}>
-            <Outlet />
-            <Toaster duration={2000} position="top-right" closeButton />
-          </PortalProvider>
-        </ThemeProvider>
-      </GoogleOAuthProvider>
+      <ThemeProvider>
+        <PortalProvider storefront={storefront}>
+          <Outlet />
+          <PressEffects />
+          <Toaster duration={2000} position="top-right" closeButton />
+        </PortalProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

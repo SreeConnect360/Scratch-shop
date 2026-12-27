@@ -1,11 +1,11 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import type { LucideIcon } from "lucide-react";
+import type { ShopIcon } from "@/components/icons";
 import { useInBrowser } from "@/hooks/use-in-browser";
 import { cn } from "@/lib/utils";
 
 type Props = LinkProps & {
-  icon: LucideIcon;
+  icon: ShopIcon;
   label: string;
   count?: number;
   /** Phones show only the few shortcuts that ask for it. */
@@ -24,11 +24,11 @@ export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, isOnP
       {...link}
       aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
       className={cn(
-        "relative h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-[color,transform] duration-300 hover:scale-110 hover:text-ink active:scale-95 md:flex",
+        "relative h-11 w-11 items-center justify-center rounded-full icon-glow text-ink-muted md:flex",
         isOnPhone ? "flex" : "hidden",
       )}
     >
-      <Icon size={18} strokeWidth={1.8} />
+      <Icon size={22} />
       <AnimatePresence>
         {count > 0 && (
           <motion.span

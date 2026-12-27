@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
 const SITE_URL = "https://reevibes.com";
-const PUBLIC_PATHS = ["/", "/categories", "/collections", "/new-arrivals", "/trending", "/login", "/register", "/privacy", "/terms"];
+const PUBLIC_PATHS = ["/", "/categories", "/collections", "/new-arrivals", "/trending", "/login", "/register", "/about", "/contact", "/shipping", "/returns", "/terms", "/privacy"];
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {

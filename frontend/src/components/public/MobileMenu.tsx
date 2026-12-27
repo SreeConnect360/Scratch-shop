@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { ChevronRight, Heart, LogIn, LogOut, MapPin, Menu, Moon, Package, Sun, Ticket, User, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, Heart, LogIn, LogOut, MapPin, Menu, Moon, Package, Sun, Ticket, User, X, type ShopIcon } from "@/components/icons";
 import { useState } from "react";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import type { CategoryCount } from "@/lib/homepage-content";
@@ -12,7 +12,7 @@ const SHOP_LINKS: { label: string; link: LinkProps }[] = [
   { label: "Collections", link: { to: "/categories", search: { view: "collections" } as never } },
 ];
 
-const ACCOUNT_LINKS: { label: string; icon: LucideIcon; link: LinkProps }[] = [
+const ACCOUNT_LINKS: { label: string; icon: ShopIcon; link: LinkProps }[] = [
   { label: "My details", icon: User, link: { to: "/account", search: { tab: "profile" } } },
   { label: "My orders", icon: Package, link: { to: "/account", search: { tab: "orders" } } },
   { label: "Wishlist", icon: Heart, link: { to: "/wishlist" } },

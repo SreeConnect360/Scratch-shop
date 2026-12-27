@@ -1166,25 +1166,119 @@ html {
   }
 }
 
-/* ---------- Homepage scenes ---------- */
-.shop-portal-layout {
-  --header-height: 4rem;
-  --dock-height: calc(62px + env(safe-area-inset-bottom));
-  --hero-height: calc(100svh - var(--header-height) - var(--dock-height));
-}
+.shop-portal-layout { --header-height: 4rem; }
 @media (min-width: 768px) {
-  .shop-portal-layout {
-    --header-height: 5rem;
-    --dock-height: 0px;
+  .shop-portal-layout { --header-height: 5rem; }
+}
+
+/* ---------- Loading placeholders ---------- */
+.skeleton {
+  background-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--foreground) 9%, transparent) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+@keyframes skeleton-sweep {
+  from { background-position: 140% 0; }
+  to { background-position: -80% 0; }
+}
+
+/* ---------- Arriving on scroll, without any script ---------- */
+@keyframes rise-in {
+  from { opacity: 0.15; translate: 0 28px; }
+}
+@keyframes draw-in {
+  from { scale: 0 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rise-in {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(70%, 260px);
+    }
+    .draw-in {
+      animation: draw-in linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 30%;
+    }
   }
 }
-/* Pleated cloth: soft light and shade across wide folds. */
-.cloth-folds-far {
-  background: repeating-linear-gradient(97deg, transparent 0 60px, rgba(200, 169, 106, 0.07) 130px, transparent 210px, rgba(0, 0, 0, 0.05) 260px, transparent 320px);
+
+/* ---------- Homepage banner ---------- */
+.hero-progress {
+  transform-origin: left;
+  animation: hero-progress 5200ms linear forwards;
 }
-.cloth-folds-near {
-  background: repeating-linear-gradient(82deg, transparent 0 140px, rgba(228, 207, 163, 0.09) 230px, rgba(255, 255, 255, 0.05) 250px, transparent 380px);
+.hero-copy > * {
+  animation: hero-copy 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.stage-glow {
-  mask-image: radial-gradient(closest-side, #000 20%, transparent);
+.hero-copy > :nth-child(2) { animation-delay: 0.08s; }
+.hero-copy > :nth-child(3) { animation-delay: 0.16s; }
+@keyframes hero-copy {
+  from { opacity: 0; translate: 0 20px; }
+}
+.hero-zoom {
+  animation: hero-zoom 6.2s linear forwards;
+}
+@keyframes hero-zoom {
+  to { scale: 1.06; }
+}
+@media (hover: hover) {
+  .group\/hero:hover .hero-progress { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-progress, .hero-zoom, .hero-copy > *, .skeleton { animation: none; }
+}
+
+/* ---------- Light that spreads through a pressed control ---------- */
+.press-clip {
+  position: fixed;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+  animation: press-fade 0.55s ease-out forwards;
+}
+.press-clip > span {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(228, 207, 163, 0.6), rgba(200, 169, 106, 0.32) 70%, transparent);
+  animation: press-spread 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes press-fade {
+  40% { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes press-spread {
+  from { scale: 0; }
+}
+
+/* ---------- Navigation that answers the mouse and keyboard ---------- */
+.icon-glow {
+  transition: color 0.2s, background-color 0.2s, box-shadow 0.25s;
+}
+.icon-glow > svg {
+  transition: scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.nav-glow {
+  transition: background-color 0.2s, box-shadow 0.25s;
+}
+.link-slide {
+  transition: color 0.2s, translate 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@media (hover: hover) {
+  .icon-glow:hover {
+    color: var(--color-gold);
+    background-color: rgba(200, 169, 106, 0.14);
+    box-shadow: 0 0 20px -4px rgba(200, 169, 106, 0.6);
+  }
+  .icon-glow:hover > svg { scale: 1.16; }
+  .nav-glow:hover {
+    background-color: rgba(200, 169, 106, 0.12);
+    box-shadow: 0 0 22px -6px rgba(200, 169, 106, 0.55);
+  }
+  .link-slide:hover { translate: 5px 0; }
+}
+.icon-glow:active, .nav-glow:active {
+  box-shadow: 0 0 26px -2px rgba(200, 169, 106, 0.85);
 }

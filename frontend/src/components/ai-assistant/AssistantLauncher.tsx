@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MessageCircleCode, X } from "lucide-react";
+import { MessageCircleCode, X } from "@/components/icons";
 import AssistantWindow from "./AssistantWindow";
 import "./assistant.css";
 

@@ -1,25 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { BestSellersSection } from "@/components/home/BestSellersSection";
+import { useMemo, type ReactNode } from "react";
 import { BrandStorySection } from "@/components/home/BrandStorySection";
 import { CampaignSection } from "@/components/home/CampaignSection";
-import { CategoryRibbon } from "@/components/home/CategoryRibbon";
 import { CategorySection } from "@/components/home/CategorySection";
-import { CollectionStack } from "@/components/home/CollectionStack";
+import { CollectionSection } from "@/components/home/CollectionSection";
 import { CustomSection } from "@/components/home/CustomSection";
-import { HeroStage } from "@/components/home/HeroStage";
-import { HomeBackdrop } from "@/components/home/HomeBackdrop";
-import { NewArrivalsSection } from "@/components/home/NewArrivalsSection";
+import { HeroBanner } from "@/components/home/HeroBanner";
 import { Rail } from "@/components/home/Rail";
 import { RailProduct } from "@/components/home/RailProduct";
 import { ReviewsSection, type FeaturedReview } from "@/components/home/ReviewsSection";
-import { ServiceStrip } from "@/components/home/ServiceStrip";
 import { getActiveSlides, SubBanner } from "@/components/home/SubBanner";
-import { TrendingSection } from "@/components/home/TrendingSection";
+import { HomeSkeleton } from "@/components/shop/Skeletons";
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed";
 import type { Product } from "@/lib/data";
 import {
-  countCategories,
   getLinkedCollection,
   getUnitsLeft,
   pickProducts,
@@ -32,14 +26,10 @@ import { getCollectionSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 
 const RAIL_SIZE = 8;
-const CHART_SIZE = 6;
 const MIN_SOLD_FOR_CHART = 3;
 const CUSTOM_LINE_SIZE = 6;
 const RECENT_SIZE = 8;
-const MAX_COLLECTIONS = 5;
 const DEFAULT_LOW_STOCK = 5;
-/** These scenes use the full width of the screen; every other section keeps to the page column. */
-const FULL_WIDTH = ["hero", "newArrivals"];
 
 export const Route = createFileRoute("/_shop/")({
   head: () => ({
@@ -52,13 +42,8 @@ export const Route = createFileRoute("/_shop/")({
 });
 
 function ShopHome() {
-  const { state, reloadHomepageLayout } = usePortal();
-  const pageRef = useRef<HTMLDivElement>(null);
+  const { state, isProductsLoading } = usePortal();
   const recentIds = useRecentlyViewed(state.user?.id);
-
-  useEffect(() => {
-    reloadHomepageLayout();
-  }, [reloadHomepageLayout]);
 
   const products = useMemo(
     () => (state.products || []).filter((p) => !p.status || p.status.toUpperCase() === "PUBLISHED"),
@@ -77,55 +62,48 @@ function ShopHome() {
   );
 
   const lines: Record<string, () => ReactNode> = {
-    hero: () => (
-      <>
-        <HeroStage banners={layout.hero?.banners} newest={newest[0]} />
-        <CategoryRibbon categories={countCategories(products)} />
-      </>
+    hero: () => <HeroBanner banners={layout.hero?.banners} />,
+    categories: () => (
+      <CategorySection title={getSectionTitle(layout, "categories")} subtitle={layout.categories?.subtitle} tiles={layout.categories?.items ?? []} />
     ),
-    categories: () =>
-      layout.categories?.items?.length > 0 && <CategorySection title={getSectionTitle(layout, "categories")} tiles={layout.categories.items} />,
     trending: () => {
       const chosen = layout.trending?.autoMode ? [] : pickProducts(products, layout.trending?.manualProducts);
       const shown = chosen.length > 0 ? chosen : inDemand.slice(0, RAIL_SIZE);
-      return shown.length > 0 && <TrendingSection title={getSectionTitle(layout, "trending")} products={shown} />;
+      return productRail("What shoppers want now", getSectionTitle(layout, "trending"), shown, { href: "/trending" });
     },
-    newArrivals: () => newest.length > 0 && <NewArrivalsSection title={getSectionTitle(layout, "newArrivals")} products={newest} />,
+    newArrivals: () => productRail("Just in", getSectionTitle(layout, "newArrivals"), newest, { href: "/new-arrivals" }),
     campaign: () => {
       const linked = getLinkedCollection(layout.campaign?.redirectUrl, collections);
-      return <CampaignSection campaign={layout.campaign} products={pickProducts(products, linked?.productIds)} />;
+      return <CampaignSection campaign={layout.campaign} fallbackImage={pickProducts(products, linked?.productIds)[0]?.image} />;
     },
     collections: () => {
       const config = layout.collections || {};
-      const isFirst = (bucket: { id: string; name: string }) => [bucket.id, bucket.name].includes(config.bucketId || config.collectionId);
-      const shown = collections
-        .filter((bucket) => !bucket.hidden)
-        .sort((a, b) => Number(isFirst(b)) - Number(isFirst(a)))
-        .map((bucket) => {
-          const pieces = pickProducts(products, bucket.productIds);
-          const ownCover = isFirst(bucket) ? config.coverImage : undefined;
-          return { id: bucket.id, name: bucket.name, slug: getCollectionSlug(bucket, collections), cover: ownCover || bucket.thumbnail || "", products: pieces };
-        })
-        .filter((collection) => collection.products.length > 0)
-        .slice(0, MAX_COLLECTIONS);
-      return shown.length > 0 && <CollectionStack title={getSectionTitle(layout, "collections")} collections={shown} />;
+      const filled = collections.filter((bucket) => !bucket.hidden && pickProducts(products, bucket.productIds).length > 0);
+      const bucket = filled.find(({ id, name }) => [id, name].includes(config.bucketId || config.collectionId)) ?? filled[0];
+      if (!bucket) return null;
+      return (
+        <CollectionSection
+          title={config.title?.trim() || bucket.name}
+          slug={getCollectionSlug(bucket, collections)}
+          cover={config.coverImage || bucket.thumbnail || ""}
+          framing={config}
+          products={pickProducts(products, bucket.productIds)}
+        />
+      );
     },
     bestSellers: () => {
       const chosen = layout.bestSellers?.autoMode ? [] : pickProducts(products, layout.bestSellers?.manualProducts);
-      if (chosen.length > 0) return <BestSellersSection title={getSectionTitle(layout, "bestSellers")} products={chosen} isRanked />;
       const sold = rankBySales(products, state).filter((p) => state.productPurchases[p.id] > 0);
-      if (sold.length >= MIN_SOLD_FOR_CHART) {
-        return <BestSellersSection title={getSectionTitle(layout, "bestSellers")} products={sold.slice(0, CHART_SIZE)} isRanked />;
-      }
+      const ranked = chosen.length > 0 ? chosen : sold.length >= MIN_SOLD_FOR_CHART ? sold.slice(0, RAIL_SIZE) : [];
+      if (ranked.length > 0) return productRail("Bought the most", getSectionTitle(layout, "bestSellers"), ranked, { href: "/bestsellers" });
       // Too few sales to rank honestly, so the same space offers pieces from across the store.
       const others = [...products].reverse().filter((p) => !sold.includes(p));
-      const mixed = [...sold, ...others].slice(0, CHART_SIZE);
-      return mixed.length > 0 && <BestSellersSection title="More to discover" products={mixed} />;
+      return productRail("Across the store", "More to discover", [...sold, ...others].slice(0, RAIL_SIZE));
     },
     limitedStock: () => {
       const threshold = layout.limitedStock?.threshold || DEFAULT_LOW_STOCK;
       const shown = products.filter((p) => getUnitsLeft(p) > 0 && getUnitsLeft(p) <= threshold).slice(0, RAIL_SIZE);
-      return productRail("Last pieces", getSectionTitle(layout, "limitedStock"), shown, (p) => `Only ${getUnitsLeft(p)} left`);
+      return productRail("Last pieces", getSectionTitle(layout, "limitedStock"), shown, { getWarning: (p) => `Only ${getUnitsLeft(p)} left` });
     },
     influencerPicks: () =>
       productRail("Hand-picked", getSectionTitle(layout, "influencerPicks"), pickProducts(products, layout.influencerPicks?.products)),
@@ -139,7 +117,7 @@ function ShopHome() {
       const shown = featured.length > 0 ? featured : approved;
       return shown.length > 0 && <ReviewsSection title={getSectionTitle(layout, "reviews")} reviews={shown} products={products} />;
     },
-    brandStory: () => <BrandStorySection story={layout.brandStory || {}} />,
+    brandStory: () => <BrandStorySection story={layout.brandStory || {}} products={products} />,
   };
 
   const renderAddedSection = (id: string): ReactNode => {
@@ -172,32 +150,30 @@ function ShopHome() {
     );
   };
 
+  if (isProductsLoading && products.length === 0) return <HomeSkeleton />;
+
   return (
-    <div ref={pageRef} className="relative">
-      <HomeBackdrop page={pageRef} />
-      <div className="relative z-10 space-y-14 pb-10 md:space-y-20">
-        {(layout.sectionOrder as string[]).map((id) => {
-          if (layout[id]?.enabled === false) return null;
-          const content = lines[id] ? lines[id]() : renderAddedSection(id);
-          if (!content) return null;
-          return (
-            <section key={id} id={id} className={cn(!FULL_WIDTH.includes(id) && "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8")}>
-              {content}
-            </section>
-          );
-        })}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <ServiceStrip />
-        </div>
-      </div>
+    <div className="space-y-14 pb-14 md:space-y-20 md:pb-20">
+      {(layout.sectionOrder as string[]).map((id) => {
+        if (layout[id]?.enabled === false) return null;
+        const content = lines[id] ? lines[id]() : renderAddedSection(id);
+        if (!content) return null;
+        return (
+          <section key={id} id={id} className={cn(id !== "hero" && "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8")}>
+            {content}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
-function productRail(eyebrow: string, title: string, products: Product[], getWarning?: (product: Product) => string): ReactNode {
+type RailOptions = { href?: string; getWarning?: (product: Product) => string };
+
+function productRail(eyebrow: string, title: string, products: Product[], { href = "/categories", getWarning }: RailOptions = {}): ReactNode {
   if (products.length === 0) return null;
   return (
-    <Rail eyebrow={eyebrow} title={title} action={{ label: "Shop all", href: "/categories" }}>
+    <Rail eyebrow={eyebrow} title={title} action={{ label: "View all", href }}>
       {products.map((product) => (
         <RailProduct key={product.id} product={product} stockWarning={getWarning?.(product)} />
       ))}

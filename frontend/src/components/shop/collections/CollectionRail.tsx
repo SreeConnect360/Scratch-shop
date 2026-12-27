@@ -3,6 +3,7 @@ import {
   Component,
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -12,6 +13,7 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import { GarmentPanel, type GarmentSide } from "./GarmentPanel";
+import { HangingRail } from "./HangingRail";
 import { createRailController } from "./rail-controller";
 import { selectRailProducts, type RailCollection, type RailProduct } from "./rail-products";
 import { moveFocusAlongRow, useRailInput } from "./use-rail-input";
@@ -25,6 +27,7 @@ const RailScene = lazy(async (): Promise<typeof import("./RailScene")> => {
 
 /** A graphics driver reset or waking from sleep drops the 3D view; it is rebuilt this many times. */
 const MAX_REBUILDS = 3;
+const STAGE_HEIGHT = "h-[52svh] min-h-[22rem] lg:h-[70svh] lg:max-h-[52rem] lg:min-h-[34rem]";
 const FULL_TURN = Math.PI * 2;
 
 export type WebGLSupport = "unknown" | "ready" | "unavailable";
@@ -37,9 +40,6 @@ export interface CollectionRailProps {
   dark: boolean;
   reducedMotion: boolean;
   support: WebGLSupport;
-  onUnsupported: () => void;
-  /** Shown instead of the rail when the browser cannot draw 3D. */
-  renderFallback: (productIds: string[]) => ReactNode;
 }
 
 class SceneBoundary extends Component<
@@ -73,13 +73,15 @@ export function CollectionRail({
   dark,
   reducedMotion,
   support,
-  onUnsupported,
-  renderFallback,
 }: CollectionRailProps) {
   const headingId = useId();
   const [active, setActive] = useState(false);
   const [near, setNear] = useState(false);
   const [rebuilds, setRebuilds] = useState(0);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [isPainted, setIsPainted] = useState(false);
+  const showScene = useCallback(() => setIsPainted(true), []);
+  const canDraw = support === "ready" && near && !hasFailed;
   const [hovered, setHovered] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [side, setSide] = useState<GarmentSide>("front");
@@ -111,14 +113,19 @@ export function CollectionRail({
       nearby.disconnect();
     };
   }, [support, railProducts.length]);
+  // A scene that was given up starts again without photos.
+  useEffect(() => {
+    if (!canDraw) setIsPainted(false);
+  }, [canDraw]);
   useEffect(() => {
     if (active) controller.wake();
   }, [active, controller]);
 
   const rebuildScene = () => {
     console.warn(`[collections] 3D view lost for "${collection.name}", rebuilding`);
+    setIsPainted(false);
     if (rebuilds < MAX_REBUILDS) setRebuilds(rebuilds + 1);
-    else onUnsupported();
+    else setHasFailed(true);
   };
 
   const hover = (index: number | null) => {
@@ -197,8 +204,10 @@ export function CollectionRail({
         <p className="px-6 py-24 text-center text-sm text-muted-foreground">
           Pieces for this collection are on their way.
         </p>
-      ) : support === "unavailable" ? (
-        renderFallback(railProducts.map((p) => p.id))
+      ) : support === "unavailable" || hasFailed ? (
+        <div className={cn("relative", STAGE_HEIGHT)}>
+          <HangingRail products={railProducts} isInteractive />
+        </div>
       ) : (
         <div
           className="relative lg:min-h-[34rem]"
@@ -211,13 +220,18 @@ export function CollectionRail({
             ref={stage}
             {...handlers}
             className={cn(
-              "relative h-[52svh] min-h-[22rem] select-none lg:h-[70svh] lg:max-h-[52rem] lg:min-h-[34rem]",
+              "relative select-none",
+              STAGE_HEIGHT,
               "cursor-grab touch-pan-y active:cursor-grabbing",
             )}
           >
-            {support === "ready" && near && (
-              <SceneBoundary onError={onUnsupported}>
+            <div className={cn("absolute inset-0 transition-opacity duration-500", (isPainted || opened) && "opacity-0")}>
+              <HangingRail products={railProducts} />
+            </div>
+            {canDraw && (
+              <SceneBoundary onError={() => setHasFailed(true)}>
                 <Suspense fallback={null}>
+                  <div className={cn("absolute inset-0 transition-opacity duration-500", !isPainted && !opened && "opacity-0")}>
                   <RailScene
                     key={rebuilds}
                     products={railProducts}
@@ -227,7 +241,9 @@ export function CollectionRail({
                     reducedMotion={reducedMotion}
                     active={active}
                     onContextLost={rebuildScene}
+                    onPainted={showScene}
                   />
+                  </div>
                 </Suspense>
               </SceneBoundary>
             )}

@@ -3,6 +3,7 @@
 // Admin writes propagate instantly to public reads (and vice versa) because
 // every page reads from the same single React context.
 
+import { CONTACT_EMAIL } from "./contact";
 import type { SavedRecord } from "./fulfillment";
 import type { SavedStock } from "./supabase-size-stock";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
@@ -529,8 +530,8 @@ export const DEFAULT_HOMEPAGE_LAYOUT = {
   footer: {
     enabled: true,
     aboutText: "Everyday clothes for women and men: shirts, T-shirts, trousers, jeans and dresses.",
-    phone: "+91 98765 43210",
-    email: "concierge@reevibes.com",
+    phone: "",
+    email: CONTACT_EMAIL,
     address: "UB City, Level 14, Bangalore, Karnataka - 560001",
     socialFacebook: "https://facebook.com/reevibes",
     socialInstagram: "https://instagram.com/reevibes",
@@ -846,6 +847,9 @@ function ensureOrderItems(updated: any, existingItems?: any[]): any[] {
   return Array.isArray(existingItems) ? existingItems : [];
 }
 
+const ADMIN_REFRESH_MS = 15_000;
+const SHOP_REFRESH_MS = 3 * 60_000;
+
 const PortalContext = createContext<Ctx | null>(null);
 
 
@@ -919,7 +923,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
         const needsAdmin = path === "/api/vendors";
         const needsSession = needsAdmin || ["/api/customers", "/api/orders", "/api/returns"].includes(path);
         if (needsSession && !getActiveToken()) return null;
-        if (needsAdmin && !isAdminPage()) return null;
+        if ((needsAdmin || path === "/api/sync/version") && !isAdminPage()) return null;
         try {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), ms);
@@ -934,6 +938,20 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
         }
       };
 
+      const catalog = [fetchAdminCatalogFromSupabase(), fetchBucketsFromSupabase(), fetchAllHomepageLayoutsFromSupabase()] as const;
+      // The shop window is drawn as soon as it is known, without waiting for orders, coupons and accounts.
+      const showCatalog = Promise.all(catalog).then(([products, buckets, layouts]) => {
+        if (!products) return;
+        setState(s => ({
+          ...s,
+          products: products.filter(p => String(p.status || "PUBLISHED").toUpperCase() !== "DELETED"),
+          buckets: buckets ? [...buckets].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)) : s.buckets,
+          homepageLayout: layouts.published ?? s.homepageLayout,
+          homepageLayoutDraft: layouts.draft ?? layouts.published ?? s.homepageLayoutDraft,
+        }));
+        setIsProductsLoading(false);
+      }).catch(error => console.warn("The catalogue could not be shown early:", error));
+
       // 0. Fetch Supabase Edge Tables in parallel FIRST (<50ms multi-device truth)
       const [
         supabaseProductsRes,
@@ -944,14 +962,14 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
         supabaseCustomersRes,
         supabaseOrdersRes
       ] = await Promise.allSettled([
-        fetchAdminCatalogFromSupabase(),
-        fetchBucketsFromSupabase(),
-        fetchAllHomepageLayoutsFromSupabase(),
+        ...catalog,
         fetchCouponsFromSupabase(),
         fetchWalletGiftCardsFromSupabase(),
         fetchCustomerAccountsFromSupabase(),
         fetchAllShopOrdersFromSupabase()
       ]);
+
+      await showCatalog;
 
       const supabaseProducts = supabaseProductsRes.status === "fulfilled" ? supabaseProductsRes.value : null;
       const supabaseBuckets = supabaseBucketsRes.status === "fulfilled" ? supabaseBucketsRes.value : null;
@@ -1396,7 +1414,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           const match = mappedCustomers.find((u: any) => u.id === currentUser.id || u.email?.toLowerCase() === currentUser.email?.toLowerCase());
           if (match) {
             if (match.status?.toLowerCase() === "suspended") {
-              toast.error("This account has been suspended. For any queries, please email us at concierge@reevibes.com");
+              toast.error(`This account has been suspended. For any questions, email ${CONTACT_EMAIL}`);
               nextUser = null;
             } else {
               nextUser = {
@@ -1523,7 +1541,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           if (msg.data.type === "ACCOUNT_SUSPENDED") {
             setState(s => {
               if (s.user && (s.user.id === msg.data.userId || s.user.email?.toLowerCase() === msg.data.email?.toLowerCase())) {
-                toast.error("This account has been suspended. For any queries, please email us at concierge@reevibes.com");
+                toast.error(`This account has been suspended. For any questions, email ${CONTACT_EMAIL}`);
                 const next = { ...s, user: null };
                 save(next);
                 return next;
@@ -1565,17 +1583,21 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
     }
   }, []);
 
-  // Instant layout hydration on mount
+  // The admin sees orders as they arrive. Shoppers get a fresh copy now and then, and on coming back to the tab.
   useEffect(() => {
-    reloadHomepageLayoutDirect();
-  }, [reloadHomepageLayoutDirect]);
-
-  // Poll backend sync version every 15 seconds for non-blocking multi-device sync
-  useEffect(() => {
-    const interval = setInterval(() => {
+    let lastRefresh = Date.now();
+    const refreshIfDue = () => {
+      const isDue = Date.now() - lastRefresh >= (isAdminPage() ? ADMIN_REFRESH_MS : SHOP_REFRESH_MS);
+      if (document.hidden || !isDue) return;
+      lastRefresh = Date.now();
       fetchBackendState();
-    }, 15000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(refreshIfDue, ADMIN_REFRESH_MS);
+    document.addEventListener("visibilitychange", refreshIfDue);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfDue);
+    };
   }, [fetchBackendState]);
 
   useEffect(() => { if (hydrated) save(stored); }, [stored, hydrated]);

@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "@/components/icons";
 import type { CustomerTimeline } from "@/lib/customer-timeline";
 
 interface ProgressTimelineProps {

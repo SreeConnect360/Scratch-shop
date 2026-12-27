@@ -1,6 +1,6 @@
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/icons";
 import { useTheme } from "@/hooks/use-theme";
-import logoMain from "@/assets/logo.png";
+import logoMain from "@/assets/logo.webp";
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();

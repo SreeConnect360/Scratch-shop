@@ -7,6 +7,8 @@ import { usePortal } from "@/lib/portal-state";
 import { apiPost } from "@/lib/auth-session";
 import { getProductSlug } from "@/lib/slug";
 import { z } from "zod";
+import { CONTACT_EMAIL } from "@/lib/contact";
+import { loadRazorpay } from "@/lib/razorpay";
 import {
   Trash2,
   Tag,
@@ -24,7 +26,7 @@ import {
   X,
   AlertCircle,
   Navigation
-} from "lucide-react";
+} from "@/components/icons";
 import { toast } from "sonner";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
 
@@ -65,7 +67,7 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Please try again.";
 }
 
-export function ShopCart() {
+function ShopCart() {
   const {
     state,
     removeFromShopCart,
@@ -953,7 +955,7 @@ export function ShopCart() {
         const reason = errorMessage(err);
         if (payment) {
           toast.error(
-            `Your payment went through but the order was not recorded. Please don't pay again. Email concierge@reevibes.com with payment ID ${payment.razorpay_payment_id}. (${reason})`,
+            `Your payment went through but the order was not recorded. Please don't pay again. Email ${CONTACT_EMAIL} with payment ID ${payment.razorpay_payment_id}. (${reason})`,
             { duration: Infinity }
           );
         } else {
@@ -975,6 +977,7 @@ export function ShopCart() {
     setIsPlacingOrder(true);
     const loadingToast = toast.loading(`Initializing payment gateway for ₹${netOnlinePayable.toLocaleString()}...`);
     try {
+      await loadRazorpay();
       const data = await apiPost<{ order_id: string; amount: number; currency: string }>("/api/create-order", {
         amount: Math.round(netOnlinePayable * 100), // paise
         currency: "INR"

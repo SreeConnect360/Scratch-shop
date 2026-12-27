@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import type { ReactNode } from "react";
 import { ease } from "@/components/motion/Reveal";
 import { BrandLogo } from "@/components/theme/ThemeToggle";

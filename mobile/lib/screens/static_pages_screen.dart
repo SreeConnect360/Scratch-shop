@@ -24,7 +24,7 @@ class StaticPagesScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'ReeVibes Haute Couture',
+              'ReeVibes',
               style: GoogleFonts.playfairDisplay(
                 color: AppColors.textPrimary,
                 fontSize: 24,
@@ -33,7 +33,7 @@ class StaticPagesScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Luxury Fashion Curation & Concierge',
+              'Fashion for women and men',
               style: GoogleFonts.outfit(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
@@ -41,18 +41,18 @@ class StaticPagesScreen extends StatelessWidget {
             const SizedBox(height: 16),
 
             Text(
-              'At ReeVibes, we curate bespoke fashion, handcrafted garments, and exclusive atelier collections from global luxury houses. Our commitment is to deliver extraordinary quality, authentic craftsmanship, and seamless digital concierge services to our patrons worldwide.',
+              'ReeVibes brings shirts, T-shirts, jeans, trousers and dresses together in one place and delivers them across India. Shipping is free on every order. Unworn pieces with their tags on can be returned within 7 days of delivery from My Orders.\n\nRead the full pages at:\nreevibes.com/terms\nreevibes.com/privacy\nreevibes.com/returns\nreevibes.com/shipping',
               style: GoogleFonts.outfit(color: AppColors.textSecondary, fontSize: 14, height: 1.6),
             ),
             const SizedBox(height: 24),
 
             Text(
-              'CUSTOMER CONCIERGE & SUPPORT',
+              'CONTACT US',
               style: GoogleFonts.outfit(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2),
             ),
             const SizedBox(height: 8),
             Text(
-              'Email: hello@reevibes.com\nHours: Mon - Sat (10:00 AM - 7:00 PM IST)\nAddress: ReeVibes Atelier, Jubilee Hills, Hyderabad, India',
+              'Email: reevibes05@gmail.com',
               style: GoogleFonts.outfit(color: AppColors.textSecondary, fontSize: 13, height: 1.6),
             ),
           ],

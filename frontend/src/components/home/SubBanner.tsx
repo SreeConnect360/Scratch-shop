@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { FadeUp } from "@/components/motion/Reveal";
 import { ShopLink } from "@/components/shop/ShopLink";

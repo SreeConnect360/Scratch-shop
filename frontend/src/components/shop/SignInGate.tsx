@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import type { LucideIcon } from "lucide-react";
+import type { ShopIcon } from "@/components/icons";
 import { ease } from "@/components/motion/Reveal";
 import { usePortal } from "@/lib/portal-state";
 
 type Props = {
-  icon: LucideIcon;
+  icon: ShopIcon;
   title: string;
   text: string;
   /** What signing in gives them on this page. */

@@ -48,7 +48,8 @@ const DEFAULT_TITLES: Record<string, string> = {
   categories: "Shop by category",
   trending: "Trending now",
   newArrivals: "New arrivals",
-  collections: "Shop the collections",
+  /** The cover shows the name of its bucket. */
+  collections: "",
   bestSellers: "Best sellers",
   limitedStock: "Almost gone",
   influencerPicks: "Stylist picks",

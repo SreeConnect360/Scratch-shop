@@ -1,7 +1,8 @@
+import { PageSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { usePortal } from "@/lib/portal-state";
 import { useMemo } from "react";
-import { ArrowLeft, Heart } from "lucide-react";
+import { ArrowLeft, Heart } from "@/components/icons";
 import { AnimatePresence, motion } from "framer-motion";
 import { ease } from "@/components/motion/Reveal";
 import { ProductCard } from "@/components/public/ProductCard";
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/_shop/wishlist")({
 });
 
 function ShopWishlistPage() {
-  const { state, toggleShopWishlist, addToShopCart } = usePortal();
+  const { state, toggleShopWishlist, addToShopCart, isProductsLoading } = usePortal();
   const user = state.user;
 
   // Wishlist Items
@@ -44,6 +45,8 @@ function ShopWishlistPage() {
       />
     );
   }
+
+  if (isProductsLoading && allProducts.length === 0) return <PageSkeleton />;
 
   if (wishlistItems.length === 0) {
     return (

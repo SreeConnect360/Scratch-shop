@@ -20,7 +20,7 @@ import java.util.UUID;
 public class AccountService {
 
     private static final String SUSPENDED_MESSAGE =
-            "This account has been suspended. For any queries, please email us at concierge@reevibes.com";
+            "This account has been suspended. For any queries, please email us at reevibes05@gmail.com";
     private static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_PASSWORD_LENGTH = 15;
 
