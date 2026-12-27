@@ -94,7 +94,7 @@ class ShopAccessTest extends ApiTestBase {
     void cashOnDeliveryIsRecordedAsUnpaid() throws Exception {
         Customer customer = signUp("cod@example.com");
         product("p-cod", 5);
-        Map<String, Object> body = new HashMap<>(order("p-cod", 500, 0, null));
+        Map<String, Object> body = new HashMap<>(order("p-cod", 400, 0, null));
         body.put("razorpayAmountPaid", 0);
         body.put("paymentMethod", "Cash on Delivery");
         body.put("paymentStatus", "Paid");

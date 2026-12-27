@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { usePortal } from "@/lib/portal-state";
 import { ArrowLeft } from "@/components/icons";
 import { useEffect } from "react";
+import { isInGroup } from "@/lib/product-groups";
 import { ProductCard } from "@/components/public/ProductCard";
 
 export const Route = createFileRoute("/_shop/category/$categorySlug")({
@@ -21,11 +22,7 @@ function CategoryProductsPage() {
 
   // Filter products by category slug (support category, type, and categoriesList)
   const filteredProducts = allProducts.filter((p: any) => {
-    const slug = categorySlug.toLowerCase();
-    const pCat = (p.category || "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const pType = (p.type || "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const pList = Array.isArray(p.categoriesList) ? p.categoriesList.map((c: string) => c.toLowerCase().replace(/[^a-z0-9]+/g, "-")) : [];
-    const matches = pCat === slug || pType === slug || pList.includes(slug) || pCat.includes(slug) || slug.includes(pCat);
+    const matches = isInGroup(p, activeCategory);
     const st = String(p.status || "PUBLISHED").toUpperCase();
     const vis = String(p.visibility || "VISIBLE").toUpperCase();
     return matches && st !== "DELETED" && st !== "DRAFT" && vis !== "HIDDEN";
@@ -70,7 +67,7 @@ function CategoryProductsPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-6">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}

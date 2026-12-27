@@ -2,6 +2,7 @@ import { ArrowRight } from "@/components/icons";
 import { ProductCard } from "@/components/public/ProductCard";
 import type { Product } from "@/lib/data";
 import { usePortal } from "@/lib/portal-state";
+import { CARD_WIDTHS, getSizedImage } from "@/lib/image-size";
 import { cn } from "@/lib/utils";
 import { ShopLink } from "./ShopLink";
 
@@ -46,7 +47,7 @@ export function ProductRow({ products, viewAll, getStockWarning }: Props) {
       {products.map((product) => (
         <div
           key={product.id}
-          className="rise-in w-[58vw] max-w-[260px] shrink-0 snap-start md:w-auto md:max-w-none"
+          className="rise-in w-[36vw] max-w-[210px] shrink-0 snap-start md:w-auto md:max-w-none"
         >
           <ProductCard
             p={product}
@@ -62,7 +63,7 @@ export function ProductRow({ products, viewAll, getStockWarning }: Props) {
         <ShopLink
           href={viewAll.href}
           className={cn(
-            "glass glass-edge group relative flex w-[58vw] max-w-[260px] shrink-0 snap-start flex-col items-center justify-center gap-7 overflow-hidden rounded-3xl p-6 text-center md:w-auto md:max-w-none",
+            "glass glass-edge group relative flex w-[36vw] max-w-[210px] shrink-0 snap-start flex-col items-center justify-center gap-7 overflow-hidden rounded-2xl p-3 md:rounded-3xl md:p-6 text-center md:w-auto md:max-w-none",
             MD_SPAN[emptyCells(products.length, MEDIUM_COLUMNS)],
             LG_SPAN[emptyCells(products.length, largeColumns)],
           )}
@@ -76,7 +77,7 @@ export function ProductRow({ products, viewAll, getStockWarning }: Props) {
               {viewAll.previews.slice(0, FAN.length).map((product, index) => (
                 <img
                   key={product.id}
-                  src={product.image}
+                  src={getSizedImage(product.image, CARD_WIDTHS[0])}
                   alt=""
                   loading="lazy"
                   className={cn(

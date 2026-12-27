@@ -11,10 +11,7 @@ import { SmartImage } from "@/components/shop/SmartImage";
 import { CARD_SIZES, CARD_WIDTHS } from "@/lib/image-size";
 import { cn, isDesktopPointer, prefersReducedMotion } from "@/lib/utils";
 import { getProductSlug } from "@/lib/slug";
-
-// These are imported from the _shop layout — consumers must be rendered inside
-// the <QuickAddContext.Provider> and <ShopNotificationContext.Provider> trees.
-import { QuickAddContext, useShopNotification } from "@/routes/_shop";
+import { QuickAddContext } from "@/lib/quick-add-context";
 
 export interface ProductCardProps {
   p: any;
@@ -88,7 +85,6 @@ function HoverMarqueeTitle({
         <span
           ref={textRef}
           className={cn("block truncate", className)}
-          title={title}
         >
           {title}
         </span>
@@ -107,7 +103,6 @@ export const ProductCard = memo(function ProductCard({
 }: ProductCardProps) {
   const { state } = usePortal();
   const navigate = useNavigate();
-  const { triggerPopup } = useShopNotification();
   const userId = state.user?.id;
 
   // Global Product Source of Truth: Resolve live product state by ID
@@ -158,13 +153,6 @@ export const ProductCard = memo(function ProductCard({
       return;
     }
     toggleShopWishlist(userId, p.id);
-    triggerPopup(
-      !isFavorite ? `${p.name} added to wishlist!` : `${p.name} removed from wishlist.`,
-      () => toggleShopWishlist(userId, p.id),
-      !isFavorite ? `${p.name} removed from wishlist.` : `${p.name} added to wishlist!`,
-      () => toggleShopWishlist(userId, p.id),
-      !isFavorite ? `${p.name} added to wishlist!` : `${p.name} removed from wishlist.`
-    );
   };
 
   const handleAddToCartClick = (e: React.MouseEvent) => {
@@ -253,6 +241,7 @@ export const ProductCard = memo(function ProductCard({
         <div className="relative z-[2] flex flex-1 flex-col justify-between p-3.5 sm:p-4 md:px-5 md:py-3.5 bg-white/50 dark:bg-black/25 min-w-0">
           <div>
             <Link
+              draggable={false}
               to="/product/$productId"
               params={{ productId: getProductSlug(p) }}
               className="hover:text-accent transition-colors block min-w-0"
@@ -282,7 +271,6 @@ export const ProductCard = memo(function ProductCard({
                     navigate({ to: "/categories", search: { brand: p.house || p.brand } as any });
                   }}
                   className="text-[9px] uppercase tracking-wider bg-foreground/5 hover:bg-gold/15 border border-foreground/10 hover:border-gold/30 px-2 py-0.5 rounded-full text-muted-foreground hover:text-gold transition-colors font-medium cursor-pointer"
-                  title={`View all products from ${p.house || p.brand}`}
                 >
                   {p.house || p.brand}
                 </button>
@@ -408,11 +396,11 @@ export const ProductCard = memo(function ProductCard({
       ref={ref}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}
-      className="group glass glass-reflect glass-edge relative flex h-full flex-col overflow-hidden rounded-3xl transition-[transform,box-shadow] duration-500 ease-out will-change-transform hover:shadow-[var(--glass-shadow-hover)] cursor-pointer"
+      className="group glass glass-reflect glass-edge relative flex h-full flex-col overflow-hidden rounded-xl md:rounded-3xl transition-[transform,box-shadow] duration-500 ease-out will-change-transform hover:shadow-[var(--glass-shadow-hover)] cursor-pointer"
       style={{ transformStyle: "preserve-3d" }}
     >
       {/* image */}
-      <div className="relative aspect-[3/4] shrink-0 overflow-hidden bg-charcoal/5">
+      <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-charcoal/5 md:aspect-[3/4]">
         <Link to="/product/$productId" params={{ productId: getProductSlug(p) }} className="block w-full h-full">
           <SmartImage
             src={gallery[activeImgIdx]}
@@ -425,13 +413,13 @@ export const ProductCard = memo(function ProductCard({
         <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 md:block" />
 
         {percentOff > 0 && (
-          <span className="glass-strong glass absolute left-3 top-3 rounded-full px-3 py-1 text-[10px] tracking-[0.18em] uppercase text-ink z-10">
+          <span className="glass-strong glass absolute left-1.5 top-1.5 z-10 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase text-ink md:left-3 md:top-3 md:px-3 md:py-1 md:text-[10px] md:font-normal md:tracking-[0.18em]">
             {percentOff}% OFF
           </span>
         )}
 
         {stockWarningText && (
-          <span className="glass absolute bottom-3 left-3 rounded-full bg-amber-500/20 border border-amber-500/35 px-2.5 py-1 text-[9px] uppercase tracking-[0.1em] font-bold text-amber-300 z-10">
+          <span className="glass absolute bottom-1.5 left-1.5 rounded-full bg-amber-500/20 border border-amber-500/35 px-1.5 py-0.5 text-[9px] uppercase md:bottom-3 md:left-3 md:px-2.5 md:py-1 md:tracking-[0.1em] font-bold text-amber-300 z-10">
             {stockWarningText}
           </span>
         )}
@@ -474,7 +462,7 @@ export const ProductCard = memo(function ProductCard({
           aria-pressed={isFavorite}
           whileTap={{ scale: 0.8 }}
           className={cn(
-            "glass glass-strong absolute right-2 top-2 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-shadow duration-300 sm:right-3 sm:top-3 sm:h-11 sm:w-11 cursor-pointer",
+            "glass glass-strong absolute right-1.5 top-1.5 z-30 flex h-8 w-8 items-center justify-center rounded-full transition-shadow duration-300 md:right-3 md:top-3 md:h-11 md:w-11 cursor-pointer",
           )}
         >
           <motion.span
@@ -495,6 +483,16 @@ export const ProductCard = memo(function ProductCard({
           </motion.span>
         </motion.button>
 
+        {/* Phones have no hover, so the bag button is always there, as an icon */}
+        <button
+          type="button"
+          onClick={handleAddToCartClick}
+          aria-label={soldOut ? `View ${p.name}` : `Add ${p.name} to bag`}
+          className="absolute bottom-1.5 right-1.5 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-gold text-obsidian md:hidden"
+        >
+          {soldOut ? <ChevronRight size={17} /> : <ShoppingBag size={16} />}
+        </button>
+
         {/* Add to Bag slides up - desktop only */}
         <div className="absolute inset-x-3 bottom-3 z-10 hidden translate-y-[130%] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-focus-within:translate-y-0 md:block">
           <button
@@ -509,7 +507,7 @@ export const ProductCard = memo(function ProductCard({
       </div>
 
       {/* details */}
-      <div className="relative z-[2] flex flex-1 flex-col gap-2 p-2.5 sm:gap-3 sm:p-4 bg-white dark:bg-black/25">
+      <div className="relative z-[2] flex flex-1 flex-col gap-1 p-2 md:gap-3 md:p-4 bg-white dark:bg-black/25">
         <div className="flex flex-1 flex-col justify-between gap-1 lg:flex-row lg:items-start lg:gap-2.5">
           <div className="min-w-0">
             {(p.house || p.brand) && (
@@ -521,19 +519,19 @@ export const ProductCard = memo(function ProductCard({
                   navigate({ to: "/categories", search: { brand: p.house || p.brand } as any });
                 }}
                 className="text-[9px] uppercase tracking-wider text-muted-foreground hover:text-gold hover:underline transition-colors font-semibold mb-0.5 block truncate max-w-full text-left cursor-pointer"
-                title={`View all products from ${p.house || p.brand}`}
               >
                 {p.house || p.brand}
               </button>
             )}
             <Link
+              draggable={false}
               to="/product/$productId"
               params={{ productId: getProductSlug(p) }}
               className="hover:text-accent transition-colors block min-w-0"
               onMouseEnter={() => setIsTitleHovered(true)}
               onMouseLeave={() => setIsTitleHovered(false)}
             >
-              <h3 className="text-[13px] text-ink sm:text-[15px] font-sans font-medium leading-tight">
+              <h3 className="text-xs text-ink md:text-[15px] font-sans font-medium leading-tight">
                 <HoverMarqueeTitle title={p.name} />
               </h3>
             </Link>
@@ -544,12 +542,12 @@ export const ProductCard = memo(function ProductCard({
               </p>
             )}
           </div>
-          <div className="flex shrink-0 items-baseline gap-2 lg:block lg:text-right">
-            <span className="block text-[15px] text-gold font-bold">
+          <div className="flex shrink-0 flex-wrap items-baseline gap-x-1.5 lg:block lg:text-right">
+            <span className="block text-[13px] text-gold font-bold md:text-[15px]">
               {price}
             </span>
             {originalPrice && (
-              <span className="block text-[11px] text-ink-muted line-through sm:text-xs">
+              <span className="block text-[10px] text-ink-muted line-through md:text-xs">
                 {originalPrice}
               </span>
             )}
@@ -591,16 +589,6 @@ export const ProductCard = memo(function ProductCard({
             </div>
           </div>
         </div>
-
-        {/* add to bag — mobile/tablet: always visible, no hover needed */}
-        <button
-          type="button"
-          onClick={handleAddToCartClick}
-          className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2 text-[10px] tracking-[0.16em] sm:min-h-[44px] sm:py-2.5 sm:text-[11px] sm:tracking-[0.2em] md:hidden cursor-pointer transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 active:scale-[0.97]"
-        >
-          <ShoppingBag size={13} strokeWidth={2} />
-          {soldOut ? "View details" : "Add to Bag"}
-        </button>
       </div>
     </div>
   );

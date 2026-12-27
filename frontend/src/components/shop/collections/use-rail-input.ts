@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
-import { END_SLACK, clampOffset, indexAt, maxOffset } from "./rail-math";
+import { END_SLACK, centredIndex, centringLimit, centringOffset, clampOffset, garmentUnder, indexAt, maxOffset } from "./rail-math";
 import type { RailController } from "./rail-controller";
 
 /** Movement, in pixels, before a press counts as a drag instead of a click. */
@@ -7,6 +7,11 @@ const DRAG_THRESHOLD = 6;
 const SPIN_PER_PIXEL = 0.011;
 /** How far a flick carries on, in frames of its last speed. */
 const FLICK_CARRY = 9;
+
+const PHONE_WIDTH = 768;
+
+/** On phones the garment in the middle of the rail faces you as you swipe. */
+export const isPhoneView = (): boolean => window.innerWidth < PHONE_WIDTH;
 
 interface RailInputOptions {
   controller: RailController;
@@ -36,7 +41,8 @@ export function useRailInput({
 }: RailInputOptions) {
   const press = useRef<Press | null>(null);
 
-  const limit = () => maxOffset(count, controller.gap, controller.viewWidth);
+  const limit = () =>
+    isPhoneView() ? centringLimit(count, controller.gap) : maxOffset(count, controller.gap, controller.viewWidth);
   const unitsPerPixel = (element: Element) =>
     controller.viewWidth / element.getBoundingClientRect().width;
 
@@ -53,6 +59,31 @@ export function useRailInput({
     controller.wake();
   };
 
+  const faceMiddle = () => onHover(centredIndex(controller.targetOffset, count, controller.gap));
+
+  /** Phones: comes to rest with the nearest garment in the middle, facing you. */
+  const settleOnMiddle = (offset: number) => {
+    const index = centredIndex(offset, count, controller.gap);
+    slideTo(centringOffset(index, count, controller.gap));
+    onHover(index);
+  };
+
+  /** Phones: a garment opens in close-up; the empty space around them turns the middle one back. */
+  const tap = (event: PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const scale = unitsPerPixel(event.currentTarget);
+    const index = garmentUnder({
+      x: (event.clientX - box.left - box.width / 2) * scale,
+      y: (box.top + box.height / 2 - event.clientY) * scale,
+      offset: controller.offset,
+      count,
+      gap: controller.gap,
+      facing: controller.hovered,
+    });
+    if (index === null) onHover(null);
+    else onSelect(index);
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     press.current = {
@@ -67,14 +98,14 @@ export function useRailInput({
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const active = press.current;
     if (!active || active.pointerId !== event.pointerId) {
-      if (selected === null && event.pointerType === "mouse") onHover(indexUnder(event));
+      if (selected === null && event.pointerType === "mouse" && !isPhoneView()) onHover(indexUnder(event));
       return;
     }
     const step = event.clientX - active.lastX;
     const moved = active.moved || Math.abs(event.clientX - active.startX) > DRAG_THRESHOLD;
     if (moved && !active.moved) {
       event.currentTarget.setPointerCapture(event.pointerId);
-      if (selected === null) onHover(null);
+      if (selected === null && !isPhoneView()) onHover(null);
     }
     press.current = { ...active, lastX: event.clientX, lastStep: step, moved };
     if (!moved) return;
@@ -84,6 +115,7 @@ export function useRailInput({
       return;
     }
     slideTo(controller.targetOffset + step * unitsPerPixel(event.currentTarget), END_SLACK);
+    if (isPhoneView()) faceMiddle();
   };
 
   const onPointerUp = (event: PointerEvent<HTMLElement>) => {
@@ -96,7 +128,12 @@ export function useRailInput({
     }
     if (active.moved) {
       const carry = active.lastStep * FLICK_CARRY * unitsPerPixel(event.currentTarget);
-      slideTo(controller.targetOffset + carry);
+      if (isPhoneView()) settleOnMiddle(controller.targetOffset + carry);
+      else slideTo(controller.targetOffset + carry);
+      return;
+    }
+    if (isPhoneView()) {
+      tap(event);
       return;
     }
     const index = indexUnder(event);
@@ -104,12 +141,16 @@ export function useRailInput({
   };
 
   const onPointerCancel = () => {
+    const wasSwiping = press.current?.moved;
     press.current = null;
-    if (selected === null) slideTo(controller.targetOffset);
+    if (selected !== null) return;
+    if (isPhoneView() && wasSwiping) settleOnMiddle(controller.targetOffset);
+    else slideTo(controller.targetOffset);
   };
 
   const onPointerLeave = () => {
-    if (!press.current) onHover(null);
+    // A finger "leaves" whenever it is lifted; the middle garment stays facing you.
+    if (!press.current && !isPhoneView()) onHover(null);
   };
 
   const onWheel = (event: WheelEvent<HTMLElement>) => {

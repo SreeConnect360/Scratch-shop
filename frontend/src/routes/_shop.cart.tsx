@@ -1,5 +1,6 @@
 import { rememberReturnPath } from "@/lib/return-path";
 import { EmptyState } from "@/components/shop/EmptyState";
+import { checkBag, findCheckoutProblem } from "@/lib/bag";
 import { getProductPricing } from "@/lib/product-pricing";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
@@ -30,7 +31,8 @@ import {
 import { toast } from "sonner";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
 
-import { isProductEligibleForCoupon } from "@/lib/supabase-coupons";
+import { fetchAdminCatalogFromSupabase } from "@/lib/supabase-catalog";
+import { getCouponDiscount, isProductEligibleForCoupon } from "@/lib/supabase-coupons";
 
 const cartSearchSchema = z.object({
   buyNow: z.string().optional(),
@@ -57,6 +59,8 @@ type CartItem = {
   sizeBreakdown?: Record<string, number>;
 };
 
+const getItemKey = (item: CartItem) => `${item.productId}-${item.selectedSize || "M"}`;
+
 type RazorpayPayment = {
   razorpay_payment_id: string;
   razorpay_order_id: string;
@@ -77,13 +81,15 @@ function ShopCart() {
     updateShopCartQty,
     updateShopCartSizeAndQty,
     updateShopCartBreakdown,
-    restoreToShopCart
+    fetchBackendState
   } = usePortal();
   const navigate = useNavigate();
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
   const user = state.user;
-  const cartItems = state.shopCart || [];
+  // Prices and stock can change while a piece waits in the bag, so both are read from the catalogue.
+  const cartItems = useMemo(() => checkBag(state.shopCart || [], state.products || [], state.coupons || []), [state.shopCart, state.products, state.coupons]);
+  const availableKeys = useMemo(() => cartItems.filter((item) => !item.unavailable).map(getItemKey), [cartItems]);
 
   const search = Route.useSearch();
   const isBuyNow = search.buyNow === "true";
@@ -100,10 +106,6 @@ function ShopCart() {
   // Selection states
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
-
-  // Undo Notification states
-  const [lastRemovedItem, setLastRemovedItem] = useState<CartItem | null>(null);
-  const [showUndoNotification, setShowUndoNotification] = useState(false);
 
   // Combined Size & Quantity Selection Modal state
   const [editItemModal, setEditItemModal] = useState<{
@@ -308,6 +310,8 @@ function ShopCart() {
       return;
     }
 
+    // The amount to pay is worked out from the selection, so it must hold only this piece.
+    setSelectedKeys([getItemKey(item)]);
     setCheckoutItems([item]);
     setCheckoutStep("address");
     toast.success(`Proceeding to checkout with ${item.name}`);
@@ -445,30 +449,31 @@ function ShopCart() {
       if (matched.length > 0) {
         setCheckoutItems(matched);
       }
-    } else if (cartItems.length > 0 && selectedKeys.length === 0) {
-      setSelectedKeys(cartItems.map(item => `${item.productId}-${item.selectedSize || "M"}`));
+    } else if (availableKeys.length > 0 && selectedKeys.length === 0) {
+      setSelectedKeys(availableKeys);
     }
   }, [cartItems, isBuyNow, buyNowProductId, search.size]);
 
   // Keep only active/valid cart item keys
   const validSelectedKeys = useMemo(() => {
-    return selectedKeys.filter((k) =>
-      cartItems.some((item) => `${item.productId}-${item.selectedSize || "M"}` === k)
-    );
-  }, [selectedKeys, cartItems]);
+    return selectedKeys.filter((key) => availableKeys.includes(key));
+  }, [selectedKeys, availableKeys]);
 
   const selectedItems = useMemo(() => {
     return cartItems.filter((item) =>
-      validSelectedKeys.includes(`${item.productId}-${item.selectedSize || "M"}`)
+      validSelectedKeys.includes(getItemKey(item))
     );
   }, [cartItems, validSelectedKeys]);
 
+  // Past the bag step the order is fixed, so the amount to pay covers exactly the pieces being ordered.
+  const payableItems = checkoutStep === "cart" || checkoutItems.length === 0 ? selectedItems : checkoutItems;
+
   const selectedTotal = useMemo(() => {
-    return selectedItems.reduce(
+    return payableItems.reduce(
       (sum, item) => sum + Number(String(item.price).replace(/[^0-9.]/g, "")) * item.qty,
       0
     );
-  }, [selectedItems]);
+  }, [payableItems]);
 
   const selectedCount = useMemo(() => {
     return selectedItems.reduce((sum, item) => sum + item.qty, 0);
@@ -481,7 +486,7 @@ function ShopCart() {
 
     const hasTarget = Boolean(activeCoupon.productType || activeCoupon.brand);
     const eligibleSubtotal = hasTarget
-      ? selectedItems.reduce((sum, item) => {
+      ? payableItems.reduce((sum, item) => {
           const catalogProd = state.products?.find(p => p.id === item.productId) || item;
           if (isProductEligibleForCoupon(catalogProd, activeCoupon)) {
             return sum + Number(String(item.price).replace(/[^0-9.]/g, "")) * item.qty;
@@ -490,14 +495,8 @@ function ShopCart() {
         }, 0)
       : selectedTotal;
 
-    if (activeCoupon.type === "percentage") {
-      return Math.round((eligibleSubtotal * Number(activeCoupon.discount)) / 100);
-    }
-    if (activeCoupon.type === "fixed") {
-      return Math.min(eligibleSubtotal, Number(activeCoupon.discount));
-    }
-    return 0;
-  }, [selectedItems, selectedTotal, activeCoupon, state.products]);
+    return getCouponDiscount(eligibleSubtotal, activeCoupon);
+  }, [payableItems, selectedTotal, activeCoupon, state.products]);
 
   const cashbackAmount = useMemo(() => {
     if (!activeCoupon || activeCoupon.type !== "wallet") return 0;
@@ -553,10 +552,10 @@ function ShopCart() {
   const parsedAddresses = getParsedAddresses();
 
   const handleToggleSelectAll = () => {
-    if (validSelectedKeys.length === cartItems.length) {
+    if (validSelectedKeys.length === availableKeys.length) {
       setSelectedKeys([]);
     } else {
-      setSelectedKeys(cartItems.map(item => `${item.productId}-${item.selectedSize || "M"}`));
+      setSelectedKeys(availableKeys);
     }
   };
 
@@ -565,32 +564,6 @@ function ShopCart() {
       setSelectedKeys(selectedKeys.filter((k) => k !== key));
     } else {
       setSelectedKeys([...selectedKeys, key]);
-    }
-  };
-
-  // Remove item with undo notifications
-  const handleRemoveItem = (item: CartItem) => {
-    setLastRemovedItem(item);
-    setShowUndoNotification(true);
-    removeFromShopCart(item.productId, item.selectedSize);
-
-    // Auto hide notification after 8 seconds
-    setTimeout(() => {
-      setLastRemovedItem(prev => {
-        if (prev?.productId === item.productId && prev?.selectedSize === item.selectedSize) {
-          setShowUndoNotification(false);
-        }
-        return prev;
-      });
-    }, 8000);
-  };
-
-  const handleUndoRemove = () => {
-    if (lastRemovedItem) {
-      restoreToShopCart(lastRemovedItem);
-      setShowUndoNotification(false);
-      setLastRemovedItem(null);
-      toast.success(`Restored ${lastRemovedItem.name} to cart!`);
     }
   };
 
@@ -924,6 +897,18 @@ function ShopCart() {
       return;
     }
 
+    // Someone may have bought the last one, or its price may have changed, since the bag was opened.
+    setIsPlacingOrder(true);
+    const catalogue = await fetchAdminCatalogFromSupabase();
+    setIsPlacingOrder(false);
+    const problem = catalogue && findCheckoutProblem(checkoutItems, catalogue, state.coupons || []);
+    if (problem) {
+      toast.error(problem);
+      fetchBackendState(true);
+      setCheckoutStep("cart");
+      return;
+    }
+
     const currentWalletBal = state.wallets[user.id] ?? 0;
     const effectiveWalletUsed = (paymentMethod === "wallet" || useWalletSplit) ? Math.min(currentWalletBal, finalTotal) : 0;
     const netOnlinePayable = Math.max(0, finalTotal - effectiveWalletUsed);
@@ -960,6 +945,7 @@ function ShopCart() {
           );
         } else {
           toast.error(reason);
+          fetchBackendState(true);
         }
       } finally {
         toast.dismiss(progress);
@@ -980,7 +966,11 @@ function ShopCart() {
       await loadRazorpay();
       const data = await apiPost<{ order_id: string; amount: number; currency: string }>("/api/create-order", {
         amount: Math.round(netOnlinePayable * 100), // paise
-        currency: "INR"
+        currency: "INR",
+        // The server works the amount out itself and refuses to start a payment that differs.
+        itemsJson: JSON.stringify(checkoutItems),
+        appliedCoupon: appliedCoupon || null,
+        walletAmountUsed: effectiveWalletUsed
       });
       const isProdDomain = ["reevibes.com", "www.reevibes.com", "shop.reevibes.com"].includes(window.location.hostname);
       const keyId = import.meta.env.VITE_VITE_RAZORPAY_KEY_ID ||
@@ -1010,6 +1000,7 @@ function ShopCart() {
     } catch (err) {
       console.error("Payment could not start:", err);
       toast.error(`Payment could not start, so no order was placed. ${errorMessage(err)}`);
+      fetchBackendState(true);
     } finally {
       toast.dismiss(loadingToast);
       setIsPlacingOrder(false);
@@ -1026,8 +1017,8 @@ function ShopCart() {
     );
   }
 
-  const isAllSelected = validSelectedKeys.length === cartItems.length;
-  const isSomeSelected = validSelectedKeys.length > 0 && validSelectedKeys.length < cartItems.length;
+  const isAllSelected = availableKeys.length > 0 && validSelectedKeys.length === availableKeys.length;
+  const isSomeSelected = validSelectedKeys.length > 0 && validSelectedKeys.length < availableKeys.length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-8 md:py-12 space-y-8 relative">
@@ -1071,6 +1062,7 @@ function ShopCart() {
                   <input
                     type="checkbox"
                     checked={isAllSelected}
+                    disabled={availableKeys.length === 0}
                     ref={(el) => {
                       if (el) {
                         el.indeterminate = isSomeSelected;
@@ -1079,7 +1071,7 @@ function ShopCart() {
                     onChange={handleToggleSelectAll}
                     className="w-4 h-4 rounded border-white/20 bg-white/5 text-accent focus:ring-accent focus:ring-offset-background accent-accent cursor-pointer"
                   />
-                  Select All ({countItems(cartItems.length)})
+                  Select All ({countItems(availableKeys.length)})
                 </label>
                 {validSelectedKeys.length > 0 && (
                   <span className="text-xs font-semibold text-accent">
@@ -1091,7 +1083,7 @@ function ShopCart() {
               {/* Cart List */}
               <div className="space-y-4">
                 {cartItems.map((item) => {
-                  const itemKey = `${item.productId}-${item.selectedSize || "M"}`;
+                  const itemKey = getItemKey(item);
                   const isSelected = validSelectedKeys.includes(itemKey);
 
                   const priceVal = Number(String(item.price).replace(/[^0-9.]/g, ""));
@@ -1105,7 +1097,7 @@ function ShopCart() {
                     <div
                       key={itemKey}
                       className={`liquid-glass relative p-4 sm:p-5 rounded-3xl border border-white/10 flex flex-row gap-3 sm:gap-5 items-start transition-all duration-300 ${
-                        isSelected ? "bg-white/[0.04] ring-1 ring-accent/30" : "opacity-75 hover:opacity-100"
+                        isSelected ? "bg-white/[0.04] ring-1 ring-accent/30" : item.unavailable ? "" : "opacity-75 hover:opacity-100"
                       }`}
                     >
                       {/* Checkbox */}
@@ -1113,8 +1105,10 @@ function ShopCart() {
                         <input
                           type="checkbox"
                           checked={isSelected}
+                          disabled={Boolean(item.unavailable)}
+                          aria-label={`Select ${item.name}`}
                           onChange={() => handleToggleSelectItem(itemKey)}
-                          className="w-4 h-4 rounded border-white/20 bg-white/5 text-accent focus:ring-accent focus:ring-offset-background accent-accent cursor-pointer"
+                          className="w-4 h-4 rounded border-white/20 bg-white/5 text-accent focus:ring-accent focus:ring-offset-background accent-accent cursor-pointer disabled:cursor-not-allowed disabled:opacity-30"
                         />
                       </div>
 
@@ -1122,7 +1116,7 @@ function ShopCart() {
                       <button
                         type="button"
                         aria-label="Remove item"
-                        onClick={() => handleRemoveItem(item)}
+                        onClick={() => removeFromShopCart(item.productId, item.selectedSize)}
                         className="absolute top-3 right-3 sm:top-4 sm:right-4 text-rose-400/80 hover:text-rose-400 p-2 rounded-full hover:bg-rose-500/10 border border-transparent transition-all cursor-pointer z-10"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1132,7 +1126,7 @@ function ShopCart() {
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="w-20 sm:w-28 aspect-[3/4] object-cover rounded-2xl border border-white/10 shadow-md shrink-0"
+                        className={`w-20 sm:w-28 aspect-[3/4] object-cover rounded-2xl border border-white/10 shadow-md shrink-0 ${item.unavailable ? "opacity-50 grayscale" : ""}`}
                       />
 
                       {/* Right Details */}
@@ -1147,6 +1141,13 @@ function ShopCart() {
                             {item.name}
                           </Link>
                         </h3>
+
+                        {item.unavailable && (
+                          <div className="space-y-1.5">
+                            <span className="inline-block rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">Unavailable</span>
+                            <p className="text-xs text-muted-foreground">{item.unavailable}</p>
+                          </div>
+                        )}
 
                         {/* Pricing Section */}
                         <div className="flex flex-wrap items-center gap-2">
@@ -1221,14 +1222,14 @@ function ShopCart() {
                           )}
 
                           {/* Far Right: Buy Now Button */}
-                          <button
+                          {!item.unavailable && <button
                             type="button"
                             onClick={() => handleSingleBuyNow(item)}
                             className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-accent via-gold to-accent-rose text-obsidian text-xs font-bold uppercase tracking-wider rounded-xl shadow-md transition-all cursor-pointer active:scale-95 ml-auto"
                           >
                             <ShoppingBag className="w-3.5 h-3.5" />
                             Buy Now
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     </div>
@@ -1791,21 +1792,6 @@ function ShopCart() {
           </div>
         </div>
       </div>
-
-      {/* Floating Undo Notification */}
-      {showUndoNotification && lastRemovedItem && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300 w-[90%] max-w-sm">
-          <div className="liquid-glass border border-accent/30 bg-black/90 text-white px-6 py-4 rounded-full flex items-center justify-between shadow-2xl backdrop-blur-xl">
-            <span className="text-xs font-semibold truncate">Removed {lastRemovedItem.name} ({lastRemovedItem.selectedSize})</span>
-            <button
-              onClick={handleUndoRemove}
-              className="text-xs text-accent hover:text-accent-rose font-bold uppercase tracking-wider underline cursor-pointer shrink-0 ml-3"
-            >
-              Undo
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Stock Check Modal / Dialog */}
       {stockCheckDialog?.open && (

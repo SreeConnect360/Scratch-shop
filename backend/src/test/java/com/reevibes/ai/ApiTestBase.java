@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reevibes.ai.model.EmailOtp;
 import com.reevibes.ai.repository.EmailOtpRepository;
+import com.reevibes.ai.push.PushGateway;
 import com.reevibes.ai.service.EmailService;
 import com.reevibes.ai.service.GoogleIdentityService;
 import com.reevibes.ai.service.RazorpayClient;
@@ -48,6 +49,7 @@ public abstract class ApiTestBase {
     @MockBean protected ShiprocketService shiprocket;
     @MockBean protected RazorpayClient razorpay;
     @MockBean protected GoogleIdentityService google;
+    @MockBean protected PushGateway pushGateway;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -63,7 +65,8 @@ public abstract class ApiTestBase {
         migrated = true;
         jdbc.execute(Files.readString(Path.of("src/test/resources/storefront-tables.sql")));
         jdbc.execute("grant usage on schema public to anon; grant all on all tables in schema public to anon");
-        for (String file : new String[]{"20261225120000_auth_sessions.sql", "20261225130000_lock_down_tables.sql"}) {
+        for (String file : new String[]{"20261225120000_auth_sessions.sql", "20261225130000_lock_down_tables.sql",
+                "20261227120000_shop_notifications.sql"}) {
             jdbc.execute(Files.readString(Path.of("db/migrations", file)));
         }
     }

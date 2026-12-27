@@ -93,7 +93,7 @@ function Track({ rail: { trackRef, barRef, edges, measure, markBrowsed }, classN
         onWheel={markBrowsed}
         onFocus={markBrowsed}
         className={cn(
-          "no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-2 sm:-mx-6 sm:scroll-px-6 sm:gap-5 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0",
+          "no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 py-1 sm:-mx-6 sm:scroll-px-6 sm:gap-5 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0",
           className,
         )}
       >

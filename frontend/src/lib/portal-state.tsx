@@ -3,6 +3,8 @@
 // Admin writes propagate instantly to public reads (and vice versa) because
 // every page reads from the same single React context.
 
+import { readBag, withoutDeleted } from "./bag";
+import { leavePush } from "./browser-push";
 import { CONTACT_EMAIL } from "./contact";
 import type { SavedRecord } from "./fulfillment";
 import type { SavedStock } from "./supabase-size-stock";
@@ -729,6 +731,14 @@ function scopeToViewer(s: PortalState): PortalState {
 
 
 
+/** The account's saved messages, plus those this browser added and the server doesn't know. */
+function mergeMessages(saved: Record<string, Notif[]>, local: Record<string, Notif[]>): Record<string, Notif[]> {
+  return Object.fromEntries(Object.entries(saved).map(([userId, messages]) => {
+    const known = new Set(messages.map(({ id }) => id));
+    return [userId, [...(local[userId] || []).filter(({ id }) => !known.has(id)), ...messages]];
+  }));
+}
+
 function mergeCarts(saved: CartItem[], added: CartItem[]): CartItem[] {
   const key = (c: CartItem) => `${c.productId}|${c.selectedSize ?? ""}|${JSON.stringify(c.sizeBreakdown ?? {})}`;
   const savedKeys = new Set(saved.map(key));
@@ -772,8 +782,6 @@ type Ctx = {
   // session
   startSession: (session: AuthSession) => Promise<void>;
   signOut: () => void;
-  markNotificationsRead: () => void;
-  dismissNotification: (id: string) => void;
 
   // admin actions
   /** Resolves once the details are stored; throws when they could not be saved. */
@@ -829,7 +837,6 @@ type Ctx = {
   updateShopCartQty: (productId: string, selectedSize: string, qty: number) => void;
   updateShopCartSizeAndQty: (productId: string, oldSize: string, newSize: string, qty: number) => void;
   updateShopCartBreakdown: (productId: string, oldSizeOrKey: string, sizeBreakdown: Record<string, number>, qty: number) => void;
-  restoreToShopCart: (item: CartItem) => void;
   reloadProducts: (force?: boolean) => Promise<void>;
   reloadBuckets: (force?: boolean) => Promise<void>;
   reloadHomepageLayout: () => Promise<void>;
@@ -881,7 +888,8 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
 
   useEffect(() => {
     const forgetUser = () => {
-      setState((s) => (getCustomerToken() || !s.user ? s : scopeToViewer({ ...s, cart: [], shopCart: [] })));
+      if (!getCustomerToken()) leavePush().catch(err => console.warn("Browser notifications could not be stopped:", err));
+      setState((s) => (getCustomerToken() || !s.user ? s : scopeToViewer({ ...s, cart: [], shopCart: [], notifications: [] })));
     };
     window.addEventListener(SESSION_ENDED_EVENT, forgetUser);
     return () => window.removeEventListener(SESSION_ENDED_EVENT, forgetUser);
@@ -1136,7 +1144,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
                   let parsedWish: string[] = [];
                   try { if (u.wishlist) parsedWish = JSON.parse(u.wishlist); } catch(e) {}
                   let parsedCart: CartItem[] = [];
-                  try { if (u.cart) parsedCart = JSON.parse(u.cart); } catch(e) {}
+                  try { if (u.cart) parsedCart = readBag<CartItem>(JSON.parse(u.cart)); } catch(e) {}
 
                   extraAddresses[u.id] = parsedAddrs;
                   extraWishlists[u.id] = parsedWish;
@@ -1439,6 +1447,8 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
             }
           }
         }
+        if (loadedProducts) nextShopCart = withoutDeleted(nextShopCart || [], item => item.productId, loadedProducts);
+
         // Merge DB orders with local unsynced orders
         const mergedOrders: Record<string, any[]> = { ...mappedOrders };
         delete mergedOrders["USR-1000"];
@@ -1485,6 +1495,9 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           ? { ...extraWishlists, [currentUser.id]: s.shopWishlist[currentUser.id] || [] }
           : { ...s.shopWishlist, ...extraWishlists };
         delete nextWishlist["USR-1000"];
+        if (loadedProducts && currentUser && nextWishlist[currentUser.id]) {
+          nextWishlist[currentUser.id] = withoutDeleted(nextWishlist[currentUser.id], id => id, loadedProducts);
+        }
 
         return {
           ...s,
@@ -1498,7 +1511,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           shopWishlist: nextWishlist,
           wishlist: nextWishlist,
           wallets: { ...s.wallets, ...extraWallets },
-          userNotifications: { ...extraUserNotifs, ...s.userNotifications },
+          userNotifications: { ...s.userNotifications, ...mergeMessages(extraUserNotifs, s.userNotifications) },
           shopCart: nextShopCart,
           cart: nextShopCart,
           homepageLayout: (isValidLayoutObj(mappedPubLayout) ? mappedPubLayout : null) || (isValidLayoutObj(s.homepageLayout) ? s.homepageLayout : null) || (isValidLayoutObj(mappedDraftLayout) ? mappedDraftLayout : null) || DEFAULT_HOMEPAGE_LAYOUT,
@@ -1658,16 +1671,14 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       fetchBackendState(true);
     },
     signOut: () => {
+      leavePush().catch(err => console.warn("Browser notifications could not be stopped:", err));
       endCustomerSession();
       setState(s => {
-        const next = scopeToViewer({ ...s, user: null, cart: [], shopCart: [] });
+        const next = scopeToViewer({ ...s, user: null, cart: [], shopCart: [], notifications: [] });
         save(next);
         return next;
       });
     },
-    markNotificationsRead: () => setState(s => ({ ...s, notifications: s.notifications.map(n => ({ ...n, unread: false })) })),
-    dismissNotification: (id) => setState(s => ({ ...s, notifications: s.notifications.filter(n => n.id !== id) })),
-
     /* ───── admin actions ───── */
     updateUser: async (id, patch) => {
       await saveCustomerProfile(id, patch as Partial<CustomerAccount>);
@@ -2660,26 +2671,6 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
         }).catch(err => console.error("Failed to sync updateShopCartBreakdown:", err));
-      }
-    },
-    restoreToShopCart: (item) => {
-      lastCartMutationRef.current = Date.now();
-      let nextShopCart: CartItem[] = [];
-      setState(s => {
-        const filtered = (s.shopCart || []).filter(c => !(c.productId === item.productId && c.selectedSize === item.selectedSize));
-        nextShopCart = [item, ...filtered];
-        const next = { ...s, shopCart: nextShopCart, cart: nextShopCart };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      if (state.user) {
-        syncUserCartToSupabase(state.user.id, nextShopCart).catch(err => console.error("Failed to sync restore to cart to Supabase:", err));
-        apiFetch(`/api/customers/${state.user.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cart: JSON.stringify(nextShopCart) })
-        }).catch(err => console.error("Failed to sync restoreToShopCart:", err));
       }
     }
   }), [state, isProductsLoading]);

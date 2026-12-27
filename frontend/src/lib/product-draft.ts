@@ -1,3 +1,4 @@
+export { isListed as isPublished } from "./bag";
 import type { Product } from "./data";
 import { getStockRow, parseUnits, sortSizes } from "./stock-table";
 
@@ -110,9 +111,6 @@ export function getDraftProblems(draft: ProductDraft): DraftProblems {
   ];
   return Object.fromEntries(found.filter(([, message]) => message)) as DraftProblems;
 }
-
-export const isPublished = (product: Pick<Product, "status" | "visibility">): boolean =>
-  (product.status ?? "PUBLISHED").toUpperCase() === "PUBLISHED" && (product.visibility ?? "VISIBLE").toUpperCase() !== "HIDDEN";
 
 /** The product to store. `isLive` decides whether shoppers see it. */
 export function finalizeDraft(draft: ProductDraft, isLive: boolean): Omit<Product, "id"> {

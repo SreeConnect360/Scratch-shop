@@ -10,7 +10,7 @@ export function ProductGrid({ products }: { products: Product[] }) {
   const wishlist = state.shopWishlist[state.user?.id || ""];
 
   return (
-    <ul className="grid grid-cols-2 items-start gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+    <ul className="grid grid-cols-3 items-start gap-x-2 gap-y-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-4 xl:grid-cols-5">
       <AnimatePresence mode="popLayout" initial={false}>
         {products.map((product) => (
           <motion.li

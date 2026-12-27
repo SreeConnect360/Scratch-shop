@@ -42,6 +42,7 @@ class FulfillmentTest extends ApiTestBase {
         admin = adminToken("owner" + sequence + "@example.com");
         customer = signUp("shopper" + sequence + "@example.com");
         product = "ship-p" + sequence;
+        jdbc.update("insert into admin_product_catalog (id, name, price) values (?, 'Shirt', '500')", product);
         jdbc.update("update customer_accounts set wallet_balance = 5000 where id = ?", customer.id());
         when(shiprocket.createOrder(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new ShiprocketService.Registration("SR" + sequence, "SH" + sequence));

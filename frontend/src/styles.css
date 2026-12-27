@@ -1169,6 +1169,12 @@ html {
   transform-origin: left;
   animation: hero-progress 5200ms linear forwards;
 }
+.hero-slide-in {
+  animation: hero-slide-in 0.7s ease-out;
+}
+@keyframes hero-slide-in {
+  from { opacity: 0; }
+}
 .hero-copy > * {
   animation: hero-copy 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -1187,7 +1193,7 @@ html {
   .group\/hero:hover .hero-progress { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-progress, .hero-zoom, .hero-copy > *, .skeleton { animation: none; }
+  .hero-progress, .hero-slide-in, .hero-zoom, .hero-copy > *, .skeleton { animation: none; }
 }
 
 
@@ -1225,4 +1231,27 @@ textarea:not([aria-invalid="true"]):focus {
   border-color: color-mix(in srgb, var(--foreground) 55%, transparent) !important;
   box-shadow: none !important;
   --tw-ring-shadow: 0 0 #0000;
+}
+
+/* ---------- Photos stay on the page: no saving, dragging or copying ---------- */
+img,
+video,
+canvas {
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+img,
+video,
+a:has(img) {
+  -webkit-touch-callout: none;
+}
+
+@media (max-width: 639px) {
+  .gold-btn.is-compact {
+    min-height: 36px;
+    padding: 0 1rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+  }
 }

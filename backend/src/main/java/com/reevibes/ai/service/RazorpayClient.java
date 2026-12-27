@@ -47,6 +47,16 @@ public class RazorpayClient {
         return headers;
     }
 
+    /** Opens a payment. Null when Razorpay cannot be reached or refuses. */
+    public Map<?, ?> createOrder(Map<String, Object> order) {
+        try {
+            return http.postForObject("https://api.razorpay.com/v1/orders", new HttpEntity<>(order, authHeaders()), Map.class);
+        } catch (RestClientException e) {
+            log.error("Razorpay could not create an order", e);
+            return null;
+        }
+    }
+
     public boolean signatureMatches(String orderId, String paymentId, String signature) {
         return Signatures.hmacMatches(keySecret, orderId + "|" + paymentId, signature);
     }

@@ -77,6 +77,10 @@ export function advanceRail(state: RailState, input: RailInput) {
 
   const viewWidth = (VIEW_HEIGHT * size.width) / size.height;
   const gap = railGap(count, viewWidth);
+  // The spacing changes when the scene first appears and when a phone is turned. The same garment stays in place.
+  const respacing = gap / controller.gap;
+  controller.targetOffset *= respacing;
+  controller.offset *= respacing;
   controller.viewWidth = viewWidth;
   controller.gap = gap;
   controller.offset = ease(controller.offset, controller.targetOffset, 9);

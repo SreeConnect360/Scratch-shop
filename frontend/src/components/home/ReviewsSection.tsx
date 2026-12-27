@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Star } from "@/components/icons";
 import type { Product } from "@/lib/data";
+import { CARD_WIDTHS, getSizedImage } from "@/lib/image-size";
 import { getProductSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "@/components/shop/SectionHeading";
@@ -44,8 +45,8 @@ function ReviewCard({ review, product, isWide = false }: { review: FeaturedRevie
   const stars = Math.min(MAX_STARS, Math.max(0, Math.round(Number(review.rating) || 0)));
   return (
     <figure className={cn(
-        "flex flex-col justify-between gap-5 rounded-3xl border border-border-subtle p-6",
-        isWide ? "sm:p-8" : "w-[82vw] max-w-[420px] shrink-0 snap-start sm:w-[400px]",
+        "flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle p-4 sm:gap-5 sm:rounded-3xl sm:p-6",
+        isWide ? "sm:p-8" : "w-[72vw] max-w-[420px] shrink-0 snap-start sm:w-[400px]",
       )}>
       <div className="space-y-3">
         <div role="img" aria-label={`${stars} out of ${MAX_STARS} stars`} className="flex gap-1 text-gold">
@@ -53,10 +54,10 @@ function ReviewCard({ review, product, isWide = false }: { review: FeaturedRevie
             <Star key={index} size={15} fill="currentColor" aria-hidden="true" />
           ))}
         </div>
-        <blockquote className={cn("line-clamp-4 text-balance font-serif leading-snug", isWide ? "text-2xl sm:text-3xl" : "text-lg")}>{review.comment}</blockquote>
+        <blockquote className={cn("line-clamp-4 text-balance font-serif leading-snug", isWide ? "text-lg sm:text-3xl" : "text-base sm:text-lg")}>{review.comment}</blockquote>
       </div>
-      <figcaption className="flex items-center gap-3 border-t border-border-subtle pt-4">
-        {product && <img src={product.image} alt="" loading="lazy" className="h-14 w-11 shrink-0 rounded-lg object-cover" />}
+      <figcaption className="flex items-center gap-3 border-t border-border-subtle pt-3">
+        {product && <img src={getSizedImage(product.image, CARD_WIDTHS[0])} alt="" loading="lazy" className="h-14 w-11 shrink-0 rounded-lg object-cover" />}
         <span className="min-w-0 text-sm">
           <span className="block font-semibold">{review.userName || "ReeVibes customer"}</span>
           {product && (

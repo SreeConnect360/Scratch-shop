@@ -186,7 +186,7 @@ function ShopForgotPasswordPage() {
             onClose={closeOtpModal}
           />
         )}
-        <form onSubmit={handleRequestResetClick} className="space-y-5">
+        <form method="post" onSubmit={handleRequestResetClick} className="space-y-5">
           <AuthField
             label="Email"
             icon={Mail}
@@ -211,7 +211,7 @@ function ShopForgotPasswordPage() {
 
   return (
     <AuthShell title="New password" intro={`Choose a new password for ${email}.`} back={back}>
-      <form onSubmit={handleResetSubmit} className="space-y-5">
+      <form method="post" onSubmit={handleResetSubmit} className="space-y-5">
         <div>
           <PasswordField
             label="New password"

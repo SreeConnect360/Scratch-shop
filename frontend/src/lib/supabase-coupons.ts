@@ -438,6 +438,13 @@ export function isProductEligibleForCoupon(product: any, coupon: SupabaseShopCou
   return typeMatches && brandMatches;
 }
 
+/** Rupees a coupon takes off an amount. OrderPricing.java does the same sum, so change both together. */
+export function getCouponDiscount(amount: number, coupon: Pick<SupabaseShopCoupon, "type" | "discount">): number {
+  if (coupon.type === "percentage") return Math.round((amount * Number(coupon.discount)) / 100);
+  if (coupon.type === "fixed") return Math.min(amount, Number(coupon.discount));
+  return 0; // Cashback does not reduce the price.
+}
+
 /**
  * Finds all active and valid coupons that apply to a specific product.
  */

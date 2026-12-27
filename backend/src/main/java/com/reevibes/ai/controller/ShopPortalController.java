@@ -9,6 +9,7 @@ import com.reevibes.ai.security.Signatures;
 import com.reevibes.ai.service.AccountService;
 import com.reevibes.ai.service.CheckoutService;
 import com.reevibes.ai.service.RazorpayClient;
+import com.reevibes.ai.service.ReturnRefundService;
 import com.reevibes.ai.service.SyncService;
 import com.reevibes.ai.service.WalletLedgerService;
 import org.springframework.http.HttpStatus;
@@ -700,37 +701,36 @@ public class ShopPortalController {
 
 
     @PostMapping({"/create-order", "/razorpay/orders", "/v1/orders"})
-    public ResponseEntity<Map<String, Object>> createRazorpayOrder(@RequestBody Map<String, Object> body) {
-        try {
-            int amount = safeParseInt(body.get("amount"));
-            if (amount < MIN_PAYMENT_PAISE) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "A payment amount is required.");
-            }
-            String currency = body.containsKey("currency") ? String.valueOf(body.get("currency")) : "INR";
-            String receipt = body.containsKey("receipt") ? String.valueOf(body.get("receipt")) : "rcpt_" + System.currentTimeMillis();
-
-            Map<String, Object> payload = new HashMap<>();
-            payload.put("amount", amount);
-            payload.put("currency", currency);
-            payload.put("receipt", receipt);
-            if (body.containsKey("notes")) {
-                payload.put("notes", body.get("notes"));
-            }
-
-            String url = "https://api.razorpay.com/v1/orders";
-            org.springframework.http.HttpEntity<Map<String, Object>> entity = new org.springframework.http.HttpEntity<>(payload, getRazorpayAuthHeaders());
-            ResponseEntity<Map> response = restTemplate.postForEntity(url, entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map<String, Object> resBody = new HashMap<>(response.getBody());
-                resBody.put("order_id", resBody.get("id"));
-                return ResponseEntity.ok(resBody);
-            }
-        } catch (org.springframework.web.client.RestClientException e) {
-            System.err.println("Razorpay API create order error: " + e.getMessage());
+    public ResponseEntity<Map<String, Object>> createRazorpayOrder(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody Map<String, Object> body) {
+        int amount = safeParseInt(body.get("amount"));
+        // Older app versions and open tabs send no items; their order is priced when it is placed.
+        if (body.get("itemsJson") != null) {
+            amount = checkoutService.onlineAmountDue(principal.userId(), textOf(body.get("itemsJson")),
+                            textOf(body.get("appliedCoupon")), rupeesOf(body.get("walletAmountUsed")),
+                            BigDecimal.valueOf(amount, 2))
+                    .movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
         }
-        // Never invent an order here: checkout must stop when the gateway cannot take the payment.
-        throw new ApiException(HttpStatus.BAD_GATEWAY, "The payment gateway is unavailable. Please try again.");
+        if (amount < MIN_PAYMENT_PAISE) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A payment amount is required.");
+        }
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("amount", amount);
+        payload.put("currency", body.containsKey("currency") ? String.valueOf(body.get("currency")) : "INR");
+        payload.put("receipt", body.containsKey("receipt") ? String.valueOf(body.get("receipt")) : "rcpt_" + System.currentTimeMillis());
+        if (body.containsKey("notes")) {
+            payload.put("notes", body.get("notes"));
+        }
+        Map<?, ?> created = razorpayClient.createOrder(payload);
+        if (created == null || created.get("id") == null) {
+            // Never invent an order here: checkout must stop when the gateway cannot take the payment.
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "The payment gateway is unavailable. Please try again.");
+        }
+        Map<String, Object> answer = new HashMap<>();
+        created.forEach((key, value) -> answer.put(String.valueOf(key), value));
+        answer.put("order_id", created.get("id"));
+        return ResponseEntity.ok(answer);
     }
 
     @GetMapping({"/razorpay/orders", "/v1/orders"})
@@ -924,7 +924,8 @@ public class ShopPortalController {
         created.setSelectedSize(request.getSelectedSize());
         created.setQty(request.getQty());
         created.setRefundMethod(request.getRefundMethod());
-        created.setRefundAmount(refund);
+        // The form asks for the full price, even when the order was only partially paid.
+        created.setRefundAmount(refund.min(ReturnRefundService.paidFor(order)));
         created.setStatus("Return Requested");
         ReturnRequest saved = returnRequestRepository.save(created);
         syncService.bumpVersion();

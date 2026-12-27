@@ -36,6 +36,12 @@ public class WalletLedgerService {
         return taken;
     }
 
+    public boolean covers(String userId, BigDecimal amount) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM public.customer_accounts WHERE id = ? AND wallet_balance >= ?)
+                """, Boolean.class, userId, amount));
+    }
+
     public void credit(String userId, BigDecimal amount) {
         jdbc.update("""
                 UPDATE public.customer_accounts

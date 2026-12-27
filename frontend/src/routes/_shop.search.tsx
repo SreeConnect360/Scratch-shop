@@ -125,7 +125,7 @@ function SearchResultsPage() {
         ) : (
           <>
             {mainProducts.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-1 gap-4 sm:gap-5">
+              <div className="grid grid-cols-3 md:grid-cols-1 gap-2 sm:gap-5">
                 {mainProducts.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -144,7 +144,7 @@ function SearchResultsPage() {
                 <div className="text-left border-t border-white/10 pt-8 pb-2">
                   <h2 className="font-serif text-xl sm:text-2xl">Also close to your search</h2>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-1 gap-4 sm:gap-6">
+                <div className="grid grid-cols-3 md:grid-cols-1 gap-2 sm:gap-6">
                   {relatedProducts.map((product) => (
                     <ProductCard
                       key={product.id}

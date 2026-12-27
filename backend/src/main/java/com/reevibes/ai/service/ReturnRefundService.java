@@ -224,11 +224,21 @@ public class ReturnRefundService {
         if (Set.of(ShipmentStatus.CANCELLED, ShipmentStatus.REFUNDED).contains(order.getStatus())) {
             throw conflict("Order " + order.getId() + " is already " + order.getStatus() + ".");
         }
-        if (wanted.add(given).compareTo(order.getTotal()) > 0) {
+        BigDecimal limit = paidFor(order);
+        if (wanted.add(given).compareTo(limit) > 0) {
             throw conflict("₹" + given.toPlainString() + " of this order is already refunded, so ₹"
-                    + wanted.toPlainString() + " more would exceed its total of ₹" + order.getTotal().toPlainString() + ".");
+                    + wanted.toPlainString() + " more would exceed the ₹" + limit.toPlainString() + " paid for it.");
         }
         return wanted;
+    }
+
+    /** Less than the total when an order was only partially paid. Cash and older orders record no parts. */
+    public static BigDecimal paidFor(ShopOrder order) {
+        if (order.getWalletAmountUsed() == null || order.getRazorpayAmountPaid() == null) {
+            return order.getTotal();
+        }
+        BigDecimal paid = order.getWalletAmountUsed().add(order.getRazorpayAmountPaid());
+        return paid.signum() > 0 ? paid.min(order.getTotal()) : order.getTotal();
     }
 
     private BigDecimal onlineShare(ReturnRequest request, ShopOrder order, BigDecimal due, boolean isRetry) {
@@ -240,7 +250,7 @@ public class ReturnRefundService {
                 .filter(other -> !other.getId().equals(request.getId()) && isRefundStarted(other))
                 .map(other -> amount(other.getRazorpayRefundAmount())).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal share = isRetry ? due
-                : due.multiply(paidOnline).divide(order.getTotal(), 2, RoundingMode.HALF_UP).min(due);
+                : due.multiply(paidOnline).divide(paidFor(order), 2, RoundingMode.HALF_UP).min(due);
         return share.min(paidOnline.subtract(alreadyBack).max(BigDecimal.ZERO));
     }
 

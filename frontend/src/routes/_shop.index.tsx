@@ -153,7 +153,7 @@ function ShopHome() {
   if (isProductsLoading && products.length === 0) return <HomeSkeleton />;
 
   return (
-    <div className="space-y-14 pb-14 md:space-y-20 md:pb-20">
+    <div className="space-y-8 pb-8 md:space-y-20 md:pb-20">
       {(layout.sectionOrder as string[]).map((id) => {
         if (layout[id]?.enabled === false) return null;
         const content = lines[id] ? lines[id]() : renderAddedSection(id);

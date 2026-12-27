@@ -1,11 +1,14 @@
+import { ImageGuard } from "@/components/shop/ImageGuard";
+import { ImageWarmup } from "@/components/shop/ImageWarmup";
 import { PageFade } from "@/components/motion/PageFade";
 import { createFileRoute, Link, Outlet, useNavigate, useLocation } from "@tanstack/react-router";
-import { useState, useEffect, useRef, createContext, useContext, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { NotificationBell } from "@/components/shop/NotificationBell";
 import { HeaderIconLink } from "@/components/shop/HeaderIconLink";
 import { rememberReturnPath } from "@/lib/return-path";
 import { getSizeStock } from "@/lib/size-stock";
 import { usePortal, useCartTotal, DEFAULT_HOMEPAGE_LAYOUT } from "@/lib/portal-state";
-import { Search, Heart, ShoppingBag, Bell, Sun, Moon, User, X, Minus, Plus, LogOut, LogIn } from "@/components/icons";
+import { Search, Heart, ShoppingBag, Sun, Moon, User, X, Minus, Plus, LogOut, LogIn } from "@/components/icons";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { toast } from "sonner";
 import AssistantLauncher from "@/components/ai-assistant/AssistantLauncher";
@@ -17,33 +20,9 @@ import { MobileMenu } from "@/components/public/MobileMenu";
 import { HELP_PAGES } from "@/components/shop/LegalPage";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { countCategories } from "@/lib/homepage-content";
+import { QuickAddContext } from "@/lib/quick-add-context";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
-
-/** Long enough to read the message and reach Undo. */
-const POPUP_MS = 4500;
-
-export interface QuickAddContextType {
-  openQuickAdd: (product: any) => void;
-}
-export const QuickAddContext = createContext<QuickAddContextType | null>(null);
-
-export function useQuickAdd() {
-  const ctx = useContext(QuickAddContext);
-  if (!ctx) throw new Error("useQuickAdd must be used inside QuickAddProvider");
-  return ctx;
-}
-
-export interface ShopNotificationContextType {
-  triggerPopup: (message: string, undo: () => void, undoMessage: string, redo: () => void, redoMessage: string) => void;
-}
-export const ShopNotificationContext = createContext<ShopNotificationContextType | null>(null);
-
-export function useShopNotification() {
-  const ctx = useContext(ShopNotificationContext);
-  if (!ctx) throw new Error("useShopNotification must be used inside ShopNotificationProvider");
-  return ctx;
-}
 
 export function LiveCountdown({ endsAt, onComplete }: { endsAt: string; onComplete?: () => void }) {
   const [timeLeft, setTimeLeft] = useState<string>("");
@@ -101,7 +80,7 @@ export const Route = createFileRoute("/_shop")({
 });
 
 function ShopLayout() {
-  const { state, addToShopCart, markNotificationsRead, dismissNotification, signOut } = usePortal();
+  const { state, addToShopCart, signOut } = usePortal();
 
   const { shopCount } = useCartTotal();
   const navigate = useNavigate();
@@ -161,68 +140,6 @@ function ShopLayout() {
     rememberReturnPath(window.location.pathname + window.location.search);
   }, [location.href]);
 
-  const [popup, setPopup] = useState<{
-    visible: boolean;
-    message: string;
-    undo: () => void;
-    undoMessage: string;
-    redo: () => void;
-    redoMessage: string;
-    isUndoState: boolean;
-  }>({
-    visible: false,
-    message: "",
-    undo: () => {},
-    undoMessage: "",
-    redo: () => {},
-    redoMessage: "",
-    isUndoState: false,
-  });
-
-  const popupTimerRef = useRef<any>(null);
-
-  const triggerPopup = (message: string, undo: () => void, undoMessage: string, redo: () => void, redoMessage: string) => {
-    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
-    setPopup({
-      visible: true,
-      message,
-      undo,
-      undoMessage,
-      redo,
-      redoMessage,
-      isUndoState: false,
-    });
-    popupTimerRef.current = setTimeout(() => {
-      setPopup(prev => ({ ...prev, visible: false }));
-    }, POPUP_MS);
-  };
-
-  const handleUndoClick = () => {
-    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
-    popup.undo();
-    setPopup(prev => ({
-      ...prev,
-      message: prev.undoMessage,
-      isUndoState: true,
-    }));
-    popupTimerRef.current = setTimeout(() => {
-      setPopup(prev => ({ ...prev, visible: false }));
-    }, POPUP_MS);
-  };
-
-  const handleRedoClick = () => {
-    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
-    popup.redo();
-    setPopup(prev => ({
-      ...prev,
-      message: prev.redoMessage,
-      isUndoState: false,
-    }));
-    popupTimerRef.current = setTimeout(() => {
-      setPopup(prev => ({ ...prev, visible: false }));
-    }, POPUP_MS);
-  };
-
   const openQuickAdd = (product: any) => {
     setQuickAddProduct(product);
   };
@@ -236,21 +153,10 @@ function ShopLayout() {
 
   // User notifications & wishlist count
   const user = state.user;
-  const userSpecificNotifs = user ? (state.userNotifications?.[user.id] || []) : [];
-  const allUserNotifs = [...userSpecificNotifs, ...(state.notifications || [])];
-  const unreadNotifCount = allUserNotifs.filter(n => n.unread).length;
-
-  const twoDaysMs = 2 * 24 * 3600 * 1000;
-  const visibleNotifications = allUserNotifs.filter(n => {
-    if (n.createdAt) {
-      return Date.now() - n.createdAt < twoDaysMs;
-    }
-    const lowerTime = (n.time || "").toLowerCase();
-    if (lowerTime.includes("3d") || lowerTime.includes("4d") || lowerTime.includes("5d") || lowerTime.includes("2 days") || lowerTime.includes("3 days")) {
-      return false;
-    }
-    return true;
-  });
+  const accountMessages = useMemo(
+    () => (user ? [...(state.userNotifications?.[user.id] || []), ...(state.notifications || [])] : []),
+    [user, state.userNotifications, state.notifications],
+  );
 
   // Retrieve dynamic homepage layout config
   const isPreview = typeof window !== "undefined" && window.location.search.includes("preview=true");
@@ -274,7 +180,6 @@ function ShopLayout() {
 
   return (
     <QuickAddContext.Provider value={{ openQuickAdd }}>
-      <ShopNotificationContext.Provider value={{ triggerPopup }}>
       <div className="shop-portal-layout min-h-screen bg-background text-foreground flex flex-col font-sans transition-colors duration-300">
         
         {/* 1. DYNAMIC ANNOUNCEMENT BAR */}
@@ -310,6 +215,8 @@ function ShopLayout() {
 
         {!isHomepage && <Particles />}
         {!isProductPage && <BottomNav bagCount={shopCount} onSearch={() => setSearchOpen(true)} />}
+        <ImageGuard />
+        <ImageWarmup />
         <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} products={products} />
 
         {/* Premium Full-Width Liquid Glass Header (flush top, left, right) */}
@@ -433,47 +340,7 @@ function ShopLayout() {
                 </div>
               )}
 
-              <div className="relative group py-2 hidden md:block" onMouseEnter={markNotificationsRead}>
-                <motion.button
-                  type="button"
-                  aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}
-                  className="icon-hover relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted"
-                >
-                  <Bell size={22} />
-                  {unreadNotifCount > 0 && (
-                    <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 bg-accent rounded-full animate-ping" />
-                  )}
-                </motion.button>
-
-                <div className="absolute right-0 top-full mt-1 w-80 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-5 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
-                  <div className="border-b border-black/10 dark:border-white/10 pb-3 mb-3">
-                    <h4 className="font-serif text-sm font-semibold text-foreground">Notifications</h4>
-                  </div>
-
-                  <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
-                    {visibleNotifications.length === 0 ? (
-                      <div className="text-[11px] text-muted-foreground text-center py-4">No recent notifications.</div>
-                    ) : (
-                      visibleNotifications.map((n) => (
-                        <div key={n.id} className="relative p-3 bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 rounded-2xl flex items-start gap-2.5 group">
-                          <div className="flex-1 min-w-0">
-                            <div className="text-xs font-semibold text-foreground leading-snug">{n.title}</div>
-                            <div className="text-[10px] text-muted-foreground mt-0.5 leading-normal">{n.body}</div>
-                            <div className="text-[8px] text-accent/70 mt-1 font-mono">{n.time}</div>
-                          </div>
-                          <button
-                            onClick={() => dismissNotification(n.id)}
-                            className="text-muted-foreground hover:text-rose-400 p-0.5 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
-                            title="Dismiss notification"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
+              {user && <NotificationBell key={user.id} userId={user.id} accountMessages={accountMessages} />}
 
               {/* theme toggle — morphing sun/moon */}
               <motion.button
@@ -518,15 +385,15 @@ function ShopLayout() {
         </div>
 
         {/* Main Outlet */}
-        <PageFade className="flex-1">
+        <PageFade className={cn("flex-1", !isHomepage && !isProductPage && "max-md:!pb-[calc(62px+env(safe-area-inset-bottom)+1.5rem)] md:pb-12")}>
           <Outlet />
         </PageFade>
 
-        {/* Luxury Footer (Full Width, Merged Left/Right/Bottom, Borderless) */}
-        {(!layout || layout.footer?.enabled !== false) ? (
-          <footer className="relative z-10 w-full pt-10 sm:pt-14 pb-20 sm:pb-12 bg-white/40 dark:bg-black/40 backdrop-blur-xl border-0 !border-none">
-            <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
-              <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.4fr_1fr_1fr_1.2fr] md:gap-10">
+        {/* Footer: homepage only */}
+        {!isHomepage ? null : layout.footer?.enabled !== false ? (
+          <footer className="relative z-10 w-full pt-8 sm:pt-14 pb-[calc(62px+env(safe-area-inset-bottom)+1.25rem)] md:pb-12 bg-white/40 dark:bg-black/40 backdrop-blur-xl border-0 !border-none">
+            <div className="max-w-7xl mx-auto px-4 sm:px-10 lg:px-16">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-[1.4fr_1fr_1fr_1.2fr] md:gap-10">
                 <div className="col-span-2 space-y-3 md:col-span-1">
                   <Link to="/" className="inline-block transition-opacity hover:opacity-90">
                     <BrandLogo className="h-10 sm:h-12 w-auto max-w-[180px] sm:max-w-[220px] object-contain" />
@@ -558,7 +425,7 @@ function ShopLayout() {
                   {layout?.footer?.address && <div className="not-mono text-xs mt-2">{layout.footer.address}</div>}
                 </div>
               </div>
-              <div className="border-t border-white/10 mt-10 pt-6 text-center text-[10px] text-muted-foreground">
+              <div className="border-t border-white/10 mt-6 pt-4 md:mt-10 md:pt-6 text-center text-[10px] text-muted-foreground">
                 © {new Date().getFullYear()} ReeVibes. All rights reserved.
               </div>
             </div>
@@ -619,34 +486,8 @@ function ShopLayout() {
         </div>
       )}
 
-      {/* Floating Bottom Popup */}
-      {popup.visible && (
-        <div role="status" className={cn("fixed bottom-24 left-1/2 w-max max-w-[92vw] -translate-x-1/2 z-[95] animate-in slide-in-from-bottom-5 fade-in duration-300", !isProductPage && "md:bottom-10")}>
-          <div className="border border-white/20 bg-obsidian text-white px-6 py-3 rounded-full flex items-center gap-4 shadow-2xl">
-            <span className="text-xs font-semibold">{popup.message}</span>
-            <div className="h-4 w-px bg-white/20" />
-            {popup.isUndoState ? (
-              <button
-                onClick={handleRedoClick}
-                className="text-xs font-bold text-accent hover:text-white uppercase tracking-wider transition-colors cursor-pointer bg-transparent border-none p-0 outline-none"
-              >
-                Redo
-              </button>
-            ) : (
-              <button
-                onClick={handleUndoClick}
-                className="text-xs font-bold text-accent hover:text-white uppercase tracking-wider transition-colors cursor-pointer bg-transparent border-none p-0 outline-none"
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
       {(!layout || layout.chatbot?.enabled !== false) && <AssistantLauncher isRaised={isProductPage} />}
       
-      </ShopNotificationContext.Provider>
     </QuickAddContext.Provider>
   );
 }
@@ -668,8 +509,6 @@ function QuickAddModal({
   onClose: () => void;
   addToShopCart: any;
 }) {
-  const { removeFromShopCart } = usePortal();
-  const { triggerPopup } = useShopNotification();
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
   const [qty, setQty] = useState<number>(1);
 
@@ -700,13 +539,6 @@ function QuickAddModal({
       qty
     };
     addToShopCart(item);
-    triggerPopup(
-      `${product.name} (${selectedSize} x ${qty}) added to bag`,
-      () => removeFromShopCart(product.id, selectedSize),
-      `${product.name} (${selectedSize}) removed from bag`,
-      () => addToShopCart(item),
-      `${product.name} (${selectedSize}) added to bag`
-    );
     onClose();
   };
 

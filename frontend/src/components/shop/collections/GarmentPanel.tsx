@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePortal } from "@/lib/portal-state";
 import { cn } from "@/lib/utils";
-import { useShopNotification } from "@/routes/_shop";
+import { useBriefFlag } from "@/hooks/use-brief-flag";
 import type { RailProduct } from "./rail-products";
 
 export type GarmentSide = "front" | "reverse";
@@ -33,8 +33,8 @@ export function GarmentPanel({
   onStep,
   onClose,
 }: GarmentPanelProps) {
-  const { state, addToShopCart, removeFromShopCart, toggleShopWishlist } = usePortal();
-  const { triggerPopup } = useShopNotification();
+  const { state, addToShopCart, toggleShopWishlist } = usePortal();
+  const [justAdded, showAdded] = useBriefFlag();
   const navigate = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
@@ -66,13 +66,7 @@ export function GarmentPanel({
     // Signed-out shoppers get the shared "please sign in" message from here.
     addToShopCart(item);
     if (!userId) return null;
-    triggerPopup(
-      `${product.name} (${selectedSize}) added to bag!`,
-      () => removeFromShopCart(product.id, selectedSize),
-      `${product.name} (${selectedSize}) removed from bag.`,
-      () => addToShopCart(item),
-      `${product.name} (${selectedSize}) added to bag!`,
-    );
+    showAdded();
     return selectedSize;
   };
 
@@ -87,17 +81,7 @@ export function GarmentPanel({
       toast.error("Please login to manage your wishlist.");
       return;
     }
-    const toggle = () => toggleShopWishlist(userId, product.id);
-    const added = `${product.name} added to wishlist!`;
-    const removed = `${product.name} removed from wishlist.`;
-    toggle();
-    triggerPopup(
-      isFavorite ? removed : added,
-      toggle,
-      isFavorite ? added : removed,
-      toggle,
-      isFavorite ? removed : added,
-    );
+    toggleShopWishlist(userId, product.id);
   };
 
   return (
@@ -226,7 +210,7 @@ export function GarmentPanel({
             onClick={addSelected}
             className="h-12 flex-1 rounded-full bg-foreground text-sm font-semibold text-background transition-colors duration-200 hover:bg-accent hover:text-accent-foreground active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
           >
-            {soldOut ? "Sold out" : "Add to cart"}
+            {soldOut ? "Sold out" : justAdded ? "Added to bag" : "Add to bag"}
           </button>
         ) : (
           <Link

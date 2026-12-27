@@ -43,3 +43,48 @@ export function railY(x: number): number {
 export function spreadShift(index: number, open: readonly number[]): number {
   return open.reduce((sum, amount, i) => sum + amount * SPREAD * Math.sign(index - i), 0);
 }
+
+/** Half the width of a garment facing you, and of one hanging side-on. */
+const FACING_HALF_WIDTH = 0.74;
+const SIDE_HALF_WIDTH = 0.3;
+/** Height of the cloth, from hook to hem, around the middle of the view. */
+const CLOTH_TOP = 1.34;
+const CLOTH_BOTTOM = -0.98;
+
+/** On phones the rail travels until the first and the last garment have each reached the middle. */
+export function centringLimit(count: number, gap: number): number {
+  return ((count - 1) / 2) * gap;
+}
+
+/** The garment nearest the middle of the view. */
+export function centredIndex(offset: number, count: number, gap: number): number {
+  return clamp(Math.round((count - 1) / 2 - offset / gap), 0, count - 1);
+}
+
+/** Where the rail rests with this garment in the middle. */
+export function centringOffset(index: number, count: number, gap: number): number {
+  return -slotX(index, count, gap);
+}
+
+interface RailTap {
+  x: number;
+  y: number;
+  offset: number;
+  count: number;
+  gap: number;
+  /** The garment facing you, if one is. */
+  facing: number | null;
+}
+
+/** The garment whose cloth is under the finger, or null for the empty space around it. */
+export function garmentUnder({ x, y, offset, count, gap, facing }: RailTap): number | null {
+  if (y > CLOTH_TOP || y < CLOTH_BOTTOM) return null;
+  const distanceTo = (index: number) =>
+    Math.abs(x - offset - slotX(index, count, gap) - (facing === null ? 0 : SPREAD * Math.sign(index - facing)));
+  if (facing !== null && distanceTo(facing) <= FACING_HALF_WIDTH) return facing;
+  const nearest = Array.from({ length: count }, (_, index) => index).reduce(
+    (best, index) => (distanceTo(index) < distanceTo(best) ? index : best),
+    0,
+  );
+  return distanceTo(nearest) <= SIDE_HALF_WIDTH ? nearest : null;
+}

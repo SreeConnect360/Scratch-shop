@@ -79,7 +79,7 @@ function ShopWishlistPage() {
         </div>
       </div>
 
-      <ul className="grid grid-cols-2 items-start gap-3 sm:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+      <ul className="grid grid-cols-3 items-start gap-2 sm:gap-4 md:gap-6 lg:grid-cols-4">
         <AnimatePresence mode="popLayout">
           {wishlistItems.map((product, index) => (
             <motion.li

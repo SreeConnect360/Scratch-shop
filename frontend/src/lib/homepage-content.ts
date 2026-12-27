@@ -1,5 +1,6 @@
 import type { Product } from "./data";
 import { toShopPath } from "./shop-links";
+import { listGroups } from "./product-groups";
 import { findCollection } from "./slug";
 import { getSizeStock } from "./size-stock";
 
@@ -79,12 +80,7 @@ export interface CategoryCount {
 }
 
 /** Product categories with something in them, biggest first. */
-export function countCategories(products: readonly Product[]): CategoryCount[] {
-  const names = products.map((product) => (product.category || "").trim()).filter(Boolean);
-  return [...new Set(names)]
-    .map((name) => ({ name, count: names.filter((other) => other === name).length }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-}
+export const countCategories = (products: readonly Product[]): CategoryCount[] => listGroups(products);
 
 /** The collection an admin-entered link opens, if it opens one. */
 export function getLinkedCollection<T extends { id: string; name?: string; hidden?: boolean }>(

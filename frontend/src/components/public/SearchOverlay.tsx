@@ -1,3 +1,4 @@
+import { CARD_WIDTHS, getSizedImage } from "@/lib/image-size";
 import { searchPagePath } from "@/lib/clean-urls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -109,7 +110,7 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
                       className="group flex w-full items-center gap-4 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-gold/10"
                     >
                       <img
-                        src={p.image}
+                        src={getSizedImage(p.image, CARD_WIDTHS[0])}
                         alt=""
                         className="h-[52px] w-[42px] rounded-lg object-cover"
                       />

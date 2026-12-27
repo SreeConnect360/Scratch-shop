@@ -1,4 +1,5 @@
 import { supabaseSessionHeader } from "./auth-session";
+import { readBag } from "./bag";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
 
 export interface CustomerAccount {
@@ -60,7 +61,7 @@ export function mapSupabaseRowToCustomerAccount(row: any): CustomerAccount {
   const email = row.email || "";
   const id = row.id || `USR-${Math.floor(100000 + Math.random() * 900000)}`;
 
-  let parsedCart = safeParseJson<any[]>(row.cart, []);
+  const parsedCart = readBag(safeParseJson<unknown>(row.cart, []));
   let parsedWishlist = safeParseJson<string[]>(row.wishlist, []);
   let parsedAddresses = safeParseJson<any[]>(row.addresses, []);
   let parsedOrders = safeParseJson<any[]>(row.orders, []);
@@ -90,7 +91,7 @@ export function mapSupabaseRowToCustomerAccount(row: any): CustomerAccount {
     country: row.country || "India",
     avatar: row.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(firstName + " " + lastName || email)}`,
     walletBalance: Number(row.wallet_balance) || 0,
-    cart: Array.isArray(parsedCart) ? parsedCart : [],
+    cart: parsedCart,
     wishlist: Array.isArray(parsedWishlist) ? parsedWishlist : [],
     addresses: Array.isArray(parsedAddresses) ? parsedAddresses : [],
     orders: Array.isArray(parsedOrders) ? parsedOrders : [],

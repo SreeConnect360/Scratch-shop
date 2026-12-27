@@ -5,7 +5,7 @@ import { useInBrowser } from "@/hooks/use-in-browser";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutGrid, Users, Menu, X, ShoppingBag, Truck,
-  RefreshCw, Ticket, Star, Layers, CreditCard, Palette, Boxes, ArrowUpRight
+  RefreshCw, Ticket, Star, Layers, CreditCard, Palette, Boxes, ArrowUpRight, Bell
 } from "lucide-react";
 import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ShopAdminPortal } from "./ShopAdminPortal";
@@ -21,6 +21,7 @@ const SHOP_NAV = [
   { to: "/admin", search: { tab: "gateways" }, label: "Payments", icon: CreditCard },
   { to: "/admin", search: { tab: "customers" }, label: "Customers", icon: Users },
   { to: "/admin", search: { tab: "coupons" }, label: "Coupons", icon: Ticket },
+  { to: "/admin", search: { tab: "notifications" }, label: "Notifications", icon: Bell },
   { to: "/admin", search: { tab: "reviews" }, label: "Reviews", icon: Star },
 ] as const;
 
@@ -114,7 +115,7 @@ export function AdminLayout() {
             <h2 className="font-serif text-3xl mt-3 text-foreground">Sign In</h2>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-6">
+          <form method="post" onSubmit={handleLogin} className="space-y-6">
             {error && (
               <motion.div 
                 initial={{ opacity: 0, height: 0 }}

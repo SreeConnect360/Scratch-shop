@@ -1,10 +1,8 @@
-import { getSizedImage } from "@/lib/image-size";
+import { CLOTH_WIDTH, getSizedImage } from "@/lib/image-size";
 import type { RailProduct } from "./rail-products";
 
 const PHOTO_WIDTH = 768;
 const PHOTO_HEIGHT = 1024;
-/** Sharp enough for an opened garment, and far smaller than the original upload. */
-const DOWNLOAD_WIDTH = 768;
 const SAMPLE_SIZE = 48;
 const TAG_WIDTH = 160;
 const TAG_HEIGHT = 224;
@@ -34,7 +32,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.decoding = "async";
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error(`Could not load product photo ${src}`));
-    image.src = getSizedImage(src, DOWNLOAD_WIDTH);
+    image.src = getSizedImage(src, CLOTH_WIDTH);
   });
 }
 

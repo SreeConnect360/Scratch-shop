@@ -5,6 +5,9 @@ import { easings } from "@/lib/motion";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { arrangeProducts, SORT_OPTIONS, type SortId } from "@/lib/product-sort";
+import { isListed } from "@/lib/bag";
+import { getGroupName, isForGender, isInGroup, listGroups } from "@/lib/product-groups";
+import { isSoldOut } from "@/lib/size-stock";
 import { usePortal } from "@/lib/portal-state";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { ChevronDown, Crown, Search, X } from "@/components/icons";
@@ -193,11 +196,7 @@ function CategoriesPage() {
   }, [searchParams.q]);
 
   const products = useMemo(() => {
-    return ((state.products || []) as any[]).filter((p: any) => {
-      const st = String(p.status || "PUBLISHED").toUpperCase();
-      const vis = String(p.visibility || "VISIBLE").toUpperCase();
-      return st !== "DELETED" && st !== "DRAFT" && vis !== "HIDDEN";
-    });
+    return ((state.products || []) as any[]).filter(isListed);
   }, [state.products]);
 
   const parsedFilters = useMemo(() => parseStyleQuery(searchParams.q || ""), [searchParams.q]);
@@ -251,30 +250,18 @@ function CategoriesPage() {
     return counts;
   }, [state.orders, state.productPurchases]);
 
-  // Available unique categories extracted dynamically from Supabase products + baseline catalog
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>();
-    ["All", "Tops", "Shirts", "T-Shirts", "Bottoms", "Dresses", "Hoodies", "Cargos", "Accessories"].forEach(c => set.add(c));
-    products.forEach((p: any) => {
-      if (p.category && typeof p.category === "string" && p.category.trim()) {
-        const catName = p.category.trim();
-        const formatted = catName.charAt(0).toUpperCase() + catName.slice(1);
-        set.add(formatted);
-      }
-      if (Array.isArray(p.categoriesList)) {
-        p.categoriesList.forEach((c: string) => {
-          if (c && typeof c === "string" && c.trim()) {
-            const formatted = c.trim().charAt(0).toUpperCase() + c.trim().slice(1);
-            set.add(formatted);
-          }
-        });
-      }
-    });
-    return Array.from(set);
-  }, [products]);
+  // Only groups that have something in them for the chosen gender.
+  const availableCategories = useMemo(
+    () => listGroups(products.filter((product: any) => isForGender(product, genderFilter))).map(({ name }) => name),
+    [products, genderFilter],
+  );
+  const genders = useMemo(
+    () => ["Women", "Men"].filter((gender) => products.some((product: any) => product.gender === gender)),
+    [products],
+  );
 
   const categoryFilter = searchParams.category
-    ? (availableCategories.find((name) => slugify(name) === slugify(searchParams.category!)) ?? searchParams.category)
+    ? getGroupName(searchParams.category.replace(/-/g, " "))
     : parsedFilters.category || "All";
 
   const parsePrice = useCallback((priceStr: string): number => {
@@ -290,29 +277,13 @@ function CategoriesPage() {
       }
 
       // 2. Gender filtering
-      if (genderFilter !== "All") {
-        if (p.gender !== genderFilter && p.gender !== "Unisex") {
-          return false;
-        }
-      }
+      if (!isForGender(p, genderFilter)) return false;
 
-      // 3. Category filtering (Robust support for category string and categories array)
-      if (categoriesFilter.length > 0) {
-        const matchesCategory = categoriesFilter.some(cat => {
-          const catLower = cat.toLowerCase();
-          const pCatLower = (p.category || "").toLowerCase();
-          const pTypeLower = (p.type || "").toLowerCase();
-          const pList = Array.isArray(p.categoriesList) ? p.categoriesList.map((c: string) => c.toLowerCase()) : [];
-          return pCatLower.includes(catLower) || catLower.includes(pCatLower) || pTypeLower.includes(catLower) || pList.includes(catLower);
-        });
-        if (!matchesCategory) return false;
-      } else if (categoryFilter !== "All") {
-        const targetCatLower = categoryFilter.toLowerCase();
-        const pCatLower = (p.category || "").toLowerCase();
-        const pTypeLower = (p.type || "").toLowerCase();
-        const pList = Array.isArray(p.categoriesList) ? p.categoriesList.map((c: string) => c.toLowerCase()) : [];
-        const matches = pCatLower === targetCatLower || pCatLower.includes(targetCatLower) || targetCatLower.includes(pCatLower) || pTypeLower === targetCatLower || pList.includes(targetCatLower);
-        if (!matches) return false;
+      // 3. Category filtering
+      if (categoriesFilter.length > 0 && !searchParams.category) {
+        if (!categoriesFilter.some((category) => isInGroup(p, category))) return false;
+      } else if (categoryFilter !== "All" && !isInGroup(p, categoryFilter)) {
+        return false;
       }
 
       // 4. Size filtering
@@ -452,6 +423,7 @@ function CategoriesPage() {
 
   const [sort, setSort] = useState<SortId>("featured");
   const [isInStockOnly, setIsInStockOnly] = useState(false);
+  const hasSoldOut = isInStockOnly || filteredProducts.some(isSoldOut);
   const visibleProducts = useMemo(
     () => arrangeProducts(filteredProducts, sort, isInStockOnly),
     [filteredProducts, sort, isInStockOnly],
@@ -551,15 +523,7 @@ function CategoriesPage() {
       return;
     }
     if (filterType === "gender") {
-      navigate({
-        to: "/categories",
-        search: (prev: any) => {
-          const next = { ...prev };
-          delete next.gender;
-          return next;
-        },
-      });
-      return;
+      newQ = newQ.replace(/\b(men|man|gentlemen|boy|male|women|woman|lady|ladies|girl|female|unisex)(['’]?s)?\b/gi, "").trim();
     }
     if (filterType === "tag") {
       navigate({
@@ -620,19 +584,20 @@ function CategoriesPage() {
 
   // Active filter tags array
   const activeChips: { label: string; type: string }[] = [];
-  if (genderFilter !== "All") activeChips.push({ label: `Gender: ${genderFilter}`, type: "gender" });
-  if (categoryFilter !== "All") activeChips.push({ label: `Category: ${categoryFilter}`, type: "category" });
-  if (sizeFilter) activeChips.push({ label: `Size: ${sizeFilter}`, type: "size" });
-  if (colorFilter) activeChips.push({ label: `Color: ${colorFilter}`, type: "color" });
-  if (priceLimitFilter !== null) activeChips.push({ label: `Price: Under ₹${priceLimitFilter.toLocaleString()}`, type: "priceLimit" });
-  if (tagFilter) activeChips.push({ label: `Tag: ${tagFilter}`, type: "tag" });
-  if (brandFilter) activeChips.push({ label: `Brand: ${brandFilter}`, type: "brand" });
+  // Gender and category have their own buttons below; they are listed here only when they come from typed words.
+  if (genderFilter !== "All" && !searchParams.gender) activeChips.push({ label: genderFilter, type: "gender" });
+  if (categoryFilter !== "All" && !searchParams.category) activeChips.push({ label: categoriesFilter.join(", "), type: "category" });
+  if (sizeFilter) activeChips.push({ label: `Size ${sizeFilter}`, type: "size" });
+  if (colorFilter) activeChips.push({ label: colorFilter, type: "color" });
+  if (priceLimitFilter !== null) activeChips.push({ label: `Under ₹${priceLimitFilter.toLocaleString()}`, type: "priceLimit" });
+  if (tagFilter) activeChips.push({ label: tagFilter, type: "tag" });
+  if (brandFilter) activeChips.push({ label: brandFilter, type: "brand" });
   if (searchParams.bucketId) {
-    activeChips.push({ label: `Collection: ${activeBucket ? activeBucket.name : "Custom Edit"}`, type: "bucketId" });
+    activeChips.push({ label: activeBucket?.name ?? "Collection", type: "bucketId" });
   }
 
   return (
-    <div className="space-y-8 pb-16 public-layout">
+    <div className="space-y-3 pb-16 sm:space-y-8 public-layout">
       {showCollectionsGrid && unhiddenBuckets.length > 0 ? (
         <CollectionsShowroom
           collections={unhiddenBuckets}
@@ -704,7 +669,7 @@ function CategoriesPage() {
           {/* Horizontal Category Navigation Bar */}
           <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-white/10">
             <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-1 max-w-full">
-              {availableCategories.map((cat) => {
+              {["All", ...availableCategories].map((cat) => {
                 const isSelected = (cat === "All" && categoryFilter === "All") || (categoryFilter.toLowerCase() === cat.toLowerCase());
                 return (
                   <button
@@ -735,10 +700,10 @@ function CategoriesPage() {
               })}
             </div>
 
-            <div className="flex w-full flex-wrap items-center gap-3">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
               {/* Gender Filters */}
-              <div className="flex items-center gap-1 bg-white/5 border border-white/10 p-1 rounded-full text-[10px] uppercase font-bold tracking-wider">
-                {["All", "Women", "Men", "Unisex"].map((g) => {
+              {genders.length > 1 && <div className="flex items-center gap-1 bg-white/5 border border-white/10 p-1 rounded-full text-[10px] uppercase font-bold tracking-wider">
+                {["All", ...genders].map((g) => {
                   const isSelected = genderFilter === g;
                   return (
                     <button
@@ -767,9 +732,9 @@ function CategoriesPage() {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
 
-              <button
+              {hasSoldOut && <button
                 type="button"
                 aria-pressed={isInStockOnly}
                 onClick={() => setIsInStockOnly((current) => !current)}
@@ -781,9 +746,9 @@ function CategoriesPage() {
                 )}
               >
                 In stock only
-              </button>
+              </button>}
 
-              <label className="relative flex min-h-10 items-center rounded-full border border-white/10 text-xs font-semibold sm:ml-auto">
+              <label className="relative flex min-h-10 items-center rounded-full border border-white/10 text-xs font-semibold ml-auto">
                 <span className="sr-only">Sort pieces</span>
                 <select
                   value={sort}
@@ -799,7 +764,7 @@ function CategoriesPage() {
                 <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" />
               </label>
 
-              <span aria-live="polite" className="text-xs text-muted-foreground [font-variant-numeric:tabular-nums]">
+              <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums max-sm:w-full">
                 {visibleProducts.length} {visibleProducts.length === 1 ? "piece" : "pieces"}
               </span>
             </div>
@@ -815,7 +780,7 @@ function CategoriesPage() {
           </p>
         )
       ) : (
-        <div className="space-y-12 px-4 py-6 sm:px-6 lg:px-16">
+        <div className="space-y-12 px-4 py-2 sm:px-6 sm:py-6 lg:px-16">
           {isProductsLoading && state.products.length === 0 ? (
             <ProductGridSkeleton />
           ) : visibleProducts.length === 0 ? (

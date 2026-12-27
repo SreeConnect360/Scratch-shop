@@ -10,6 +10,7 @@ import { BucketsPanel } from "@/components/admin/buckets/BucketsPanel";
 import { HomepagePanel } from "@/components/admin/homepage/HomepagePanel";
 import { ProductsPanel } from "@/components/admin/products/ProductsPanel";
 import { CouponsPanel } from "@/components/admin/coupons/CouponsPanel";
+import { NotificationsPanel } from "@/components/admin/notifications/NotificationsPanel";
 import { ReviewsPanel } from "@/components/admin/reviews/ReviewsPanel";
 import { StockTable } from "@/components/admin/stock/StockTable";
 import { CustomersPanel } from "@/components/admin/customers/CustomersPanel";
@@ -124,6 +125,10 @@ export function ShopAdminPortal({ tab, show }: { tab: string; show?: string }) {
 
       {tab === "overview" && (
         <OverviewPanel attention={attentionItems} orders={ordersList} returns={returnsList} customers={customersList} products={productsList} onRefresh={reloadShop} />
+      )}
+
+      {tab === "notifications" && (
+        <NotificationsPanel products={productsList} coupons={state.coupons || []} buckets={state.buckets || []} customers={customersList} />
       )}
 
       {/* Buckets Tab */}

@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePortal } from "@/lib/portal-state";
-import { useShopNotification } from "./_shop";
+import { useBriefFlag } from "@/hooks/use-brief-flag";
 import { useTheme } from "@/hooks/use-theme";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -25,8 +25,6 @@ import {
   Wallet,
   ShoppingCart,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Lock,
   Copy,
   Mail,
@@ -34,7 +32,7 @@ import {
   Ticket,
   Clock
 } from "@/components/icons";
-import { easings } from "@/lib/motion";
+import { ProductGallery } from "@/components/shop/ProductGallery";
 import { ProductRow } from "@/components/shop/ProductRow";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { getProductRating } from "@/lib/product-rating";
@@ -153,8 +151,8 @@ function getProductDisplaySections(product: any): ProductSection[] {
 
 function ProductDetail() {
   const productId = Route.useParams().productId;
-  const { state, isProductsLoading, toggleShopWishlist, addToShopCart, removeFromShopCart, recordProductView, addReview } = usePortal();
-  const { triggerPopup } = useShopNotification();
+  const { state, isProductsLoading, toggleShopWishlist, addToShopCart, recordProductView, addReview } = usePortal();
+  const [justAdded, showAdded] = useBriefFlag();
   const { theme } = useTheme();
   const navigate = useNavigate();
 
@@ -254,10 +252,6 @@ function ProductDetail() {
       : [];
   }, [product]);
 
-  const [activeMediaIdx, setActiveMediaIdx] = useState(0);
-  const [viewerOpen, setViewerOpen] = useState(false);
-  const [isZoomed, setIsZoomed] = useState(false);
-  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
   const [couponsExpanded, setCouponsExpanded] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
@@ -558,13 +552,7 @@ function ProductDetail() {
         }
       }
       addToShopCart(item);
-      triggerPopup(
-        `${product.name} (Bulk: ${totalQty} units) added to bag!`,
-        () => removeFromShopCart(product.id, sizeLabel),
-        `${product.name} removed from bag.`,
-        () => addToShopCart(item),
-        `${product.name} added to bag!`
-      );
+      showAdded();
       return;
     }
 
@@ -588,13 +576,7 @@ function ProductDetail() {
       }
     }
     addToShopCart(item);
-    triggerPopup(
-      `${product.name} (${selectedSize}) added to bag!`,
-      () => removeFromShopCart(product.id, selectedSize),
-      `${product.name} (${selectedSize}) removed from bag.`,
-      () => addToShopCart(item),
-      `${product.name} (${selectedSize}) added to bag!`
-    );
+    showAdded();
   };
 
   const handleBuyNow = () => {
@@ -696,144 +678,15 @@ function ProductDetail() {
   return (
     <div className={cn("min-h-screen pb-28 pt-2 sm:pt-6 transition-colors duration-300", isDark ? "bg-[#0A0A0A] text-white" : "bg-[#F9FAFB] text-slate-900")}>
       
-      {/* ─── FULL SCREEN IMAGE LIGHTBOX VIEWER ──────────────────────────────── */}
-      <AnimatePresence>
-        {viewerOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-between p-4 sm:p-6 select-none"
-          >
-            {/* Top Toolbar */}
-            <div className="w-full flex items-center justify-between z-10 text-white">
-              <div className="flex items-center gap-3">
-                <span className="text-xs uppercase tracking-widest font-semibold text-accent">
-                  {activeMediaIdx + 1} / {mediaGallery.length}
-                </span>
-                <span className="text-[11px] text-white/60 hidden sm:inline-block">
-                  {isZoomed ? "Click image to zoom out • Hover across image to pan" : "Click image to zoom in"}
-                </span>
-              </div>
-              <button
-                onClick={() => {
-                  setViewerOpen(false);
-                  setIsZoomed(false);
-                  setZoomOrigin({ x: 50, y: 50 });
-                }}
-                className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all backdrop-blur-md cursor-pointer"
-                title="Close"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-
-            {/* Main Fullscreen Image with Click-to-Zoom at Point & Mouse Hover Direction Pan */}
-            <div className="relative w-full flex-1 flex items-center justify-center overflow-hidden my-3">
-              <div
-                className={cn(
-                  "relative max-h-[82vh] max-w-full overflow-hidden rounded-xl transition-all duration-200",
-                  isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
-                )}
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  if (!isZoomed) {
-                    const clickX = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                    const clickY = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                    setZoomOrigin({ x: clickX, y: clickY });
-                    setIsZoomed(true);
-                  } else {
-                    setIsZoomed(false);
-                  }
-                }}
-                onMouseMove={(e) => {
-                  if (!isZoomed) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-                  const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-                  setZoomOrigin({ x, y });
-                }}
-              >
-                <img
-                  key={activeMediaIdx}
-                  src={mediaGallery[activeMediaIdx]}
-                  alt={product.name}
-                  style={{
-                    transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                    transform: isZoomed ? "scale(2.6)" : "scale(1)",
-                    transition: isZoomed
-                      ? "transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform-origin 0.08s ease-out"
-                      : "transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform-origin 0.35s ease-out"
-                  }}
-                  className="max-h-[82vh] max-w-full object-contain rounded-xl select-none pointer-events-none"
-                  draggable={false}
-                />
-              </div>
-
-              {/* Lightbox Navigation Arrows (Only if mediaGallery.length > 1) */}
-              {mediaGallery.length > 1 && !isZoomed && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveMediaIdx((prev) => (prev - 1 + mediaGallery.length) % mediaGallery.length);
-                      setIsZoomed(false);
-                      setZoomOrigin({ x: 50, y: 50 });
-                    }}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 transition-all cursor-pointer z-20 shadow-xl"
-                    title="Previous Image"
-                  >
-                    <ChevronLeft className="w-6 h-6" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveMediaIdx((prev) => (prev + 1) % mediaGallery.length);
-                      setIsZoomed(false);
-                      setZoomOrigin({ x: 50, y: 50 });
-                    }}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 transition-all cursor-pointer z-20 shadow-xl"
-                    title="Next Image"
-                  >
-                    <ChevronRight className="w-6 h-6" />
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Thumbnails Row in Lightbox */}
-            {mediaGallery.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-2 z-10 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                {mediaGallery.map((img: string, idx: number) => (
-                  <button
-                    key={idx}
-                    onClick={() => {
-                      setActiveMediaIdx(idx);
-                      setIsZoomed(false);
-                      setZoomOrigin({ x: 50, y: 50 });
-                    }}
-                    className={cn(
-                      "w-12 h-16 rounded-md overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
-                      activeMediaIdx === idx ? "border-accent scale-105" : "border-white/20 opacity-60 hover:opacity-100"
-                    )}
-                  >
-                    <img src={img} className="w-full h-full object-cover" alt="" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-12">
         <div className="grid lg:grid-cols-12 gap-6 lg:gap-12 items-start">
           
           {/* ─── LEFT: HERO IMAGE GALLERY (MOBILE & DESKTOP) ────────────────── */}
           <div className="lg:col-span-6 relative w-full lg:sticky lg:top-24 lg:self-start">
             
+            <ProductGallery key={product.id} photos={mediaGallery} name={product.name}>
             {/* Top Overlay Buttons (Back, Share) */}
-            <div className={cn("absolute top-3 left-3 right-3 z-20 flex items-start justify-between pointer-events-none", mediaGallery.length > 1 && "md:left-[88px]")}>
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between">
               <button
                 type="button"
                 onClick={() => {
@@ -863,7 +716,8 @@ function ProductDetail() {
                       ? "bg-red-500/80 text-white border-red-400"
                       : "bg-black/40 dark:bg-black/60 text-white border-white/20 hover:border-accent"
                   )}
-                  title={isFavorite ? "Remove from Wishlist" : "Add to Wishlist"}
+                  aria-label={isFavorite ? "Remove from wishlist" : "Add to wishlist"}
+                  aria-pressed={isFavorite}
                 >
                   <Heart className={cn("w-5 h-5", isFavorite && "fill-current text-white")} />
                 </button>
@@ -874,121 +728,13 @@ function ProductDetail() {
                     handleShare();
                   }}
                   className="p-2.5 rounded-full bg-black/40 dark:bg-black/60 text-white backdrop-blur-md hover:scale-105 transition-all border border-white/20 shadow-lg cursor-pointer"
-                  title="Share product link"
                   aria-label="Share this piece"
                 >
                   <Share2 className="w-5 h-5" />
                 </button>
               </div>
             </div>
-
-            <div className="flex flex-col md:flex-row gap-3">
-              {/* Desktop Vertical Thumbnails Strip (Left of Main Image) */}
-              {mediaGallery.length > 1 && (
-                <div className="hidden md:flex flex-col gap-2.5 max-h-[480px] overflow-y-auto scrollbar-none shrink-0 pr-1">
-                  {mediaGallery.map((img: string, idx: number) => (
-                    <button
-                      key={idx}
-                      onClick={() => setActiveMediaIdx(idx)}
-                      className={cn(
-                        "w-16 h-20 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
-                        activeMediaIdx === idx
-                          ? "border-accent scale-95"
-                          : "border-border/40 opacity-70 hover:opacity-100"
-                      )}
-                    >
-                      <img src={img} className="w-full h-full object-cover" alt="" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Main Swiper Container */}
-              <div
-                onClick={() => setViewerOpen(true)}
-                className="relative flex-1 aspect-[3/4] sm:aspect-[4/5] bg-black/5 dark:bg-black/40 rounded-2xl sm:rounded-3xl overflow-hidden border border-border/40 shadow-xl cursor-pointer group"
-              >
-                <AnimatePresence initial={false}>
-                  <motion.img
-                    key={mediaGallery[activeMediaIdx]}
-                    src={mediaGallery[activeMediaIdx]}
-                    alt={product.name}
-                    initial={{ opacity: 0, scale: 1.04 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.45, ease: easings.settle }}
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                </AnimatePresence>
-
-                {/* Main Image Navigation Arrows (Only if mediaGallery.length > 1) */}
-                {mediaGallery.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveMediaIdx((prev) => (prev - 1 + mediaGallery.length) % mediaGallery.length);
-                      }}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 opacity-80 group-hover:opacity-100 transition-all cursor-pointer z-10"
-                      title="Previous Image"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveMediaIdx((prev) => (prev + 1) % mediaGallery.length);
-                      }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/50 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 opacity-80 group-hover:opacity-100 transition-all cursor-pointer z-10"
-                      title="Next Image"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </>
-                )}
-
-                {/* Gallery Dots Indicator */}
-                {mediaGallery.length > 1 && (
-                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10">
-                    {mediaGallery.map((_: any, idx: number) => (
-                      <button
-                        key={idx}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveMediaIdx(idx);
-                        }}
-                        className={cn(
-                          "h-1.5 rounded-full transition-all duration-300 cursor-pointer",
-                          activeMediaIdx === idx ? "w-5 bg-accent" : "w-1.5 bg-white/40"
-                        )}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Mobile Horizontal Thumbnails Strip (hidden on desktop) */}
-            {mediaGallery.length > 1 && (
-              <div className="md:hidden flex items-center gap-2 overflow-x-auto pb-1 mt-3 scrollbar-none">
-                {mediaGallery.map((img: string, idx: number) => (
-                  <button
-                    key={idx}
-                    onClick={() => setActiveMediaIdx(idx)}
-                    className={cn(
-                      "w-16 h-20 sm:w-20 sm:h-24 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
-                      activeMediaIdx === idx
-                        ? "border-accent scale-95"
-                        : "border-border/40 opacity-70 hover:opacity-100"
-                    )}
-                  >
-                    <img src={img} className="w-full h-full object-cover" alt="" />
-                  </button>
-                ))}
-              </div>
-            )}
+            </ProductGallery>
           </div>
 
           {/* ─── RIGHT: PRODUCT INFORMATION & ACTIONS ────────────────────────── */}
@@ -1000,7 +746,6 @@ function ProductDetail() {
                 to="/categories"
                 search={{ brand: product.house || product.brand } as any}
                 className="text-xs font-bold uppercase tracking-[0.25em] text-accent hover:underline hover:text-gold cursor-pointer transition-colors"
-                title={`Explore all pieces by ${product.house || product.brand || "brand"}`}
               >
                 {product.house || product.brand || "ReeVibes"}
               </Link>
@@ -1579,7 +1324,7 @@ function ProductDetail() {
                     )}
                   >
                     <ShoppingBag className="w-4 h-4 text-accent group-hover:scale-110 transition-transform shrink-0" />
-                    <span>{soldOut ? "Out of stock" : "Add to bag"}</span>
+                    <span aria-live="polite">{soldOut ? "Out of stock" : justAdded ? "Added to bag" : "Add to bag"}</span>
                   </button>
 
                   {/* 2. Buy Now */}
@@ -2010,7 +1755,7 @@ function ProductDetail() {
             )}
           >
             <ShoppingBag className="w-4 h-4 text-accent" />
-            <span>{soldOut ? "Out of stock" : "Add to bag"}</span>
+            <span aria-live="polite">{soldOut ? "Out of stock" : justAdded ? "Added to bag" : "Add to bag"}</span>
           </button>
 
           {/* Buy Now Button */}

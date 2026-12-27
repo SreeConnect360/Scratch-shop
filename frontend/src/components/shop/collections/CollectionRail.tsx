@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { GarmentPanel, type GarmentSide } from "./GarmentPanel";
 import { createRailController } from "./rail-controller";
 import { selectRailProducts, type RailCollection, type RailProduct } from "./rail-products";
-import { moveFocusAlongRow, useRailInput } from "./use-rail-input";
+import { isPhoneView, moveFocusAlongRow, useRailInput } from "./use-rail-input";
 
 // three.js is only fetched on this view, in the browser. The server build must not contain it at all:
 // Netlify's packer turns it into a require() that crashes every page. `npm run check:server` tests this.
@@ -167,6 +167,20 @@ export function CollectionRail({
     onSpin: (radians) => setSide(Math.cos(radians) >= 0 ? "front" : "reverse"),
   });
 
+  // Phones: a tap anywhere outside the rail also turns the middle garment back. A scroll is not a tap.
+  useEffect(() => {
+    if (hovered === null) return;
+    const collapse = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!isPhoneView() || stage.current?.contains(target) || pieceButtons.current?.contains(target)) return;
+      controller.hovered = null;
+      controller.wake();
+      setHovered(null);
+    };
+    document.addEventListener("click", collapse);
+    return () => document.removeEventListener("click", collapse);
+  }, [hovered, controller]);
+
   useEffect(() => {
     if (!opened) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -301,7 +315,7 @@ export function CollectionRail({
                     </>
                   ) : (
                     <span className="text-muted-foreground">
-                      Drag the rail, or select a piece to look closer.
+                      Swipe the rail, or tap a piece to look closer.
                     </span>
                   )}
                 </p>

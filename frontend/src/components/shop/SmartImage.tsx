@@ -11,7 +11,7 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | "onErr
 };
 
 /** Photo in the size the screen needs, with a moving placeholder until it arrives. */
-export function SmartImage({ src, widths, isFirst = false, className, alt = "", onLoad, onBroken, ...rest }: Props) {
+export function SmartImage({ src, widths, isFirst = false, className, alt = "", loading, onLoad, onBroken, ...rest }: Props) {
   const [doneSrc, setDoneSrc] = useState<string | undefined>();
   // A photo can finish or fail before React is listening, so the result is also read when it is attached.
   const checkDone = useCallback((image: HTMLImageElement | null) => {
@@ -28,7 +28,7 @@ export function SmartImage({ src, widths, isFirst = false, className, alt = "", 
       src={getSizedImage(src, widths[Math.floor(widths.length / 2)])}
       srcSet={getImageSet(src, widths)}
       alt={alt}
-      loading={isFirst ? "eager" : "lazy"}
+      loading={loading ?? (isFirst ? "eager" : "lazy")}
       fetchPriority={isFirst ? "high" : undefined}
       decoding="async"
       onLoad={(event) => { setDoneSrc(src); onLoad?.(event); }}

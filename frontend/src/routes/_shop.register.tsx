@@ -211,7 +211,7 @@ function ShopRegisterPage() {
         />
       )}
 
-      <form onSubmit={handleRegisterSubmit} className="space-y-5">
+      <form method="post" onSubmit={handleRegisterSubmit} className="space-y-5">
         <AuthField
           label="Full name"
           icon={UserIcon}

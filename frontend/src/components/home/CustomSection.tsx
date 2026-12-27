@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "@/components/icons";
 import type { Product } from "@/lib/data";
 import type { Bucket } from "@/lib/portal-state";
+import { CARD_WIDTHS } from "@/lib/image-size";
 import { getCollectionSlug } from "@/lib/slug";
 import { FocalImage } from "./FocalImage";
 import { Rail } from "./Rail";
@@ -47,15 +48,15 @@ function CollectionTile({ collection, slug, image }: { collection: Bucket; slug:
     <Link
       to="/categories"
       search={{ bucketId: slug }}
-      className="group relative block min-h-[380px] w-[70vw] max-w-[320px] shrink-0 snap-start overflow-hidden rounded-3xl bg-zinc-950 sm:w-[320px]"
+      className="group relative block w-[44vw] max-w-[320px] shrink-0 snap-start overflow-hidden rounded-2xl bg-zinc-950 sm:min-h-[380px] sm:w-[320px] sm:rounded-3xl"
     >
       <span className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-105">
-        <FocalImage src={image} />
+        <FocalImage src={image} widths={CARD_WIDTHS} sizes="320px" />
       </span>
       <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-      <span className="absolute inset-x-0 bottom-0 block p-5 text-white">
-        <span className="block text-balance font-serif text-2xl leading-tight">{collection.name}</span>
-        <span className="mt-2 flex items-center gap-2 text-sm text-gold-soft">
+      <span className="absolute inset-x-0 bottom-0 block p-3 text-white sm:p-5">
+        <span className="block text-balance font-serif text-lg sm:text-2xl leading-tight">{collection.name}</span>
+        <span className="mt-1 flex items-center gap-2 text-xs sm:mt-2 sm:text-sm text-gold-soft">
           See the collection <ArrowRight size={15} aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1" />
         </span>
       </span>

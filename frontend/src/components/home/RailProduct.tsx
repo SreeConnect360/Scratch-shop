@@ -15,7 +15,7 @@ type Props = {
 export function RailProduct({ product, stockWarning, className, children }: Props) {
   const { state, toggleShopWishlist, addToShopCart } = usePortal();
   return (
-    <div className={cn("relative w-[62vw] max-w-[260px] shrink-0 snap-start sm:w-[250px] lg:w-[264px] lg:max-w-none", className)}>
+    <div className={cn("relative w-[36vw] max-w-[210px] shrink-0 snap-start sm:w-[210px] lg:w-[264px] lg:max-w-none", className)}>
       {children}
       <ProductCard
         p={product}

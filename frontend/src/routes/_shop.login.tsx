@@ -66,7 +66,7 @@ function ShopLoginPage() {
       intro="Welcome back. Pick up where you left off."
       back={{ to: "/", label: "Back to shop" }}
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form method="post" onSubmit={handleSubmit} className="space-y-5">
         <AuthField
           label="Email"
           icon={Mail}

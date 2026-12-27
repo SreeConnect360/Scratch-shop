@@ -17,7 +17,7 @@ public final class AccessPolicy {
             "GET /api/coupons", "POST /api/coupons/validate",
             "GET /api/reviews", "GET /api/reviews/product/{productId}",
             "GET /api/vendors/products", "GET /api/products", "GET /api/admin/products",
-            "GET /api/products/best-sellers",
+            "GET /api/products/best-sellers", "GET /api/push/key",
             "POST /api/ai/chat",
             "POST /api/auth/send-otp", "POST /api/auth/verify-otp", "POST /api/auth/signup",
             "POST /api/auth/signin", "POST /api/auth/admin/signin", "POST /api/auth/google",
@@ -34,7 +34,8 @@ public final class AccessPolicy {
             "POST /api/create-order", "POST /api/razorpay/orders", "POST /api/v1/orders",
             "POST /api/verify-payment",
             "GET /api/returns", "POST /api/returns",
-            "POST /api/reviews", "POST /api/wallet/redeem");
+            "POST /api/reviews", "POST /api/wallet/redeem",
+            "POST /api/push/subscriptions");
 
     /** Webhook receivers check the sender's signature or token themselves. */
     private static final Set<String> WEBHOOK_SUFFIXES = Set.of(

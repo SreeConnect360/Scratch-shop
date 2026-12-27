@@ -16,17 +16,20 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** The only path that turns a customer's cart into an order. Payment is proven here, not by the caller. */
 @Service
 public class CheckoutService {
 
     private static final Logger log = LoggerFactory.getLogger(CheckoutService.class);
-    private static final BigDecimal ROUNDING_TOLERANCE = BigDecimal.ONE;
+    private static final BigDecimal ONE_PAISA = new BigDecimal("0.01");
+    private static final String PARTIALLY_PAID = "Partially Paid";
     /** Shiprocket collects cash only when the method contains "COD". */
     private static final String CASH_ON_DELIVERY = "Cash on Delivery (COD)";
     private static final int MAX_UNITS_PER_ITEM = 1000;
@@ -37,15 +40,17 @@ public class CheckoutService {
     private final ShopOrderRepository orders;
     private final RazorpayClient razorpay;
     private final WalletLedgerService wallet;
+    private final OrderPricing pricing;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final SecureRandom random = new SecureRandom();
 
     public CheckoutService(ShopOrderRepository orders, RazorpayClient razorpay, WalletLedgerService wallet,
-                           JdbcTemplate jdbc, ObjectMapper json) {
+                           OrderPricing pricing, JdbcTemplate jdbc, ObjectMapper json) {
         this.orders = orders;
         this.razorpay = razorpay;
         this.wallet = wallet;
+        this.pricing = pricing;
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -56,15 +61,11 @@ public class CheckoutService {
         if (items.isEmpty() || request.getAddress() == null || request.getAddress().isBlank()) {
             throw badRequest("An order needs items and a delivery address.");
         }
-        BigDecimal total = amount(request.getTotal());
         BigDecimal walletPart = amount(request.getWalletAmountUsed());
         BigDecimal onlinePart = amount(request.getRazorpayAmountPaid());
         boolean cashOnDelivery = isCashOnDelivery(request.getPaymentMethod())
                 && walletPart.signum() == 0 && onlinePart.signum() == 0;
-        if (total.signum() <= 0 || !cashOnDelivery && total.subtract(walletPart).subtract(onlinePart).abs()
-                .compareTo(ROUNDING_TOLERANCE) > 0) {
-            throw badRequest("The payment amounts do not add up to the order total.");
-        }
+        OrderPricing.Quote quote;
         if (onlinePart.signum() > 0) {
             ShopOrder existing = findByPayment(request.getRazorpayPaymentId());
             if (existing != null) {
@@ -72,9 +73,16 @@ public class CheckoutService {
             }
             razorpay.requirePaid(request.getRazorpayOrderId(), request.getRazorpayPaymentId(),
                     request.getRazorpaySignature(), onlinePart);
+            quote = quotePaid(items, couponCode, walletPart.add(onlinePart));
+        } else {
+            quote = quoteForSale(items, couponCode);
+            requireSame(quote.total(), amount(request.getTotal()));
+            if (!cashOnDelivery && !isSame(quote.total(), walletPart)) {
+                throw badRequest("The payment amounts do not add up to the order total.");
+            }
         }
 
-        ShopOrder order = trustedCopy(userId, request, total, walletPart, onlinePart);
+        ShopOrder order = trustedCopy(userId, request, quote, walletPart, onlinePart);
         if (cashOnDelivery) {
             order.setPaymentMethod(CASH_ON_DELIVERY);
             order.setPaymentStatus("Pending");
@@ -85,11 +93,61 @@ public class CheckoutService {
             }
             // The online part is already paid, so keep the order for the store to resolve.
             order.setWalletAmountUsed(BigDecimal.ZERO);
-            order.setPaymentStatus("Partially Paid");
+            order.setPaymentStatus(PARTIALLY_PAID);
         }
         changeStock(items, -1);
-        countCouponUse(couponCode);
+        quote.usedCoupons().forEach(this::countCouponUse);
         return orders.save(order);
+    }
+
+    /** Rupees to pay online for this bag. Fails before any money moves when the browser expects another amount. */
+    public BigDecimal onlineAmountDue(String userId, String itemsJson, String couponCode,
+                                      BigDecimal walletAmount, BigDecimal expected) {
+        List<Map<String, Object>> items = readItems(itemsJson);
+        if (items.isEmpty()) {
+            throw badRequest("Your bag is empty.");
+        }
+        BigDecimal walletPart = amount(walletAmount);
+        if (walletPart.signum() > 0 && !wallet.covers(userId, walletPart)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Your wallet balance is too low for this order.");
+        }
+        BigDecimal due = quoteForSale(items, couponCode).total().subtract(walletPart);
+        requireSame(due, expected);
+        return due;
+    }
+
+    private OrderPricing.Quote quoteForSale(List<Map<String, Object>> items, String couponCode) {
+        items.forEach(this::requireOnSale);
+        OrderPricing.Quote quote = pricing.price(items, couponCode);
+        if (quote.total().signum() <= 0) {
+            throw badRequest("This order has nothing to pay.");
+        }
+        return quote;
+    }
+
+    /**
+     * Money already taken online is never turned away. An order that costs more than was paid, or that cannot be
+     * priced, is kept as partially paid for the store to resolve.
+     */
+    private OrderPricing.Quote quotePaid(List<Map<String, Object>> items, String couponCode, BigDecimal paid) {
+        try {
+            OrderPricing.Quote quote = pricing.price(items, couponCode);
+            return new OrderPricing.Quote(quote.total().max(paid), quote.items(), quote.usedCoupons());
+        } catch (ApiException e) {
+            log.warn("A paid order could not be priced: {}", e.getMessage());
+            return new OrderPricing.Quote(paid, null, Set.of());
+        }
+    }
+
+    private static void requireSame(BigDecimal price, BigDecimal expected) {
+        if (!isSame(price, expected)) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "The total of your bag has changed. Please refresh your bag and try again. Nothing was charged.");
+        }
+    }
+
+    private static boolean isSame(BigDecimal one, BigDecimal other) {
+        return one.subtract(other).abs().compareTo(ONE_PAISA) < 0;
     }
 
     /** Cancels once: a repeated call never refunds or restocks twice. */
@@ -116,6 +174,19 @@ public class CheckoutService {
     /** Puts returned goods back on sale. */
     public void restock(String productId, String size, int units) {
         changeStock(List.of(Map.of("productId", productId, "selectedSize", size == null ? "" : size, "qty", units)), 1);
+    }
+
+    /** A piece can be hidden or deleted while it waits in a bag. */
+    private void requireOnSale(Map<String, Object> item) {
+        Boolean onSale = jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM public.admin_product_catalog
+                WHERE id = ? AND upper(coalesce(nullif(status, ''), 'PUBLISHED')) = 'PUBLISHED'
+                AND upper(coalesce(visibility, '')) <> 'HIDDEN' AND coalesce(in_stock, true))
+                """, Boolean.class, String.valueOf(item.get("productId")));
+        if (!Boolean.TRUE.equals(onSale)) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    item.getOrDefault("name", "A piece in your bag") + " is not available right now. Nothing was charged.");
+        }
     }
 
     private static boolean isCashOnDelivery(String paymentMethod) {
@@ -156,20 +227,22 @@ public class CheckoutService {
         throw badRequest("An item has an invalid quantity.");
     }
 
-    private ShopOrder trustedCopy(String userId, ShopOrder request, BigDecimal total,
+    private ShopOrder trustedCopy(String userId, ShopOrder request, OrderPricing.Quote quote,
                                   BigDecimal walletPart, BigDecimal onlinePart) {
         ShopOrder order = new ShopOrder();
         order.setId(newOrderId());
         order.setUserId(userId);
         order.setOrderDate(LocalDateTime.now());
         order.setTransactionDate(LocalDateTime.now());
-        order.setItemsJson(request.getItemsJson());
+        boolean isPriced = quote.items() != null;
+        order.setItemsJson(isPriced ? write(quote.items()) : request.getItemsJson());
         order.setAddress(request.getAddress());
-        order.setTotal(total);
+        order.setTotal(quote.total());
         order.setWalletAmountUsed(walletPart);
         order.setRazorpayAmountPaid(onlinePart);
         order.setStatus("Processing");
-        order.setPaymentStatus("Paid");
+        boolean isCovered = isPriced && quote.total().subtract(walletPart).subtract(onlinePart).compareTo(ONE_PAISA) < 0;
+        order.setPaymentStatus(isCovered ? "Paid" : PARTIALLY_PAID);
         order.setCurrency("INR");
         if (onlinePart.signum() > 0) {
             order.setRazorpayOrderId(request.getRazorpayOrderId());
@@ -219,9 +292,19 @@ public class CheckoutService {
     }
 
     private void changeStock(List<Map<String, Object>> items, int direction) {
-        for (Map<String, Object> item : items) {
+        // Always in the same order, so two orders for the same pieces cannot block each other.
+        List<Map<String, Object>> sorted = items.stream()
+                .sorted(Comparator.comparing(item -> String.valueOf(item.get("productId")))).toList();
+        for (Map<String, Object> item : sorted) {
             String productId = String.valueOf(item.get("productId"));
-            Map<String, Integer> change = unitsBySize(item);
+            Map<String, Integer> change;
+            try {
+                change = unitsBySize(item);
+            } catch (ApiException e) {
+                // Only an order that was paid before it could be checked gets this far.
+                log.warn("Stock of product {} was not changed: {}", productId, e.getMessage());
+                continue;
+            }
             jdbc.query("""
                     SELECT stock_per_size_json, stock_quantity FROM public.admin_product_catalog
                     WHERE id = ? FOR UPDATE
@@ -262,12 +345,10 @@ public class CheckoutService {
     }
 
     private void countCouponUse(String couponCode) {
-        if (couponCode != null && !couponCode.isBlank()) {
-            jdbc.update("""
-                    UPDATE public.shop_coupons SET used_count = coalesce(used_count, 0) + 1, updated_at = now()
-                    WHERE upper(code) = upper(?)
-                    """, couponCode.trim());
-        }
+        jdbc.update("""
+                UPDATE public.shop_coupons SET used_count = coalesce(used_count, 0) + 1, updated_at = now()
+                WHERE upper(code) = ?
+                """, couponCode);
     }
 
     List<Map<String, Object>> readItems(String itemsJson) {
@@ -285,7 +366,7 @@ public class CheckoutService {
         try {
             return json.writeValueAsString(value);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not write stock", e);
+            throw new IllegalStateException("Could not write order details", e);
         }
     }
 
