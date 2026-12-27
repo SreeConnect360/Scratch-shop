@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import type { ShopIcon } from "@/components/icons";
-import { ease } from "@/components/motion/Reveal";
+import { easings } from "@/lib/motion";
 import { usePortal } from "@/lib/portal-state";
 
 type Props = {
@@ -25,7 +25,7 @@ export function SignInGate({ icon: Icon, title, text, benefits }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease }}
+        transition={{ duration: 0.7, ease: easings.settle }}
         className="space-y-6"
       >
         <span className="flex h-14 w-14 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold">
@@ -60,7 +60,7 @@ export function SignInGate({ icon: Icon, title, text, benefits }: Props) {
             alt=""
             initial={{ opacity: 0, y: 60, rotate: 0, x: 0 }}
             animate={{ opacity: 1, y: index === 1 ? -14 : 14, rotate: PHOTO_TILT[index], x: (index - 1) * 118 }}
-            transition={{ duration: 0.9, ease, delay: 0.15 + index * 0.1 }}
+            transition={{ duration: 0.9, ease: easings.settle, delay: 0.15 + index * 0.1 }}
             style={{ zIndex: index === 1 ? 2 : 1 }}
             className="absolute h-72 w-52 rounded-2xl border border-white/15 object-cover shadow-2xl"
           />

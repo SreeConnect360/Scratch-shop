@@ -152,7 +152,7 @@ export function AdminLayout() {
             <button 
               type="submit"
               disabled={isSigningIn}
-              className="w-full py-3.5 bg-accent hover:bg-accent/90 text-accent-foreground font-serif tracking-wider rounded-lg transition-all shadow-lg shadow-accent/20"
+              className="w-full py-3.5 bg-accent hover:bg-accent/90 text-accent-foreground font-serif tracking-wider rounded-lg transition-all shadow-lg"
             >
               {isSigningIn ? "Signing in..." : "Sign in"}
             </button>

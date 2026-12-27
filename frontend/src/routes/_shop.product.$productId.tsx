@@ -34,7 +34,7 @@ import {
   Ticket,
   Clock
 } from "@/components/icons";
-import { ease } from "@/components/motion/Reveal";
+import { easings } from "@/lib/motion";
 import { ProductRow } from "@/components/shop/ProductRow";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { getProductRating } from "@/lib/product-rating";
@@ -893,7 +893,7 @@ function ProductDetail() {
                       className={cn(
                         "w-16 h-20 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
                         activeMediaIdx === idx
-                          ? "border-accent scale-95 shadow-[0_0_12px_rgba(200,169,106,0.35)]"
+                          ? "border-accent scale-95"
                           : "border-border/40 opacity-70 hover:opacity-100"
                       )}
                     >
@@ -916,7 +916,7 @@ function ProductDetail() {
                     initial={{ opacity: 0, scale: 1.04 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.45, ease }}
+                    transition={{ duration: 0.45, ease: easings.settle }}
                     className="absolute inset-0 h-full w-full object-cover"
                   />
                 </AnimatePresence>
@@ -980,7 +980,7 @@ function ProductDetail() {
                     className={cn(
                       "w-16 h-20 sm:w-20 sm:h-24 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
                       activeMediaIdx === idx
-                        ? "border-accent scale-95 shadow-[0_0_12px_rgba(200,169,106,0.35)]"
+                        ? "border-accent scale-95"
                         : "border-border/40 opacity-70 hover:opacity-100"
                     )}
                   >
@@ -1087,7 +1087,7 @@ function ProductDetail() {
 
             {/* ─── ELIGIBLE COUPON OFFERS & CASHBACK CARD (COLLAPSIBLE ACCORDION) ─── */}
             {eligibleCoupons.length > 0 && (
-              <div className="flex flex-col rounded-2xl bg-gradient-to-r from-amber-500/10 via-background to-amber-500/5 border border-accent/30 shadow-[0_4px_20px_-4px_rgba(200,169,106,0.15)] overflow-hidden transition-all">
+              <div className="flex flex-col rounded-2xl bg-gradient-to-r from-amber-500/10 via-background to-amber-500/5 border border-accent/30 overflow-hidden transition-all">
                 {/* Collapsible Header with Arrow Icon */}
                 <button
                   type="button"
@@ -1155,7 +1155,7 @@ function ProductDetail() {
                                 className={cn(
                                   "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border transition-all",
                                   isApplied
-                                    ? "bg-accent/15 border-accent shadow-[0_0_15px_rgba(200,169,106,0.2)]"
+                                    ? "bg-accent/15 border-accent"
                                     : "bg-white/5 border-white/10 hover:border-accent/40"
                                 )}
                               >
@@ -1394,7 +1394,7 @@ function ProductDetail() {
                             "disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100",
                             "relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all duration-200 cursor-pointer active:scale-95",
                             isSelected
-                              ? "bg-accent text-black border-accent font-bold shadow-md shadow-accent/20"
+                              ? "bg-accent text-black border-accent font-bold shadow-md"
                               : isDark
                               ? "bg-zinc-900/80 text-white border-zinc-800 hover:border-zinc-700"
                               : "bg-white text-slate-900 border-slate-200 hover:border-slate-300"
@@ -1587,7 +1587,7 @@ function ProductDetail() {
                     type="button"
                     disabled={soldOut}
                     onClick={handleBuyNow}
-                    className="flex-1 py-3.5 px-4 rounded-xl bg-accent text-black font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-accent/25 hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2 group"
+                    className="flex-1 py-3.5 px-4 rounded-xl bg-accent text-black font-extrabold text-xs uppercase tracking-wider shadow-lg hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2 group"
                   >
                     <ShoppingCart className="w-4 h-4 shrink-0 group-hover:scale-110 transition-transform" />
                     <span>Buy now</span>
@@ -2018,7 +2018,7 @@ function ProductDetail() {
             type="button"
             disabled={soldOut}
             onClick={handleBuyNow}
-            className="flex-1 py-3.5 sm:py-4 px-4 rounded-xl bg-accent text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-accent/25 hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2"
+            className="flex-1 py-3.5 sm:py-4 px-4 rounded-xl bg-accent text-black font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg hover:brightness-105 transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] flex items-center justify-center gap-2"
           >
             <ShoppingCart className="w-4 h-4" />
             <span>Buy now</span>
@@ -2069,7 +2069,7 @@ function ProductDetail() {
                       to: "/login",
                     });
                   }}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-accent text-black font-extrabold text-sm uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer shadow-lg shadow-accent/20 active:scale-95"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-accent text-black font-extrabold text-sm uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer shadow-lg active:scale-95"
                 >
                   Sign In
                 </button>

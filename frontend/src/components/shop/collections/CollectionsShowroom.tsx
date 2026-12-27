@@ -45,8 +45,8 @@ export function CollectionsShowroom({
       setSupport("ready");
       return;
     }
-    // A busy graphics card can refuse once, so ask again before settling for flat cards.
-    const retry = setTimeout(() => setSupport(supportsWebGL() ? "ready" : "unavailable"), 800);
+    // A busy graphics card can refuse once, so ask again before drawing the rail without it.
+    const retry = setTimeout(() => setSupport(supportsWebGL() ? "ready" : "unavailable"), 250);
     return () => clearTimeout(retry);
   }, []);
 

@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { drawTriangle, writePlain } from "../src/components/shop/collections/cloth-raster";
+import { createRailController } from "../src/components/shop/collections/rail-controller";
+import { RESTING_RAIL, advanceRail } from "../src/components/shop/collections/rail-motion";
+import { createLens, paintOrder, project } from "../src/components/shop/collections/rail-projection";
 import { test } from "node:test";
 import {
   clampOffset,
@@ -94,4 +98,66 @@ test("moves neighbours away from an opened garment and leaves it in place", () =
   assert.ok(spreadShift(0, open) < 0);
   assert.equal(spreadShift(1, open), 0);
   assert.ok(spreadShift(2, open) > 0);
+});
+
+/** Runs the rail until it stops moving, as the page does. */
+function settle(controller: ReturnType<typeof createRailController>, selected: number | null) {
+  const input = { controller, count: 5, selected, size: { width: 1400, height: 700 }, delta: 1 / 60, reducedMotion: false };
+  let frame = advanceRail(RESTING_RAIL, input);
+  let frames = 1;
+  while (!frame.state.isResting && frames < 600) {
+    frame = advanceRail(frame.state, input);
+    frames++;
+  }
+  return { ...frame, frames };
+}
+
+test("turns the pointed garment to face you, moves its neighbours and then stops drawing", () => {
+  const controller = createRailController();
+  const before = settle(controller, null);
+  controller.hovered = 2;
+  const { poses, frames } = settle(controller, null);
+  assert.ok(frames < 600);
+  assert.ok(Math.abs(poses[2].turn) < 0.01);
+  assert.ok(poses[1].turn < -1.1);
+  assert.ok(poses[1].position[0] < before.poses[1].position[0]);
+  assert.ok(poses[3].position[0] > before.poses[3].position[0]);
+});
+
+test("brings the chosen garment forward and fades the others away", () => {
+  const { poses } = settle(createRailController(), 1);
+  assert.ok(poses[1].position[2] > 1.8);
+  assert.ok(poses[1].opacity > 0.99);
+  assert.ok(poses[0].opacity < 0.01);
+});
+
+test("draws an opened garment last and nearer things larger", () => {
+  const controller = createRailController();
+  controller.hovered = 1;
+  assert.equal(paintOrder(settle(controller, null).poses).at(-1), 1);
+  const lens = createLens(1400, 700);
+  assert.deepEqual({ x: project(lens, [0, 0, 0]).x, y: project(lens, [0, 0, 0]).y }, { x: 700, y: 350 });
+  assert.ok(project(lens, [1, 0, 1]).x > project(lens, [1, 0, 0]).x);
+});
+
+test("draws cloth without gaps between its pieces, dims it and skips what faces away", () => {
+  const blank = () => ({ width: 8, height: 8, data: new Int32Array(64) });
+  const cloth = { width: 4, height: 4, data: new Int32Array(16).fill(0xff8040c0 | 0) };
+  const corner = (x: number, y: number) => ({ x, y, u: x / 2, v: y / 2, light: 0.5 });
+  const [a, b, c, d] = [corner(0, 0), corner(8, 0), corner(0, 8), corner(8, 8)];
+
+  const front = blank();
+  drawTriangle(front, cloth, a, b, c);
+  drawTriangle(front, cloth, b, d, c);
+  assert.ok(front.data.every((pixel) => pixel === (0xff402060 | 0)));
+
+  const away = blank();
+  drawTriangle(away, cloth, a, c, b);
+  assert.ok(away.data.every((pixel) => pixel === 0));
+});
+
+test("gives soft edges their full colour back for the canvas", () => {
+  const target = new Int32Array(1);
+  writePlain({ width: 1, height: 1, data: new Int32Array([0x80402010 | 0]) }, target);
+  assert.equal((target[0] >>> 0).toString(16), "807f3f1f");
 });

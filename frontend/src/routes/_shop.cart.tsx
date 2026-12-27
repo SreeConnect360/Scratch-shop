@@ -1224,7 +1224,7 @@ function ShopCart() {
                           <button
                             type="button"
                             onClick={() => handleSingleBuyNow(item)}
-                            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-accent via-gold to-accent-rose text-obsidian text-xs font-bold uppercase tracking-wider rounded-xl shadow-md hover:shadow-[0_0_15px_rgba(212,175,55,0.4)] transition-all cursor-pointer active:scale-95 ml-auto"
+                            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-accent via-gold to-accent-rose text-obsidian text-xs font-bold uppercase tracking-wider rounded-xl shadow-md transition-all cursor-pointer active:scale-95 ml-auto"
                           >
                             <ShoppingBag className="w-3.5 h-3.5" />
                             Buy Now
@@ -1546,7 +1546,7 @@ function ShopCart() {
                         </button>
                         <button
                           onClick={handleProceedToPayment}
-                          className="bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 flex items-center gap-1.5"
+                          className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 flex items-center gap-1.5"
                         >
                           Proceed to Payment <ArrowRight className="w-4 h-4" />
                         </button>
@@ -1576,7 +1576,7 @@ function ShopCart() {
                   onClick={() => { setPaymentMethod("razorpay"); setUseWalletSplit(false); }}
                   className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
                     paymentMethod === "razorpay" && !useWalletSplit
-                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-foreground"
+                      ? "border-accent bg-accent/10 text-foreground"
                       : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1590,7 +1590,7 @@ function ShopCart() {
                   onClick={() => { setPaymentMethod("card"); setUseWalletSplit(false); }}
                   className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
                     paymentMethod === "card" && !useWalletSplit
-                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-foreground"
+                      ? "border-accent bg-accent/10 text-foreground"
                       : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1604,7 +1604,7 @@ function ShopCart() {
                   onClick={() => { setPaymentMethod("wallet"); setUseWalletSplit(false); }}
                   className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
                     paymentMethod === "wallet" && !useWalletSplit
-                      ? "border-accent bg-accent/10 shadow-[0_0_15px_rgba(212,175,55,0.15)] text-foreground"
+                      ? "border-accent bg-accent/10 text-foreground"
                       : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1697,7 +1697,7 @@ function ShopCart() {
                 <button
                   onClick={handleFinalOrderSubmit}
                   disabled={isPlacingOrder || (paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal)}
-                  className="bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                  className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                 >
                   {useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal
                     ? `Pay Remaining ₹${(finalTotal - Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal)).toLocaleString()} via Razorpay`
@@ -1783,7 +1783,7 @@ function ShopCart() {
               <button
                 onClick={handleStartPlaceOrder}
                 disabled={selectedItems.length === 0}
-                className="w-full bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_25px_rgba(212,175,55,0.5)] py-4 text-xs font-bold uppercase tracking-widest transition-all rounded-full flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
+                className="w-full bg-gradient-to-r from-accent to-accent-rose text-obsidian py-4 text-xs font-bold uppercase tracking-widest transition-all rounded-full flex items-center justify-center gap-2 transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none"
               >
                 {user ? "Place Order" : "Sign In to Order"} <ArrowRight className="w-4 h-4" />
               </button>
@@ -1863,7 +1863,7 @@ function ShopCart() {
               </button>
               {stockCheckDialog.inStockItems.length > 0 && <button
                 onClick={handleConfirmStockAdjustment}
-                className="flex-1 bg-gradient-to-r from-accent to-accent-rose text-obsidian hover:shadow-[0_0_20px_rgba(212,175,55,0.4)] py-3 text-xs font-bold uppercase tracking-widest rounded-full transition-all"
+                className="flex-1 bg-gradient-to-r from-accent to-accent-rose text-obsidian py-3 text-xs font-bold uppercase tracking-widest rounded-full transition-all"
               >
                 Continue
               </button>}
@@ -2024,7 +2024,7 @@ function ShopCart() {
                           onClick={() => handleModalSelectSize(sz)}
                           className={`flex items-center justify-between p-3 rounded-2xl border text-xs font-semibold transition-all cursor-pointer ${
                             isSelected
-                              ? "bg-accent/15 border-accent text-accent shadow-[0_0_12px_rgba(212,175,55,0.25)]"
+                              ? "bg-accent/15 border-accent text-accent"
                               : stock > 0
                               ? "bg-white/5 border-white/10 hover:border-white/25 text-foreground"
                               : "bg-white/[0.02] border-white/5 text-muted-foreground/40 cursor-not-allowed"

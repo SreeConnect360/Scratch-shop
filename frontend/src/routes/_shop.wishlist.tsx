@@ -4,7 +4,7 @@ import { usePortal } from "@/lib/portal-state";
 import { useMemo } from "react";
 import { ArrowLeft, Heart } from "@/components/icons";
 import { AnimatePresence, motion } from "framer-motion";
-import { ease } from "@/components/motion/Reveal";
+import { easings } from "@/lib/motion";
 import { ProductCard } from "@/components/public/ProductCard";
 import { EmptyState } from "@/components/shop/EmptyState";
 import { SignInGate } from "@/components/shop/SignInGate";
@@ -88,7 +88,7 @@ function ShopWishlistPage() {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94 }}
-              transition={{ duration: 0.45, ease, delay: Math.min(index, 6) * 0.04 }}
+              transition={{ duration: 0.45, ease: easings.settle, delay: Math.min(index, 6) * 0.04 }}
             >
               <ProductCard
                 p={product}

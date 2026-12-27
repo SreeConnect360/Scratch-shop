@@ -737,7 +737,7 @@ function ShopOrdersPage() {
                     <div className="space-y-3 max-h-52 overflow-y-auto pl-2 border-l-2 border-accent/40 my-2">
                       {scans.map((scan, sIdx) => (
                         <div key={sIdx} className="relative pl-4 space-y-0.5">
-                          <div className="absolute left-[-9px] top-1.5 w-3 h-3 rounded-full bg-accent border-2 border-white dark:border-zinc-950 shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
+                          <div className="absolute left-[-9px] top-1.5 w-3 h-3 rounded-full bg-accent border-2 border-white dark:border-zinc-950" />
                           <div className="font-bold text-xs text-foreground flex items-center justify-between">
                             <span>{scan.activity}</span>
                             {scan.status && (

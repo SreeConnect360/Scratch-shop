@@ -64,7 +64,6 @@
 
   --animate-marquee: marquee 32s linear infinite;
   --animate-float: float 7s ease-in-out infinite;
-  --animate-pulse-soft: pulse-soft 2.6s ease-in-out infinite;
   --animate-shimmer: shimmer 2.8s linear infinite;
 }
 
@@ -121,11 +120,8 @@
   --glass-shadow: 0 12px 44px -12px rgba(0, 0, 0, 0.55),
     0 2px 10px -4px rgba(0, 0, 0, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --glass-shadow-hover: 0 28px 70px -18px rgba(0, 0, 0, 0.7),
-    0 0 44px -8px rgba(200, 169, 106, 0.24),
-    inset 0 1px 0 rgba(228, 207, 163, 0.08);
-  --gold-glow: 0 0 36px -6px rgba(200, 169, 106, 0.35);
-  --reflect: rgba(228, 207, 163, 0.12);
+  --glass-shadow-hover: 0 28px 70px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(228, 207, 163, 0.08);
+  --reflect: rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 
@@ -181,10 +177,7 @@
   --glass-highlight: rgba(255, 255, 255, 1);
   --glass-shadow: 0 1px 2px rgba(27, 23, 18, 0.04),
     0 10px 32px -12px rgba(27, 23, 18, 0.12);
-  --glass-shadow-hover: 0 2px 6px rgba(27, 23, 18, 0.05),
-    0 24px 56px -16px rgba(27, 23, 18, 0.2),
-    0 0 34px -10px rgba(138, 109, 51, 0.22);
-  --gold-glow: 0 0 28px -6px rgba(138, 109, 51, 0.35);
+  --glass-shadow-hover: 0 2px 6px rgba(27, 23, 18, 0.05), 0 24px 56px -16px rgba(27, 23, 18, 0.2);
   --reflect: rgba(255, 255, 255, 0.9);
   color-scheme: light;
 }
@@ -470,7 +463,7 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
 }
 .liquid-glass-btn:hover {
   transform: scale(1.05);
-  box-shadow: 0 8px 25px rgba(212, 175, 55, 0.25);
+  box-shadow: none;
 }
 .liquid-glass-btn:active {
   transform: scale(0.95);
@@ -532,7 +525,7 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
   z-index: 9998;
   transform: translate3d(-50%, -50%, 0);
   transition: transform 0.08s cubic-bezier(0.25, 1, 0.5, 1), width 0.3s cubic-bezier(0.25, 1, 0.5, 1), height 0.3s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
-  box-shadow: 0 0 15px rgba(212,175,55,0.1);
+  box-shadow: none;
 }
 
 .light .custom-cursor-ring {
@@ -669,16 +662,6 @@ html:not(.dark) .fill-gold {
   }
   50% {
     transform: translate3d(0, -12px, 0);
-  }
-}
-
-@keyframes pulse-soft {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(200, 169, 106, 0.35);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(200, 169, 106, 0);
   }
 }
 
@@ -921,7 +904,7 @@ html:not(.dark) .fill-gold {
 
 .hero-section .face.text p span {
   color: var(--color-gold-soft);
-  text-shadow: 0 0 24px rgba(200, 169, 106, 0.55);
+  text-shadow: none;
 }
 
 .hero-section .container-reflect {
@@ -949,16 +932,21 @@ html:not(.dark) .fill-gold {
   );
 }
 
-/* Edge-to-edge liquid-glass mobile dock (borderless, flush with page edges) */
-.glass-dock {
-  background: var(--glass-bg-strong);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  backdrop-filter: blur(32px) saturate(180%);
-  border: none;
-  box-shadow: 0 -8px 32px -10px rgba(0, 0, 0, 0.4);
+/* Top bar and bottom menu: the page shows through, blurred. No parent may be transformed, faded or
+   named for a page transition, or the browser stops blurring what is behind. */
+.glass-bar {
+  background-color: color-mix(in srgb, var(--background) 52%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
 }
-.light .glass-dock {
-  box-shadow: 0 -6px 24px -10px rgba(27, 23, 18, 0.12);
+.light .glass-bar {
+  background-color: color-mix(in srgb, var(--background) 62%, transparent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar,
+  .light .glass-bar {
+    background-color: var(--background);
+  }
 }
 
 /* Mobile polish — tighter, professional arrangement */
@@ -1039,7 +1027,7 @@ html:not(.dark) .fill-gold {
 .gold-btn {
   color: #0a0a0d;
   background-image: linear-gradient(135deg, #e4cfa3, #c8a96a 55%, #a98a4f);
-  box-shadow: 0 10px 28px -12px rgba(200, 169, 106, 0.7);
+  box-shadow: none;
 }
 .outline-btn {
   border: 1px solid var(--input);
@@ -1061,7 +1049,7 @@ html:not(.dark) .fill-gold {
 @media (hover: hover) {
   .gold-btn:hover:not(:disabled) {
     filter: brightness(1.06);
-    box-shadow: 0 14px 34px -10px rgba(200, 169, 106, 0.8);
+    box-shadow: none;
   }
   .outline-btn:hover:not(:disabled) {
     border-color: var(--accent);
@@ -1075,35 +1063,6 @@ html:not(.dark) .fill-gold {
 /* Same deeper gold that .text-gold already uses on the light theme. */
 html:not(.dark) .shop-portal-layout .text-accent {
   color: #7d6432;
-}
-
-/* ---------- page changes ---------- */
-.shop-header {
-  view-transition-name: shop-header;
-}
-::view-transition-old(root) {
-  animation: page-out 140ms ease-out both;
-}
-::view-transition-new(root) {
-  animation: page-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes page-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
 }
 
 /* ---------- sign in, register, recovery ---------- */
@@ -1126,10 +1085,7 @@ html:not(.dark) .shop-portal-layout .text-accent {
   color: var(--muted-foreground);
   opacity: 0.7;
 }
-.auth-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px rgba(200, 169, 106, 0.18);
-}
+
 .auth-input[aria-invalid="true"] {
   border-color: #f43f5e;
 }
@@ -1236,28 +1192,37 @@ html {
 
 
 /* ---------- Navigation that answers the mouse and keyboard ---------- */
-.icon-glow {
-  transition: color 0.2s, background-color 0.2s, box-shadow 0.25s;
-}
-.icon-glow > svg {
-  transition: scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.nav-glow {
-  transition: background-color 0.2s, box-shadow 0.25s;
+.icon-hover,
+.nav-hover {
+  transition: color 0.2s, background-color 0.2s;
 }
 .link-slide {
   transition: color 0.2s, translate 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @media (hover: hover) {
-  .icon-glow:hover {
-    color: var(--color-gold);
-    background-color: rgba(200, 169, 106, 0.14);
-    box-shadow: 0 0 20px -4px rgba(200, 169, 106, 0.6);
+  .icon-hover:hover {
+    color: var(--foreground);
+    background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
   }
-  .icon-glow:hover > svg { scale: 1.16; }
-  .nav-glow:hover {
-    background-color: rgba(200, 169, 106, 0.12);
-    box-shadow: 0 0 22px -6px rgba(200, 169, 106, 0.55);
+  .nav-hover:hover {
+    background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
   }
   .link-slide:hover { translate: 5px 0; }
+}
+
+/* ---------- A click never lights anything up in gold ---------- */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+/* Browsers treat a clicked text field like keyboard focus, so fields get a quiet edge instead. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [aria-invalid="true"]):focus,
+select:focus,
+textarea:not([aria-invalid="true"]):focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--foreground) 55%, transparent) !important;
+  box-shadow: none !important;
+  --tw-ring-shadow: 0 0 #0000;
 }

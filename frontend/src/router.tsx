@@ -21,8 +21,6 @@ export const getRouter = () => {
     rewrite: cleanUrlRewrite,
     context: { queryClient },
     scrollRestoration: true,
-    // Fades between pages. Filters and typing change only the search, so they stay instant.
-    defaultViewTransition: { types: ({ pathChanged }) => (pathChanged ? ["page"] : false) },
     // A page's code starts loading when a finger or the mouse reaches its link.
     defaultPreload: "intent",
     defaultPreloadDelay: 30,

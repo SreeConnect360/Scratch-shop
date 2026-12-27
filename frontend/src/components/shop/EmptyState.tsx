@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import type { ShopIcon } from "@/components/icons";
-import { ease } from "@/components/motion/Reveal";
+import { easings } from "@/lib/motion";
 import { usePortal } from "@/lib/portal-state";
 import { isSoldOut } from "@/lib/size-stock";
 import { ProductRow } from "./ProductRow";
@@ -28,7 +28,7 @@ export function EmptyState({ icon: Icon, title, text }: Props) {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease }}
+        transition={{ duration: 0.6, ease: easings.settle }}
         className="flex flex-col items-center gap-5 px-6 pt-16 text-center"
       >
         <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold">

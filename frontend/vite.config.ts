@@ -21,6 +21,8 @@ export default defineConfig({
     // it emulates the netlify.toml catch-all redirect and static serving inside
     // `vite dev`, which hijacks asset requests (styles.css served raw, routes broken).
     plugins: [netlify({ dev: { middleware: false } } as never)],
+    // Building or testing next to a running dev server otherwise keeps it busy with thousands of files.
+    server: { watch: { ignored: ["**/.netlify/**", "**/dist/**", "**/.test-build/**"] } },
     ssr: {
       noExternal: ["gsap"],
     },

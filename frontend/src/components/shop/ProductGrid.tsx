@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ease } from "@/components/motion/Reveal";
+import { easings } from "@/lib/motion";
 import { ProductCard } from "@/components/public/ProductCard";
 import type { Product } from "@/lib/data";
 import { usePortal } from "@/lib/portal-state";
@@ -19,7 +19,7 @@ export function ProductGrid({ products }: { products: Product[] }) {
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.35, ease }}
+            transition={{ duration: 0.35, ease: easings.settle }}
           >
             <ProductCard
               p={product}

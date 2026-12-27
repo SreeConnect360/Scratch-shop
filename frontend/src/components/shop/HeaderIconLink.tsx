@@ -2,6 +2,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ShopIcon } from "@/components/icons";
 import { useInBrowser } from "@/hooks/use-in-browser";
+import { buttonMotion, iconMotion, presence } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 type Props = LinkProps & {
@@ -22,28 +23,32 @@ export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, isOnP
   return (
     <Link
       {...link}
+      data-no-press
       aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
-      className={cn(
-        "relative h-11 w-11 items-center justify-center rounded-full icon-glow text-ink-muted md:flex",
-        isOnPhone ? "flex" : "hidden",
-      )}
+      className={cn("icon-hover h-11 w-11 rounded-full text-ink-muted md:block", isOnPhone ? "block" : "hidden")}
     >
-      <Icon size={22} />
-      <AnimatePresence>
-        {count > 0 && (
-          <motion.span
-            key={count}
-            aria-hidden="true"
-            initial={{ scale: 0.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.6, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 font-sans text-[10px] font-bold leading-none text-obsidian [font-variant-numeric:tabular-nums]"
-          >
-            {Math.min(count, MAX_COUNT)}
-          </motion.span>
-        )}
-      </AnimatePresence>
+      <motion.span
+        variants={buttonMotion}
+        initial={false}
+        animate="rest"
+        whileHover="hover"
+        whileTap="tap"
+        className="relative flex h-full w-full items-center justify-center"
+      >
+        <motion.span variants={iconMotion} className="flex"><Icon size={22} /></motion.span>
+        <AnimatePresence>
+          {count > 0 && (
+            <motion.span
+              key={count}
+              aria-hidden="true"
+              {...presence.pop}
+              className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 font-sans text-[10px] font-bold leading-none text-obsidian [font-variant-numeric:tabular-nums]"
+            >
+              {Math.min(count, MAX_COUNT)}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.span>
     </Link>
   );
 }

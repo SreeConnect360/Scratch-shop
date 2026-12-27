@@ -1,3 +1,4 @@
+import { PageFade } from "@/components/motion/PageFade";
 import { createFileRoute, Link, Outlet, useNavigate, useLocation } from "@tanstack/react-router";
 import { useState, useEffect, useRef, createContext, useContext, useMemo } from "react";
 import { HeaderIconLink } from "@/components/shop/HeaderIconLink";
@@ -112,7 +113,6 @@ function ShopLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState(false);
   const { theme, toggleTheme } = useTheme();
-  const barRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [showNavbar, setShowNavbar] = useState(true);
 
@@ -155,14 +155,6 @@ function ShopLayout() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [isProductPage]);
-
-  const onBarMove = (e: React.MouseEvent) => {
-    const el = barRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
-    el.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
-  };
 
   // Signing in returns to the last page visited before the sign-in pages.
   useEffect(() => {
@@ -322,15 +314,13 @@ function ShopLayout() {
 
         {/* Premium Full-Width Liquid Glass Header (flush top, left, right) */}
         <div className={cn(
-          "shop-header sticky top-0 z-50 transition-[transform,opacity] duration-500 ease-out w-full",
+          "sticky top-0 z-50 transition-[transform,opacity] duration-500 ease-out w-full",
           isProductPage && !showNavbar && "-translate-y-28 opacity-0 pointer-events-none"
         )}>
           <header
-            ref={barRef}
-            onMouseMove={onBarMove}
             className={cn(
-              "glass glass-strong glass-reflect flex w-full items-center justify-between gap-2 px-4 pr-2 py-2.5 transition-shadow duration-500 sm:px-6 h-16 md:h-20 !border-x-0 !border-t-0 border-b border-white/10",
-              scrolled && "glass-strong shadow-[var(--glass-shadow-hover)]"
+              "glass-bar relative flex h-16 w-full items-center justify-between gap-2 border-b border-border py-2.5 pl-4 pr-2 transition-shadow duration-500 sm:px-6 md:h-20",
+              scrolled && "shadow-[0_10px_30px_-18px_rgba(0,0,0,0.55)]"
             )}
           >
             {/* Logo */}
@@ -366,7 +356,7 @@ function ShopLayout() {
                       <Link
                         to={item.to as any}
                         search={item.search as any}
-                        className="nav-glow relative rounded-full px-3 py-1.5 text-base lg:text-lg tracking-[0.04em] font-bold transition-colors duration-300 outline-none focus-visible:ring-2 focus-visible:ring-gold whitespace-nowrap"
+                        className="nav-hover relative rounded-full px-3 py-1.5 text-base lg:text-lg tracking-[0.04em] font-bold transition-colors duration-300 outline-none focus-visible:ring-2 focus-visible:ring-gold whitespace-nowrap"
                         aria-current={isActive ? "page" : undefined}
                       >
                         <span className={isActive ? "text-gold font-extrabold" : "text-ink-muted hover:text-ink"}>
@@ -389,7 +379,7 @@ function ShopLayout() {
 
             {/* Actions */}
             <div className="flex items-center gap-2 z-10">
-              <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="icon-glow relative hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted md:flex">
+              <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="icon-hover relative hidden h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted md:flex">
                 <Search size={22} />
               </button>
 
@@ -447,7 +437,7 @@ function ShopLayout() {
                 <motion.button
                   type="button"
                   aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}
-                  className="icon-glow relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted"
+                  className="icon-hover relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-ink-muted"
                 >
                   <Bell size={22} />
                   {unreadNotifCount > 0 && (
@@ -528,9 +518,9 @@ function ShopLayout() {
         </div>
 
         {/* Main Outlet */}
-        <main className="flex-1">
+        <PageFade className="flex-1">
           <Outlet />
-        </main>
+        </PageFade>
 
         {/* Luxury Footer (Full Width, Merged Left/Right/Bottom, Borderless) */}
         {(!layout || layout.footer?.enabled !== false) ? (
@@ -776,7 +766,7 @@ function QuickAddModal({
                         !hasStock
                           ? "opacity-30 bg-foreground/5 line-through text-muted-foreground cursor-not-allowed border border-transparent"
                           : isSelected
-                          ? "bg-accent text-white border border-accent shadow-[0_0_12px_rgba(212,175,55,0.4)]"
+                          ? "bg-accent text-white border border-accent"
                           : "bg-foreground/5 hover:bg-foreground/10 text-foreground border border-border-subtle"
                       }`}
                     >

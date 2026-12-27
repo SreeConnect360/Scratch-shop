@@ -469,7 +469,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
             <div
               className={`max-w-[85%] rounded-3xl p-4 text-xs leading-relaxed ${
                 msg.role === "user"
-                  ? "bg-accent text-white rounded-tr-none shadow-[0_4px_12px_rgba(212,175,55,0.25)] font-semibold"
+                  ? "bg-accent text-white rounded-tr-none font-semibold"
                   : "bg-foreground/5 text-foreground rounded-tl-none border border-border-subtle"
               }`}
             >

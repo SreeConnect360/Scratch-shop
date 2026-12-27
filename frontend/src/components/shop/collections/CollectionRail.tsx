@@ -12,7 +12,6 @@ import {
 } from "react";
 import { cn } from "@/lib/utils";
 import { GarmentPanel, type GarmentSide } from "./GarmentPanel";
-import { HangingRail } from "./HangingRail";
 import { createRailController } from "./rail-controller";
 import { selectRailProducts, type RailCollection, type RailProduct } from "./rail-products";
 import { moveFocusAlongRow, useRailInput } from "./use-rail-input";
@@ -23,6 +22,9 @@ const RailScene = lazy(async (): Promise<typeof import("./RailScene")> => {
   if (import.meta.env.SSR) throw new Error("The 3D rail is only drawn in the browser.");
   return import("./RailScene");
 });
+
+/** The same rail for browsers without working graphics acceleration. */
+const RailCanvas = lazy(() => import("./RailCanvas"));
 
 /** A graphics driver reset or waking from sleep drops the 3D view; it is rebuilt this many times. */
 const MAX_REBUILDS = 3;
@@ -89,6 +91,7 @@ export function CollectionRail({
     () => selectRailProducts(collection, products),
     [collection, products],
   );
+  const isFlat = support === "unavailable" || hasFailed;
   const found = railProducts.findIndex((p) => p.id === selectedId);
   const selected = found === -1 ? null : found;
   const opened: RailProduct | null = selected === null ? null : railProducts[selected];
@@ -195,10 +198,6 @@ export function CollectionRail({
         <p className="px-6 py-24 text-center text-sm text-muted-foreground">
           Pieces for this collection are on their way.
         </p>
-      ) : support === "unavailable" || hasFailed ? (
-        <div className={cn("relative", STAGE_HEIGHT)}>
-          <HangingRail products={railProducts} />
-        </div>
       ) : (
         <div
           className="relative lg:min-h-[34rem]"
@@ -216,7 +215,18 @@ export function CollectionRail({
               "cursor-grab touch-pan-y active:cursor-grabbing",
             )}
           >
-            {support === "ready" && near && (
+            {isFlat && near && (
+              <Suspense fallback={null}>
+                <RailCanvas
+                  products={railProducts}
+                  selected={selected}
+                  controller={controller}
+                  reducedMotion={reducedMotion}
+                  active={active}
+                />
+              </Suspense>
+            )}
+            {support === "ready" && !hasFailed && near && (
               <SceneBoundary onError={() => setHasFailed(true)}>
                 <Suspense fallback={null}>
                   <RailScene

@@ -1,6 +1,7 @@
 import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { FadeUp, ease } from "@/components/motion/Reveal";
+import { FadeUp } from "@/components/motion/Reveal";
+import { easings } from "@/lib/motion";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { arrangeProducts, SORT_OPTIONS, type SortId } from "@/lib/product-sort";
@@ -51,7 +52,7 @@ function FilterHighlight({ id }: { id: string }) {
     <motion.span
       layoutId={`filter-highlight-${id}`}
       aria-hidden="true"
-      transition={{ duration: 0.35, ease }}
+      transition={{ duration: 0.35, ease: easings.settle }}
       className="absolute inset-0 rounded-full bg-accent"
     />
   );

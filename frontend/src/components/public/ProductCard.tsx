@@ -365,7 +365,7 @@ export const ProductCard = memo(function ProductCard({
                 whileTap={{ scale: 0.85 }}
                 className={cn(
                   "flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-full border border-foreground/15 bg-white/40 dark:bg-white/5 text-foreground transition-all duration-200 hover:bg-gold/10 hover:border-gold/40 hover:text-gold cursor-pointer",
-                  isFavorite && "border-gold/50 bg-gold/15 text-gold shadow-[0_0_12px_-2px_rgba(200,169,106,0.5)]"
+                  isFavorite && "border-gold/50 bg-gold/15 text-gold"
                 )}
                 title={isFavorite ? "Remove from wishlist" : "Add to wishlist"}
               >
@@ -390,7 +390,7 @@ export const ProductCard = memo(function ProductCard({
               <button
                 type="button"
                 onClick={handleAddToCartClick}
-                className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep px-3.5 py-1.5 md:px-4 md:py-2 text-[9px] md:text-[10px] font-semibold tracking-[0.14em] uppercase text-obsidian shadow-[0_8px_20px_-6px_rgba(200,169,106,0.6)] transition-[box-shadow,filter,transform] duration-300 hover:shadow-[0_12px_28px_-6px_rgba(200,169,106,0.8)] hover:brightness-105 active:scale-[0.97] cursor-pointer"
+                className="flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep px-3.5 py-1.5 md:px-4 md:py-2 text-[9px] md:text-[10px] font-semibold tracking-[0.14em] uppercase text-obsidian transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 active:scale-[0.97] cursor-pointer"
               >
                 <ShoppingBag size={12} strokeWidth={2} />
                 {soldOut ? "View details" : "Add to Bag"}
@@ -475,7 +475,6 @@ export const ProductCard = memo(function ProductCard({
           whileTap={{ scale: 0.8 }}
           className={cn(
             "glass glass-strong absolute right-2 top-2 z-30 flex h-9 w-9 items-center justify-center rounded-full transition-shadow duration-300 sm:right-3 sm:top-3 sm:h-11 sm:w-11 cursor-pointer",
-            isFavorite && "shadow-[0_0_20px_-2px_rgba(200,169,106,0.6)]"
           )}
         >
           <motion.span
@@ -501,7 +500,7 @@ export const ProductCard = memo(function ProductCard({
           <button
             type="button"
             onClick={handleAddToCartClick}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2.5 text-[11px] font-semibold tracking-[0.2em] uppercase text-obsidian shadow-[0_10px_28px_-8px_rgba(200,169,106,0.6)] transition-[box-shadow,filter,transform] duration-300 hover:shadow-[0_14px_38px_-8px_rgba(200,169,106,0.8)] hover:brightness-105 active:scale-[0.97] cursor-pointer"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2.5 text-[11px] font-semibold tracking-[0.2em] uppercase text-obsidian transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 active:scale-[0.97] cursor-pointer"
           >
             <ShoppingBag size={14} strokeWidth={2} />
             {soldOut ? "View details" : "Add to Bag"}
@@ -597,7 +596,7 @@ export const ProductCard = memo(function ProductCard({
         <button
           type="button"
           onClick={handleAddToCartClick}
-          className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2 text-[10px] tracking-[0.16em] sm:min-h-[44px] sm:py-2.5 sm:text-[11px] sm:tracking-[0.2em] md:hidden cursor-pointer shadow-[0_10px_28px_-8px_rgba(200,169,106,0.6)] transition-[box-shadow,filter,transform] duration-300 hover:shadow-[0_14px_38px_-8px_rgba(200,169,106,0.8)] hover:brightness-105 active:scale-[0.97]"
+          className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep py-2 text-[10px] tracking-[0.16em] sm:min-h-[44px] sm:py-2.5 sm:text-[11px] sm:tracking-[0.2em] md:hidden cursor-pointer transition-[box-shadow,filter,transform] duration-300 hover:brightness-105 active:scale-[0.97]"
         >
           <ShoppingBag size={13} strokeWidth={2} />
           {soldOut ? "View details" : "Add to Bag"}

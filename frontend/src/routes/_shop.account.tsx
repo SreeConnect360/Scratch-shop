@@ -709,7 +709,7 @@ function ShopDashboard() {
                     }}
                     className={`flex items-center justify-between w-full text-left text-[10px] uppercase tracking-wider font-bold py-3.5 px-5 rounded-2xl transition-all duration-300 cursor-pointer border ${
                       isActive 
-                        ? "bg-accent/15 border-accent text-accent shadow-[0_0_15px_rgba(212,175,55,0.2)]" 
+                        ? "bg-accent/15 border-accent text-accent" 
                         : "border-transparent hover:bg-black/5 dark:hover:bg-white/5 text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -975,7 +975,7 @@ function ShopDashboard() {
                                 }}
                                 className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-full text-xs font-semibold tracking-wider transition-all cursor-pointer border ${
                                   isSelected
-                                    ? "bg-accent/20 border-accent text-accent shadow-[0_0_12px_rgba(212,175,55,0.3)]"
+                                    ? "bg-accent/20 border-accent text-accent"
                                     : "bg-black/5 dark:bg-white/5 border-black/15 dark:border-white/10 text-muted-foreground hover:text-foreground hover:border-black/30 dark:hover:border-white/20"
                                 }`}
                               >
@@ -1404,7 +1404,7 @@ function ShopDashboard() {
                     setAddrDistrict("");
                     setAddrState("");
                   }}
-                  className="w-full bg-white/5 border border-dashed border-white/20 hover:border-accent/40 p-5 rounded-2xl flex items-center justify-center gap-2 text-accent font-bold hover:bg-white/10 hover:shadow-[0_0_15px_rgba(212,175,55,0.1)] transition-all cursor-pointer text-xs uppercase tracking-widest"
+                  className="w-full bg-white/5 border border-dashed border-white/20 hover:border-accent/40 p-5 rounded-2xl flex items-center justify-center gap-2 text-accent font-bold hover:bg-white/10 transition-all cursor-pointer text-xs uppercase tracking-widest"
                 >
                   <Plus className="w-4 h-4 text-accent" /> Add Address
                 </button>
@@ -1616,7 +1616,7 @@ function ShopDashboard() {
                     const isMajor = state.majorAddresses?.[user.id] === addr;
                     const parsed = parseSingleAddress(addr);
                     return (
-                      <div key={idx} className={`flex justify-between items-center p-4 rounded-2xl bg-white/5 border transition-all ${isMajor ? 'border-accent/50 shadow-[0_0_12px_rgba(212,175,55,0.15)] bg-accent/5' : 'border-white/10'}`}>
+                      <div key={idx} className={`flex justify-between items-center p-4 rounded-2xl bg-white/5 border transition-all ${isMajor ? 'border-accent/50 bg-accent/5' : 'border-white/10'}`}>
                         <div className="flex flex-col sm:flex-row sm:items-center gap-3 text-xs leading-relaxed flex-1">
                           <div className="flex gap-2 items-start">
                             <MapPin className={`w-4 h-4 shrink-0 mt-0.5 ${isMajor ? 'text-accent' : 'text-muted-foreground'}`} />
