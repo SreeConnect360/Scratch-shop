@@ -1,34 +1,26 @@
 import { Link } from "@tanstack/react-router";
 import { SmartImage } from "@/components/shop/SmartImage";
 import { CARD_WIDTHS } from "@/lib/image-size";
-import { cn } from "@/lib/utils";
 import type { RailProduct } from "./rail-products";
 
 interface HangingRailProps {
   products: RailProduct[];
-  /** True when this is the rail shoppers use, false while it only stands in for the 3D one. */
-  isInteractive?: boolean;
 }
 
 /**
- * The same clothes rail drawn with CSS perspective. It shows at once while the 3D view and its photos
- * load, and stays when the browser cannot draw 3D, so a collection is always a rail and never a flat grid.
+ * The same clothes rail drawn with CSS perspective, only for browsers that cannot draw 3D.
  * Sizes follow the 3D camera: one of its units is 26% of the stage height.
  */
-export function HangingRail({ products, isInteractive = false }: HangingRailProps) {
+export function HangingRail({ products }: HangingRailProps) {
   return (
-    <div className="absolute inset-0 [container-type:size]" aria-hidden={!isInteractive}>
+    <div className="absolute inset-0 [container-type:size]">
       <span className="absolute inset-x-0 top-[15%] z-10 h-[5px] bg-gradient-to-b from-gold-soft via-gold to-gold-deep" />
       <ul
-        className={cn(
-          "no-scrollbar flex h-full justify-center-safe px-[12cqh] pt-[15cqh]",
-          isInteractive ? "overflow-x-auto overflow-y-hidden overscroll-x-contain" : "pointer-events-none overflow-hidden",
-        )}
+        className="no-scrollbar flex h-full justify-center-safe overflow-x-auto overflow-y-hidden overscroll-x-contain px-[12cqh] pt-[15cqh]"
         style={{ ["--gap" as string]: `clamp(16.2cqh, ${86 / Math.max(products.length, 1)}cqw, 31.2cqh)` }}
       >
         {products.map((product) => (
           <li key={product.id} className="group/piece relative flex w-[var(--gap)] shrink-0 justify-center hover:z-20 focus-within:z-20">
-            {isInteractive ? (
               <Link
                 to="/product/$productId"
                 params={{ productId: product.slug }}
@@ -41,9 +33,6 @@ export function HangingRail({ products, isInteractive = false }: HangingRailProp
                   <span className="tabular-nums text-muted-foreground">{product.price}</span>
                 </span>
               </Link>
-            ) : (
-              <Piece product={product} />
-            )}
           </li>
         ))}
       </ul>
@@ -60,7 +49,7 @@ function Piece({ product }: { product: RailProduct }) {
           src={product.image}
           widths={CARD_WIDTHS}
           sizes="200px"
-          className="h-full w-full object-cover [clip-path:polygon(38%_0,62%_0,100%_9%,97%_100%,3%_100%,0_9%)]"
+          className="h-full w-full object-cover rounded-t-[42%_12%]"
         />
       </span>
     </span>

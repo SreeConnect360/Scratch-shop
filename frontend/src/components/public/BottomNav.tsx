@@ -37,8 +37,8 @@ export default function BottomNav({ bagCount, onSearch }: Props) {
     <nav aria-label="Main" className="glass-dock fixed inset-x-0 bottom-0 z-[90] pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="mx-auto grid h-[62px] max-w-md grid-cols-5 items-stretch px-1">
         {LEFT.map(renderTab)}
-        <button type="button" aria-label="Search" onClick={onSearch} className="group relative flex cursor-pointer items-center justify-center">
-          <span className="flex h-12 w-12 -translate-y-3 items-center justify-center rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep text-obsidian shadow-[0_8px_20px_-6px_rgba(200,169,106,0.8)] ring-4 ring-background transition-shadow duration-200 group-active:shadow-[0_0_26px_2px_rgba(200,169,106,0.95)]">
+        <button type="button" aria-label="Search" onClick={onSearch} className="relative flex cursor-pointer items-center justify-center">
+          <span className="flex h-12 w-12 -translate-y-3 items-center justify-center rounded-full bg-gradient-to-br from-gold-soft via-gold to-gold-deep text-obsidian shadow-[0_8px_20px_-6px_rgba(200,169,106,0.8)] ring-4 ring-background">
             <Search size={23} />
           </span>
         </button>

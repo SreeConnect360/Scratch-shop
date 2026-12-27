@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BackSide,
   FrontSide,
@@ -37,8 +37,6 @@ interface GarmentProps {
   hanger: HangerGeometry;
   register: (index: number, handle: GarmentHandle | null) => void;
   onReady: () => void;
-  /** The photo is on the cloth, or is known to be missing. */
-  onSettled: (index: number) => void;
 }
 
 /** Bends the cloth further the lower it hangs, so the hem trails behind the hanger. */
@@ -57,7 +55,7 @@ function bendWithSway(sway: { value: number }) {
   };
 }
 
-function useGarmentTextures({ image, reverseImage }: RailProduct, onReady: () => void, onSettled: () => void) {
+function useGarmentTextures({ image, reverseImage }: RailProduct, onReady: () => void) {
   const [textures, setTextures] = useState<GarmentTextures | null>(null);
 
   useEffect(() => {
@@ -70,29 +68,22 @@ function useGarmentTextures({ image, reverseImage }: RailProduct, onReady: () =>
         setTextures(result);
       })
       // The garment still hangs as plain cloth, with its tag and its place in the panel.
-      .catch((error) => {
-        console.warn("[collections] photo unavailable:", error);
-        if (!cancelled) onSettled();
-      });
+      .catch((error) => console.warn("[collections] photo unavailable:", error));
     return () => {
       cancelled = true;
       if (loaded) disposeGarmentTextures(loaded);
     };
-  }, [image, reverseImage, onSettled]);
+  }, [image, reverseImage]);
 
-  useEffect(() => {
-    onReady();
-    if (textures) onSettled();
-  }, [textures, onReady, onSettled]);
+  useEffect(onReady, [textures, onReady]);
   return textures;
 }
 
-export function Garment({ product, index, hanger, register, onReady, onSettled }: GarmentProps) {
+export function Garment({ product, index, hanger, register, onReady }: GarmentProps) {
   const root = useRef<Group>(null);
   const turn = useRef<Group>(null);
   const tag = useRef<Group>(null);
-  const settle = useCallback(() => onSettled(index), [onSettled, index]);
-  const textures = useGarmentTextures(product, onReady, settle);
+  const textures = useGarmentTextures(product, onReady);
   const cutoutAspect = textures?.cutoutAspect ?? null;
 
   const cloth = useMemo(() => createClothGeometry(cutoutAspect), [cutoutAspect]);

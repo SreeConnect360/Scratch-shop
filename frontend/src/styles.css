@@ -1166,7 +1166,10 @@ html {
   }
 }
 
-.shop-portal-layout { --header-height: 4rem; }
+.shop-portal-layout {
+  --header-height: 4rem;
+  -webkit-tap-highlight-color: transparent;
+}
 @media (min-width: 768px) {
   .shop-portal-layout { --header-height: 5rem; }
 }
@@ -1231,27 +1234,6 @@ html {
   .hero-progress, .hero-zoom, .hero-copy > *, .skeleton { animation: none; }
 }
 
-/* ---------- Light that spreads through a pressed control ---------- */
-.press-clip {
-  position: fixed;
-  z-index: 9999;
-  overflow: hidden;
-  pointer-events: none;
-  animation: press-fade 0.55s ease-out forwards;
-}
-.press-clip > span {
-  position: absolute;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side, rgba(228, 207, 163, 0.6), rgba(200, 169, 106, 0.32) 70%, transparent);
-  animation: press-spread 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-@keyframes press-fade {
-  40% { opacity: 1; }
-  to { opacity: 0; }
-}
-@keyframes press-spread {
-  from { scale: 0; }
-}
 
 /* ---------- Navigation that answers the mouse and keyboard ---------- */
 .icon-glow {
@@ -1278,7 +1260,4 @@ html {
     box-shadow: 0 0 22px -6px rgba(200, 169, 106, 0.55);
   }
   .link-slide:hover { translate: 5px 0; }
-}
-.icon-glow:active, .nav-glow:active {
-  box-shadow: 0 0 26px -2px rgba(200, 169, 106, 0.85);
 }

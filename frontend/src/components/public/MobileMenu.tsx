@@ -28,7 +28,7 @@ type Props = {
   onSignOut: () => void;
 };
 
-const ROW = "flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors active:bg-gold/10";
+const ROW = "flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors active:bg-foreground/5";
 
 /** Side panel for phones: shopping first, then the shopper's own pages. */
 export function MobileMenu({ categories, userName, theme, onToggleTheme, onSignOut }: Props) {
@@ -58,7 +58,7 @@ export function MobileMenu({ categories, userName, theme, onToggleTheme, onSignO
           <div className="flex-1 overflow-y-auto overscroll-contain px-2 pb-6 pt-3">
             <nav aria-label="Shop">
               {SHOP_LINKS.map(({ label, link }) => (
-                <Link key={label} {...link} onClick={close} className="flex min-h-12 items-center justify-between rounded-xl px-3 font-serif text-xl active:bg-gold/10">
+                <Link key={label} {...link} onClick={close} className="flex min-h-12 items-center justify-between rounded-xl px-3 font-serif text-xl active:bg-foreground/5">
                   {label}
                   <ChevronRight size={18} aria-hidden="true" className="text-accent" />
                 </Link>
@@ -68,7 +68,7 @@ export function MobileMenu({ categories, userName, theme, onToggleTheme, onSignO
               <ul className="mt-3 flex flex-wrap gap-2 px-3">
                 {categories.map(({ name }) => (
                   <li key={name}>
-                    <Link to="/categories" search={{ category: name }} onClick={close} className="flex min-h-10 items-center rounded-full border border-border px-4 text-sm active:border-gold">
+                    <Link to="/categories" search={{ category: name }} onClick={close} className="flex min-h-10 items-center rounded-full border border-border px-4 text-sm active:bg-foreground/5">
                       {name}
                     </Link>
                   </li>

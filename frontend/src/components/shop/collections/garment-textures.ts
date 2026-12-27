@@ -12,7 +12,7 @@ import type { RailProduct } from "./rail-products";
 const PHOTO_WIDTH = 768;
 const PHOTO_HEIGHT = 1024;
 /** Sharp enough for an opened garment, and far smaller than the original upload. */
-const DOWNLOAD_WIDTH = 640;
+const DOWNLOAD_WIDTH = 768;
 const SAMPLE_SIZE = 48;
 const TAG_WIDTH = 160;
 const TAG_HEIGHT = 224;
