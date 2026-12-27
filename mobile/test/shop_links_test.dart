@@ -21,6 +21,12 @@ void main() {
     }
   });
 
+  test("knows Google's sign-in page, which must not open in the browser", () {
+    expect(links.isGoogleSignIn(Uri.parse('https://accounts.google.com/o/oauth2/v2/auth?client_id=x')), isTrue);
+    expect(links.isGoogleSignIn(Uri.parse('https://www.google.com/maps')), isFalse);
+    expect(links.isGoogleSignIn(Uri.parse('https://accounts.google.com.evil.example/')), isFalse);
+  });
+
   test('opens the page of a notification', () {
     expect(links.pageFor('/orders?order=ORD-1').toString(), 'https://reevibes.com/orders?order=ORD-1');
     expect(links.pageFor('https://www.reevibes.com/cart').toString(), 'https://www.reevibes.com/cart');

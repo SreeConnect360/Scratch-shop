@@ -1,33 +1,41 @@
 {
   "project_info": {
-    "project_number": "28862910574",
-    "project_id": "reevibes-app",
-    "storage_bucket": "reevibes-app.firebasestorage.app"
+    "project_number": "855678728689",
+    "project_id": "sreevibes",
+    "storage_bucket": "sreevibes.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:28862910574:android:e7e14e9c80b9b676b3d67f",
+        "mobilesdk_app_id": "1:855678728689:android:ed9c6efe7337afd290ac50",
         "android_client_info": {
           "package_name": "com.reevibes.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "28862910574-5uk6u1pmqcc8sto09eijjr24jiq6vf2v.apps.googleusercontent.com",
+          "client_id": "855678728689-ei0i6duqodu28lud20fllq7ue1qsr3ad.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.reevibes.app",
+            "certificate_hash": "72b09b00641206fe7390edfd713bf18fce719898"
+          }
+        },
+        {
+          "client_id": "855678728689-t2go2jcntnrp11sgbtc25dlkb8ofssl7.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCRboDrEmFVzHTa4LrojNCzAGrqD7Wk_I4"
+          "current_key": "AIzaSyDMWI57W3cg8C68reC6MWeJf8QCNQR_Ww4"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "28862910574-5uk6u1pmqcc8sto09eijjr24jiq6vf2v.apps.googleusercontent.com",
+              "client_id": "855678728689-s70vh2t24a6c7m48506416qcqt9htgfc.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

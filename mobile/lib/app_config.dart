@@ -11,11 +11,11 @@ abstract final class AppConfig {
       '855678728689-s70vh2t24a6c7m48506416qcqt9htgfc.apps.googleusercontent.com';
 
   static const FirebaseOptions firebase = FirebaseOptions(
-    apiKey: 'AIzaSyCRboDrEmFVzHTa4LrojNCzAGrqD7Wk_I4',
-    appId: '1:28862910574:android:e7e14e9c80b9b676b3d67f',
-    messagingSenderId: '28862910574',
-    projectId: 'reevibes-app',
-    storageBucket: 'reevibes-app.firebasestorage.app',
+    apiKey: 'AIzaSyDMWI57W3cg8C68reC6MWeJf8QCNQR_Ww4',
+    appId: '1:855678728689:android:ed9c6efe7337afd290ac50',
+    messagingSenderId: '855678728689',
+    projectId: 'sreevibes',
+    storageBucket: 'sreevibes.firebasestorage.app',
   );
 
   static const Color dark = Color(0xFF0A0A0A);

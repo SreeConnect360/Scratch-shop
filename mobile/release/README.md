@@ -2,8 +2,8 @@
 
 | File | Use |
 | --- | --- |
-| `reevibes-1.1.0.apk` | Install directly on a phone to test |
-| `reevibes-1.1.0.aab` | Upload to Google Play |
+| `reevibes-1.1.1.apk` | Install directly on a phone to test |
+| `reevibes-1.1.1.aab` | Upload to Google Play |
 | `store-listing/` | Icon, feature graphic and texts for the Play page |
 
 The app files are not in git. Build them again with `flutter build apk --release` and
@@ -21,30 +21,33 @@ to a safe place outside this computer. They are not in git. Every update must be
 
 ## 2. Google sign-in inside the app
 
-1. Open <https://console.cloud.google.com/apis/credentials> and choose the project with number **855678728689**,
-   the one that holds the website's sign-in client.
-2. **Create credentials → OAuth client ID → Android**.
-3. Package name: `com.reevibes.app`
-4. SHA-1 of the upload key, for the APK you install yourself:
+Everything uses one Google project: **sreevibes**, number **855678728689**.
+
+1. Open <https://console.firebase.google.com> → **sreevibes** → **Project settings → General → Your apps → com.reevibes.app**.
+2. **Add fingerprint** and paste the SHA-1 of the upload key:
    `19:36:B7:0B:C7:2E:2D:DF:EC:EF:D7:44:FA:08:F5:AA:64:E7:E6:13`
-5. After the first upload to Play, create a **second** Android client with the same package name and the SHA-1 from
+3. After the first upload to Play, add a **second** fingerprint: the SHA-1 from
    **Play Console → Test and release → App integrity → App signing key certificate**. Google signs the
    Play version with its own key, so sign-in from Play fails without it.
-6. On the **OAuth consent screen**, the app must be *In production*, not *Testing*.
+4. In Google Cloud, the **OAuth consent screen** of the same project must be *In production*, not *Testing*.
 
-There is nothing to paste into the code. A new client can take a few minutes to work.
+`72:B0:9B:…` is only this computer's test key. Keep it for test builds; the real app does not use it.
+There is nothing to paste into the code. A new fingerprint can take a few minutes to work.
 
 ## 3. Notifications on phones
 
-1. Open <https://console.firebase.google.com>, project **reevibes-app**.
+1. Open <https://console.firebase.google.com>, project **sreevibes**.
 2. **Project settings → Service accounts → Generate new private key**. A JSON file downloads. Keep it private.
-3. In Render, open the backend → **Environment** → add `FIREBASE_SERVICE_ACCOUNT` and paste the whole file as the value.
+   A key from another project, such as the older reevibes-app, does not work with this app.
+3. In Render, open the backend → **Environment** → set `FIREBASE_SERVICE_ACCOUNT` to the whole file.
 4. Save. Render restarts by itself.
+
+The Web Push key pair in Firebase is not needed: the website already has its own.
 
 ## 4. Links that open the app
 
 Shop links open in the app once the website serves `/.well-known/assetlinks.json`. It already holds the upload key.
-Add the SHA-256 of the Play app signing key (same page as in 2.5) as a second line in
+Add the SHA-256 of the Play app signing key (same page as in 2.3) as a second line in
 `frontend/public/.well-known/assetlinks.json` and publish the website again.
 
 ## 5. Google Play
@@ -90,5 +93,5 @@ Data is encrypted in transit: yes. Customers can ask for deletion: yes.
 
 ## 7. The next version
 
-Raise `version` in `mobile/pubspec.yaml` (for example `1.1.1+9`; the number after `+` must always go up), build again
+Raise `version` in `mobile/pubspec.yaml` (for example `1.1.2+10`; the number after `+` must always go up), build again
 and upload. Website and admin changes need no new app version.

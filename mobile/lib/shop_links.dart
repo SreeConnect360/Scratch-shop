@@ -9,6 +9,9 @@ class ShopLinks {
       address.port == shop.port &&
       (address.host == shop.host || address.host == 'www.${shop.host}');
 
+  /// Google's sign-in web page. A sign-in there stays in the browser, so the app never opens it.
+  bool isGoogleSignIn(Uri address) => address.host == 'accounts.google.com';
+
   /// The shop page for a path or link from a notification or another app; the home page for anything else.
   Uri pageFor(String? link) {
     final address = Uri.tryParse(link ?? '');

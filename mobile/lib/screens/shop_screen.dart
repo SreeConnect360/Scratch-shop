@@ -124,8 +124,19 @@ class _ShopScreenState extends State<ShopScreen> {
     final address = Uri.tryParse(request.url);
     if (address == null) return NavigationDecision.prevent;
     if (_links.contains(address)) return NavigationDecision.navigate;
+    if (_links.isGoogleSignIn(address)) {
+      _askToReopen();
+      return NavigationDecision.prevent;
+    }
     unawaited(_openElsewhere(address));
     return NavigationDecision.prevent;
+  }
+
+  /// Only a page older than this app still sends people to Google's website.
+  void _askToReopen() {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Please close the app and open it again, then continue with Google.'),
+    ));
   }
 
   Future<void> _openElsewhere(Uri address) async {
