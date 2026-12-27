@@ -21,6 +21,7 @@ public class GoogleIdentityService {
 
     private static final Logger log = LoggerFactory.getLogger(GoogleIdentityService.class);
     private static final String TOKEN_INFO = "https://oauth2.googleapis.com/tokeninfo?access_token={token}";
+    private static final String ID_TOKEN_INFO = "https://oauth2.googleapis.com/tokeninfo?id_token={token}";
     private static final String USER_INFO = "https://www.googleapis.com/oauth2/v3/userinfo";
 
     public record Identity(String email, String name) {
@@ -55,6 +56,24 @@ public class GoogleIdentityService {
                     name == null ? "" : name.toString());
         } catch (RestClientException e) {
             log.warn("Google rejected a sign-in token: {}", e.getClass().getSimpleName());
+            throw rejected();
+        }
+    }
+
+    /** The phone app signs in with Google's own account picker, which hands over an identity token. */
+    public Identity fromGoogleIdToken(String idToken) {
+        requireToken(idToken);
+        try {
+            Map<?, ?> info = http.getForObject(ID_TOKEN_INFO, Map.class, idToken);
+            if (info == null || !clientIds.contains(String.valueOf(info.get("aud")))
+                    || !"true".equals(String.valueOf(info.get("email_verified")))) {
+                throw rejected();
+            }
+            Object name = info.get("name");
+            return new Identity(AccountService.normalizeEmail(String.valueOf(info.get("email"))),
+                    name == null ? "" : name.toString());
+        } catch (RestClientException e) {
+            log.warn("Google rejected an identity token: {}", e.getClass().getSimpleName());
             throw rejected();
         }
     }

@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -48,6 +49,10 @@ public class ShiprocketService {
     public record Registration(String orderId, String shipmentId) {
     }
 
+    /** The courier Shiprocket recommends for a pincode. The arrival text is null when only the days are known. */
+    public record Delivery(String arrival, Integer days) {
+    }
+
     /** Fields are null until Shiprocket knows them. */
     public record Progress(String status, String awb, String courier, String estimatedDelivery, List<?> scans) {
     }
@@ -56,6 +61,7 @@ public class ShiprocketService {
     private static final String BASE_URL = "https://apiv2.shiprocket.in/v1/external";
     /** Tokens last ten days. */
     private static final Duration TOKEN_LIFETIME = Duration.ofDays(9);
+    private static final Duration WAREHOUSE_LIFETIME = Duration.ofHours(6);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(25);
     /** 502 and 503 can be replaced by the host's own error page, which would hide the message. */
@@ -68,6 +74,8 @@ public class ShiprocketService {
     private final String warehouseNickname;
     private String token;
     private Instant tokenExpiry = Instant.EPOCH;
+    private String warehousePincode;
+    private Instant warehouseExpiry = Instant.EPOCH;
 
     public ShiprocketService(ObjectMapper json,
                              @Value("${shiprocket.email}") String email,
@@ -126,6 +134,41 @@ public class ShiprocketService {
                 firstText(tracking.get("etd"), track.get("edd"), eta), scans);
     }
 
+    /** How soon a parcel from the warehouse reaches a pincode. Empty when no courier goes there. */
+    public Optional<Delivery> deliveryTo(String pincode) {
+        String path = "/courier/serviceability/?pickup_postcode=" + warehousePincode() + "&delivery_postcode=" + pincode
+                + "&weight=" + Parcel.DEFAULT.weight() + "&cod=0";
+        Map<String, Object> reply;
+        try {
+            reply = request(HttpMethod.GET, path, null);
+        } catch (HttpClientErrorException.NotFound | HttpClientErrorException.UnprocessableEntity noCourier) {
+            return Optional.empty();
+        } catch (RestClientException e) {
+            throw explain("/courier/serviceability", e);
+        }
+        Map<?, ?> data = map(reply.get("data"));
+        List<Map<String, Object>> couriers = data.get("available_courier_companies") instanceof List<?> found
+                ? found.stream().filter(Map.class::isInstance).map(ShiprocketService::map).toList() : List.of();
+        String recommended = firstText(data.get("recommended_courier_company_id"),
+                data.get("shiprocket_recommended_courier_id"));
+        return couriers.stream()
+                .filter(courier -> recommended != null && recommended.equals(text(courier.get("courier_company_id"))))
+                .findFirst().or(() -> couriers.stream().findFirst())
+                .map(courier -> new Delivery(text(courier.get("etd")), wholeNumber(courier.get("estimated_delivery_days"))));
+    }
+
+    private synchronized String warehousePincode() {
+        if (warehousePincode == null || Instant.now().isAfter(warehouseExpiry)) {
+            String found = text(warehouse().get("pin_code"));
+            if (found == null) {
+                throw failed("The pickup address in Shiprocket has no pincode.");
+            }
+            warehousePincode = found;
+            warehouseExpiry = Instant.now().plus(WAREHOUSE_LIFETIME);
+        }
+        return warehousePincode;
+    }
+
     public String labelUrl(String shipmentId) {
         Map<?, ?> reply = send(HttpMethod.POST, "/courier/generate/label", Map.of("shipment_id", List.of(shipmentId)));
         return documentUrl(reply, "label_url", "The label is ready only after you choose a courier in Shiprocket.");
@@ -158,15 +201,18 @@ public class ShiprocketService {
 
     private Map<String, Object> send(HttpMethod method, String path, Object body) {
         try {
-            return exchange(method, path, body, token(false));
-        } catch (HttpClientErrorException.Unauthorized expired) {
-            try {
-                return exchange(method, path, body, token(true));
-            } catch (RestClientException e) {
-                throw explain(path, e);
-            }
+            return request(method, path, body);
         } catch (RestClientException e) {
             throw explain(path, e);
+        }
+    }
+
+    /** Signs in again once when the token ran out. */
+    private Map<String, Object> request(HttpMethod method, String path, Object body) {
+        try {
+            return exchange(method, path, body, token(false));
+        } catch (HttpClientErrorException.Unauthorized expired) {
+            return exchange(method, path, body, token(true));
         }
     }
 
@@ -251,6 +297,14 @@ public class ShiprocketService {
             if (found != null) return found;
         }
         return null;
+    }
+
+    private static Integer wholeNumber(Object value) {
+        try {
+            return text(value) == null ? null : (int) Math.ceil(Double.parseDouble(text(value)));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static String text(Object value) {

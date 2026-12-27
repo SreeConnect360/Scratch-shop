@@ -1,5 +1,6 @@
 package com.reevibes.ai.controller;
 
+import com.reevibes.ai.push.AppDevices;
 import com.reevibes.ai.push.PushKeys;
 import com.reevibes.ai.push.PushSender;
 import com.reevibes.ai.push.PushSubscription;
@@ -24,11 +25,14 @@ public class PushController {
     private final PushKeys keys;
     private final PushSubscriptionStore subscriptions;
     private final PushSender sender;
+    private final AppDevices devices;
 
-    public PushController(PushKeys keys, PushSubscriptionStore subscriptions, PushSender sender) {
+    public PushController(PushKeys keys, PushSubscriptionStore subscriptions, PushSender sender,
+                          AppDevices devices) {
         this.keys = keys;
         this.subscriptions = subscriptions;
         this.sender = sender;
+        this.devices = devices;
     }
 
     @GetMapping("/key")
@@ -41,6 +45,21 @@ public class PushController {
                                           @RequestBody PushSubscription subscription) {
         subscriptions.save(customer.userId(), subscription);
         return Map.of("subscribed", true);
+    }
+
+    @PostMapping("/devices")
+    public Map<String, Boolean> addPhone(@RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal customer,
+                                         @RequestBody Map<String, String> body) {
+        devices.save(customer.userId(), body.get("token"));
+        return Map.of("subscribed", true);
+    }
+
+    /** Called when someone signs out of the app. */
+    @PostMapping("/devices/forget")
+    public Map<String, Boolean> removePhone(@RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal customer,
+                                            @RequestBody Map<String, String> body) {
+        devices.forget(customer.userId(), body.get("token"));
+        return Map.of("subscribed", false);
     }
 
     /** Admin only: how many customers a message can reach in their browser. */

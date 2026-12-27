@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.reevibes.app",
+      "sha256_cert_fingerprints": [
+        "39:56:91:44:5D:CD:AA:18:38:79:C6:03:44:43:2B:94:A2:21:27:F5:50:D7:87:68:AD:B4:05:9C:2B:FD:65:94"
+      ]
+    }
+  }
+]

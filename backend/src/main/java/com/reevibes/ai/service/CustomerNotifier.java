@@ -1,43 +1,37 @@
 package com.reevibes.ai.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
-/** Adds a message to the bell menu of a customer's account. */
+/** Tells one customer something: in their bell, and through it in their browser and phone. */
 @Service
 public class CustomerNotifier {
 
-    private static final Logger log = LoggerFactory.getLogger(CustomerNotifier.class);
+    public static final String ORDER = "order";
+    public static final String REVIEW = "review";
+    private static final int MAX_TITLE = 120;
+    private static final int MAX_BODY = 500;
 
     private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
 
-    public CustomerNotifier(JdbcTemplate jdbc, ObjectMapper json) {
+    public CustomerNotifier(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
-        this.json = json;
     }
 
-    public void send(String customerId, String icon, String title, String body) {
-        try {
-            String message = json.writeValueAsString(List.of(Map.of(
-                    "id", "n-" + UUID.randomUUID(), "icon", icon, "title", title, "body", body,
-                    "time", Instant.now().toString(), "unread", true)));
-            jdbc.update("""
-                    UPDATE public.customer_accounts
-                    SET notifications = ?::jsonb || coalesce(notifications, '[]'::jsonb), updated_at = now()
-                    WHERE id = ?
-                    """, message, customerId);
-        } catch (JsonProcessingException e) {
-            log.error("Could not write a notification for customer {}", customerId, e);
-        }
+    public void order(String customerId, String orderId, String title, String body) {
+        send(customerId, ORDER, orderId, title, body, null);
+    }
+
+    public void send(String customerId, String kind, String orderId, String title, String body, String image) {
+        String picture = image == null || image.isBlank() || image.startsWith("data:") || image.length() > 1000 ? null : image;
+        // Orders of deleted accounts have nobody left to tell.
+        jdbc.update("""
+                INSERT INTO public.shop_notifications (kind, title, body, link, image, item_id, user_id, source)
+                SELECT ?, ?, ?, ?, ?, ?, id, 'auto' FROM public.customer_accounts WHERE id = ?
+                """, kind, cut(title, MAX_TITLE), cut(body, MAX_BODY), "/orders?order=" + orderId, picture, orderId, customerId);
+    }
+
+    private static String cut(String text, int length) {
+        return text.length() <= length ? text : text.substring(0, length - 1) + "…";
     }
 }

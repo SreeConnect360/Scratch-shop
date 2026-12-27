@@ -127,7 +127,9 @@ public class AuthController {
 
     @PostMapping("/google")
     public Map<String, Object> googleSignIn(@RequestBody Map<String, String> request) {
-        return externalSession(google.fromGoogleAccessToken(request.get("accessToken")));
+        String idToken = request.get("idToken");
+        return externalSession(idToken != null ? google.fromGoogleIdToken(idToken)
+                : google.fromGoogleAccessToken(request.get("accessToken")));
     }
 
     @PostMapping("/supabase")

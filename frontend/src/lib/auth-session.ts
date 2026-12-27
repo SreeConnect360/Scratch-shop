@@ -90,6 +90,11 @@ export function signInWithGoogle(accessToken: string): Promise<AuthSession> {
   return apiPost("/api/auth/google", { accessToken });
 }
 
+/** Sign-in from the phone app: Google's own account list hands over a signed proof instead of an access token. */
+export function signInWithGoogleProof(idToken: string): Promise<AuthSession> {
+  return apiPost("/api/auth/google", { idToken });
+}
+
 export function sendEmailCode(email: string, type: EmailCodePurpose): Promise<unknown> {
   return apiPost("/api/auth/send-otp", { email, type });
 }

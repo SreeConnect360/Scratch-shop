@@ -93,14 +93,15 @@ export function getCurrentLocation(): Promise<Coordinates> {
       reject(err);
     };
 
-    // Global timeout of 15s to guarantee response
+    // The browser's own 15s limit starts after the permission question is answered.
+    // This longer one is only for a question that is never answered.
     timerId = setTimeout(() => {
       if (bestCoords) {
         finish(bestCoords);
       } else {
         fail(new Error("Location detection timed out. Please enter your address manually."));
       }
-    }, 15000);
+    }, 60000);
 
     try {
       watchId = navigator.geolocation.watchPosition(
@@ -122,13 +123,20 @@ export function getCurrentLocation(): Promise<Coordinates> {
             setTimeout(() => {
               if (bestCoords) finish(bestCoords);
             }, 800);
+          } else {
+            setTimeout(() => {
+              if (bestCoords) finish(bestCoords);
+            }, 5000);
           }
         },
         (err) => {
           if (err.code === err.PERMISSION_DENIED) {
-            fail(new Error("Location permission denied. Please allow location access in browser settings or enter your address manually."));
+            fail(new Error("Location permission denied. Please allow location in your settings or enter your address manually."));
           } else if (!bestCoords && err.code === err.POSITION_UNAVAILABLE) {
             fail(new Error("Location signal is unavailable. Please enter your address manually."));
+          } else if (err.code === err.TIMEOUT) {
+            if (bestCoords) finish(bestCoords);
+            else fail(new Error("Location detection timed out. Please enter your address manually."));
           }
         },
         {

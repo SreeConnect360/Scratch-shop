@@ -8,7 +8,8 @@ import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { EmailCodeDialog } from "@/components/auth/EmailCodeDialog";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
-import { createAccount, sendEmailCode, signInWithGoogle, verifyEmailCode } from "@/lib/auth-session";
+import { createAccount, sendEmailCode, signInWithGoogle, signInWithGoogleProof, verifyEmailCode, type AuthSession } from "@/lib/auth-session";
+import { askApp, isInApp } from "@/lib/native-app";
 import { getPasswordError, PASSWORD_MAX_LENGTH } from "@/lib/password-rules";
 import { usePortal } from "@/lib/portal-state";
 import { getReturnPath } from "@/lib/return-path";
@@ -155,23 +156,33 @@ function ShopRegisterPage() {
     }
   };
 
+  /** `open` answers null when the customer closed Google's account list. */
+  const openGoogleSession = async (open: () => Promise<AuthSession | null>) => {
+    setError(null);
+    setIsGoogleLoading(true);
+    try {
+      const session = await open();
+      if (!session) return;
+      await startSession(session);
+      toast.success(`Welcome, ${session.user.firstName}! Signed in with Google.`);
+      router.history.push(getReturnPath());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const appGoogleLogin = () =>
+    openGoogleSession(async () => {
+      const proof = await askApp("googleSignIn", null);
+      return proof ? signInWithGoogleProof(proof) : null;
+    });
+
   const googleLogin = useGoogleLogin({
-    onSuccess: async ({ access_token }) => {
-      setError(null);
-      setIsGoogleLoading(true);
-      try {
-        const session = await signInWithGoogle(access_token);
-        await startSession(session);
-        toast.success(`Welcome, ${session.user.firstName}! Signed in with Google.`);
-        router.history.push(getReturnPath());
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
-        setError(message);
-        toast.error(message);
-      } finally {
-        setIsGoogleLoading(false);
-      }
-    },
+    onSuccess: ({ access_token }) => openGoogleSession(() => signInWithGoogle(access_token)),
     onError: () => setError("Google sign-in didn't finish. Please try again."),
     onNonOAuthError: () => setError("The Google sign-in window was closed or blocked."),
   });
@@ -287,7 +298,8 @@ function ShopRegisterPage() {
         isLoading={isGoogleLoading}
         onClick={() => {
           setError(null);
-          googleLogin();
+          if (isInApp()) void appGoogleLogin();
+          else googleLogin();
         }}
       />
 

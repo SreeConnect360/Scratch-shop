@@ -31,8 +31,9 @@ export async function saveNotificationState(userId: string, { readAt, dismissed 
   await request(STATE, { method: "POST", body: JSON.stringify(row) }, "resolution=merge-duplicates,return=representation");
 }
 
+/** Order updates and review reminders are personal and automatic, so they stay out of the admin list. */
 export const fetchSentNotifications = (): Promise<ShopNotification[]> =>
-  request(`${TABLE}?select=${FIELDS}&order=created_at.desc&limit=${ADMIN_LIMIT}`);
+  request(`${TABLE}?select=${FIELDS}&kind=not.in.(order,review)&order=created_at.desc&limit=${ADMIN_LIMIT}`);
 
 /** Shown in the shop at once. The server then passes it on to browsers. */
 export async function sendNotification(draft: NotificationDraft): Promise<ShopNotification> {

@@ -8,4 +8,6 @@ import java.util.List;
 @Repository
 public interface ProductReviewRepository extends JpaRepository<ProductReview, String> {
     List<ProductReview> findByProductId(String productId);
+
+    List<ProductReview> findByUserId(String userId);
 }

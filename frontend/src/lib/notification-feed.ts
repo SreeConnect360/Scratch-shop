@@ -1,6 +1,6 @@
 import type { Notif } from "./portal-state";
 
-export type NotificationKind = "product" | "collection" | "sale" | "price_drop" | "coupon" | "info";
+export type NotificationKind = "product" | "collection" | "sale" | "price_drop" | "coupon" | "info" | "order" | "review";
 
 /** A row of `shop_notifications`. */
 export interface ShopNotification {

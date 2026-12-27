@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { followBackButton, followTaps, tellApp } from "@/lib/native-app";
 import { useInBrowser } from "./use-in-browser";
 
 type Theme = "light" | "dark";
@@ -26,7 +27,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.classList.add(chosen);
     root.dataset.theme = chosen;
     try { localStorage.setItem(STORAGE_KEY, chosen); } catch {}
+    // The app colours the phone's bars to match, and takes its start screen away.
+    tellApp("theme", chosen);
   }, [chosen]);
+
+  useEffect(followTaps, []);
+  useEffect(followBackButton, []);
 
   // The server always draws the dark icon; the page colours are already right before that.
   const theme = isInBrowser ? chosen : "dark";

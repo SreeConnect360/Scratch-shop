@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Bell, X } from "@/components/icons";
 import { useShopNotifications } from "@/hooks/use-shop-notifications";
 import { getPushStatus, turnOffPush, turnOnPush, type PushStatus } from "@/lib/browser-push";
+import { isInApp } from "@/lib/native-app";
 import { formatAge, type FeedItem } from "@/lib/notification-feed";
 import type { Notif } from "@/lib/portal-state";
 import { cn } from "@/lib/utils";
@@ -120,7 +121,7 @@ function BrowserNotifications() {
       setStatus(await (status === "on" ? turnOffPush() : turnOnPush()));
     } catch (error) {
       console.error("Browser notifications could not be changed:", error);
-      toast.error("Browser notifications could not be turned on. Please try again in a minute.");
+      toast.error("Notifications could not be turned on. Please try again in a minute.");
     } finally {
       setIsBusy(false);
     }
@@ -133,8 +134,8 @@ function BrowserNotifications() {
         {status === "blocked"
           ? "This browser blocks our notifications. Allow them in the site settings next to the address."
           : status === "on"
-            ? "You also get these when the shop is closed."
-            : "Get these even when the shop is closed."}
+            ? isInApp() ? "You also get these when the app is closed." : "You also get these when the shop is closed."
+            : isInApp() ? "Get these even when the app is closed." : "Get these even when the shop is closed."}
       </p>
       {status !== "blocked" && (
         <button type="button" disabled={isBusy} onClick={() => void toggle()} className="min-h-10 shrink-0 cursor-pointer rounded-full border border-gold/50 px-4 text-xs font-semibold text-foreground transition-colors hover:bg-gold/10 disabled:opacity-50">

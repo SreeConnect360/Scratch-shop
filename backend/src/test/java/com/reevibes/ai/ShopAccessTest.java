@@ -181,17 +181,20 @@ class ShopAccessTest extends ApiTestBase {
         Customer other = signUp("other@example.com");
         String id = post("/api/orders", customer.token(), order("p5", 500, 0, "pay_3")).json().get("id").asText();
         Map<String, Object> request = new HashMap<>(Map.of("orderId", id, "productId", "p5", "productName", "P",
-                "customerId", other.id(), "customerName", "C", "reason", "fit", "refundAmount", 500,
+                "customerId", other.id(), "customerName", "C", "reason", "fit", "refundAmount", 50_000,
                 "status", "Refund Completed"));
 
         assertThat(post("/api/returns", other.token(), request).status()).isEqualTo(404);
         assertThat(post("/api/returns", customer.token(), request).status()).as("not delivered yet").isEqualTo(409);
-        jdbc.update("update shop_orders set status = 'Delivered' where id = ?", id);
+        jdbc.update("update shop_orders set status = 'Delivered', items_json = ? where id = ?",
+                "[{\"productId\":\"p5\",\"selectedSize\":\"M\",\"qty\":2,\"price\":300}]", id);
+        request.put("qty", 2);
         Response created = post("/api/returns", customer.token(), request);
+        assertThat(created.status()).as(created.body()).isEqualTo(200);
         assertThat(created.json().get("status").asText()).isEqualTo("Return Requested");
         assertThat(created.json().get("customerId").asText()).isEqualTo(customer.id());
-        request.put("refundAmount", 50_000);
-        assertThat(post("/api/returns", customer.token(), request).status()).isEqualTo(400);
+        assertThat(created.json().get("refundAmount").decimalValue()).isEqualByComparingTo("500");
+        assertThat(post("/api/returns", customer.token(), request).status()).as("the same piece twice").isEqualTo(409);
     }
 
     @Test
@@ -210,6 +213,8 @@ class ShopAccessTest extends ApiTestBase {
     @Test
     void reviewsHideTheReviewersEmailFromThePublic() throws Exception {
         Customer customer = signUp("reviewer@example.com");
+        String id = post("/api/orders", customer.token(), order("p6", 500, 0, "pay_6")).json().get("id").asText();
+        jdbc.update("update shop_orders set status = 'Delivered' where id = ?", id);
         post("/api/reviews", customer.token(), Map.of("productId", "p6", "userName", "R", "rating", 5,
                 "comment", "good", "userEmail", "someone-else@example.com"));
 

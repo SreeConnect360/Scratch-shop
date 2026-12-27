@@ -202,6 +202,8 @@ class FulfillmentTest extends ApiTestBase {
         String id = walletOrder(1000, ADDRESS);
         String first = received(id, 700);
         String second = received(id, 700);
+        // Older requests could ask for more than the piece cost.
+        jdbc.update("update return_requests set refund_amount = 700 where order_id = ?", id);
 
         assertThat(post("/api/returns/" + first + "/process-refund", admin, null).status()).isEqualTo(200);
         assertThat(post("/api/returns/" + second + "/process-refund", admin, null).status()).isEqualTo(409);

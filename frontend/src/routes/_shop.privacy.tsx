@@ -17,7 +17,9 @@ function PrivacyPage() {
           <li><strong>Google sign-in:</strong> if you choose it, your name, email address and profile picture from Google.</li>
           <li><strong>Shopping activity:</strong> your orders, returns, wallet, coupons, bag, wishlist and reviews.</li>
           <li><strong>Payments:</strong> the amount, status and payment ID. Razorpay collects your card, UPI or bank details, and we do not receive them.</li>
-          <li><strong>Return photos:</strong> the pictures you add to a return request.</li>
+          <li><strong>Photos:</strong> the pictures you add to a review or a return request. Photos in a review are shown to other shoppers.</li>
+          <li><strong>Location:</strong> only when you tap “Use my location”, to fill in your city, state and pincode. We do not store the location itself.</li>
+          <li><strong>Notifications:</strong> if you allow them, an address for your browser or phone so that messages can reach it. It is deleted when you sign out.</li>
         </ul>
       </LegalSection>
       <LegalSection title="How we use it">
@@ -38,14 +40,15 @@ function PrivacyPage() {
         <p>These companies process information for us, each only for its own part of the service:</p>
         <ul>
           <li><strong>Razorpay</strong> takes payments and sends refunds.</li>
-          <li><strong>Shiprocket and its couriers</strong> receive your name, address and phone number to deliver and collect parcels.</li>
+          <li><strong>Our courier partners</strong> receive your name, address and phone number to deliver and collect parcels.</li>
           <li><strong>Supabase, Render and Netlify</strong> store our data and run the website.</li>
-          <li><strong>Google</strong> provides Google sign-in and sends our emails.</li>
+          <li><strong>Google</strong> provides Google sign-in, sends our emails and delivers notifications to phones.</li>
+          <li><strong>BigDataCloud</strong> turns your location into a city and pincode when you tap “Use my location”.</li>
         </ul>
         <p>We also share information when the law requires it.</p>
       </LegalSection>
-      <LegalSection title="Storage in your browser">
-        <p>We keep your sign-in, bag, theme choice and recently viewed products in your browser so the shop works between visits. We do not use advertising cookies. Clearing your browser data removes them and signs you out.</p>
+      <LegalSection title="Storage in your browser and in our app">
+        <p>We keep your sign-in, bag, theme choice and recently viewed products in your browser or in our app so the shop works between visits. We do not use advertising cookies. Clearing your browser data removes them and signs you out.</p>
       </LegalSection>
       <LegalSection title="How long we keep it">
         <p>We keep account details while your account is open. We keep order and payment records for as long as tax and accounting rules require, even after an account is closed.</p>
@@ -53,7 +56,9 @@ function PrivacyPage() {
       <LegalSection title="Your choices">
         <ul>
           <li>See or correct your details in <PageLink to="/account" search={{ tab: "profile" }}>your account</PageLink>.</li>
+          <li>Delete your account yourself in <PageLink to="/account" search={{ tab: "profile" }}>your profile</PageLink>, on the website or in the app.</li>
           <li>Ask for a copy of your information, or ask us to delete your account, by emailing <EmailLink /> from your account’s email address.</li>
+          <li>Turn notifications and location off at any time in your browser or phone settings.</li>
           <li>Remove ReeVibes from your Google account at any time in your Google settings.</li>
         </ul>
       </LegalSection>

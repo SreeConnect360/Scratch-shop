@@ -6,6 +6,11 @@ import com.reevibes.ai.repository.ReturnRequestRepository;
 import com.reevibes.ai.repository.ShopOrderRepository;
 import com.reevibes.ai.security.SessionPrincipal;
 import com.reevibes.ai.security.Signatures;
+import com.reevibes.ai.security.ApiException;
+import com.reevibes.ai.service.CustomerOrderView;
+import com.reevibes.ai.service.DeliveryEstimates;
+import com.reevibes.ai.service.TrackingService;
+import org.springframework.web.bind.annotation.RequestParam;
 import com.reevibes.ai.service.OrderFulfillmentService;
 import com.reevibes.ai.service.OrderReceipt;
 import com.reevibes.ai.service.ReturnRefundService;
@@ -46,17 +51,43 @@ public class FulfillmentController {
     private final ShopOrderRepository orderRepository;
     private final ReturnRequestRepository returnRepository;
     private final SyncService sync;
+    private final TrackingService tracking;
+    private final DeliveryEstimates estimates;
+    private final CustomerOrderView view;
     private final String webhookToken;
 
     public FulfillmentController(OrderFulfillmentService orders, ReturnRefundService returns,
                                  ShopOrderRepository orderRepository, ReturnRequestRepository returnRepository,
-                                 SyncService sync, @Value("${shiprocket.webhook.token}") String webhookToken) {
+                                 SyncService sync, TrackingService tracking, DeliveryEstimates estimates,
+                                 CustomerOrderView view, @Value("${shiprocket.webhook.token}") String webhookToken) {
         this.orders = orders;
         this.returns = returns;
         this.orderRepository = orderRepository;
         this.returnRepository = returnRepository;
         this.sync = sync;
+        this.tracking = tracking;
+        this.estimates = estimates;
+        this.view = view;
         this.webhookToken = webhookToken;
+    }
+
+    @GetMapping("/delivery-estimate")
+    public DeliveryEstimates.Estimate deliveryEstimate(@RequestParam String pincode) {
+        return estimates.forPincode(pincode.trim());
+    }
+
+    /** The customer's view of an order, after asking the courier where it is. */
+    @PostMapping("/orders/{id}/refresh")
+    public Map<String, Object> refreshOrder(@PathVariable String id) {
+        tracking.refreshOrder(id);
+        return view.of(orders.get(id));
+    }
+
+    @PostMapping("/returns/{id}/refresh")
+    public Map<String, Object> refreshReturn(@PathVariable String id) {
+        tracking.refreshReturn(id);
+        return view.of(returnRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Return not found.")));
     }
 
     @GetMapping("/orders/{id}/shipment-draft")
@@ -80,10 +111,22 @@ public class FulfillmentController {
     }
 
     @PostMapping("/orders/{id}/cancel")
-    public ShopOrder cancel(@RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+    public Object cancel(@RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
                             @PathVariable String id, @RequestBody(required = false) Map<String, String> body) {
         Map<String, String> details = body == null ? Map.of() : body;
-        return changed(orders.cancel(id, principal.admin(), details.get("reason"), details.get("note")));
+        if (principal.admin()) {
+            return changed(orders.cancel(id, true, details.get("reason"), details.get("note")));
+        }
+        try {
+            return view.of(changed(orders.cancel(id, false, details.get("reason"), details.get("note"))));
+        } catch (ApiException e) {
+            if (e.getStatus() != HttpStatus.FAILED_DEPENDENCY) {
+                throw e;
+            }
+            log.warn("Order {} could not be cancelled with the courier: {}", id, e.getMessage());
+            throw new ApiException(HttpStatus.FAILED_DEPENDENCY,
+                    "The courier could not cancel this parcel right now. Please try again in a few minutes.");
+        }
     }
 
     @PostMapping("/orders/{id}/refund-payment")
@@ -97,8 +140,9 @@ public class FulfillmentController {
     }
 
     @GetMapping("/orders/{id}/invoice")
-    public Map<String, String> invoice(@PathVariable String id) {
-        String url = orders.shiprocketInvoiceUrl(orders.get(id));
+    public Map<String, String> invoice(@RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+                                       @PathVariable String id) {
+        String url = principal.admin() ? orders.shiprocketInvoiceUrl(orders.get(id)) : null;
         return Map.of("invoiceUrl", url != null ? url : "/api/orders/" + id + "/print-invoice");
     }
 

@@ -24,7 +24,6 @@ import {
   Layers,
   Wallet,
   ShoppingCart,
-  CheckCircle2,
   Lock,
   Copy,
   Mail,
@@ -32,9 +31,17 @@ import {
   Ticket,
   Clock
 } from "@/components/icons";
+import { ReviewDialog } from "@/components/account/ReviewDialog";
+import { StarPicker } from "@/components/account/StarPicker";
+import { DeliveryCheck } from "@/components/shop/DeliveryCheck";
 import { ProductGallery } from "@/components/shop/ProductGallery";
 import { ProductRow } from "@/components/shop/ProductRow";
 import { SectionHeading } from "@/components/shop/SectionHeading";
+import { useEscape } from "@/hooks/use-escape";
+import { useMyPurchase } from "@/hooks/use-my-purchase";
+import type { MyPurchase, MyReview } from "@/lib/my-orders";
+import { askApp, isInApp } from "@/lib/native-app";
+import { readAddress } from "@/lib/saved-address";
 import { getProductRating } from "@/lib/product-rating";
 import { getSizeStock } from "@/lib/size-stock";
 import { parseProductInfoMarkup, type ProductSection } from "@/lib/data";
@@ -151,7 +158,7 @@ function getProductDisplaySections(product: any): ProductSection[] {
 
 function ProductDetail() {
   const productId = Route.useParams().productId;
-  const { state, isProductsLoading, toggleShopWishlist, addToShopCart, recordProductView, addReview } = usePortal();
+  const { state, isProductsLoading, toggleShopWishlist, addToShopCart, recordProductView, showReview } = usePortal();
   const [justAdded, showAdded] = useBriefFlag();
   const { theme } = useTheme();
   const navigate = useNavigate();
@@ -310,16 +317,13 @@ function ProductDetail() {
   }, [multiSizeQuantities]);
 
   const [showAuthModal, setShowAuthModal] = useState(false);
+  useEscape(showAuthModal, () => setShowAuthModal(false));
 
   useEffect(() => {
     if (availableSizes && availableSizes.length > 0) {
       setSelectedSize(availableSizes[0]);
     }
   }, [product?.id]);
-
-  // Delivery Pincode state
-  const [pincode, setPincode] = useState("");
-  const [deliveryEstimation, setDeliveryEstimation] = useState("");
 
   // Coupon state on product detail page
   const [appliedCoupon, setAppliedCoupon] = useState<any | null>(null);
@@ -330,26 +334,16 @@ function ProductDetail() {
   }, [product, state.coupons]);
 
   const userId = state.user?.id;
+  const firstAddress = userId ? state.addresses[userId]?.[0] : undefined;
+  const homePincode = firstAddress ? readAddress(firstAddress, { name: "", phone: "" }).pincode : undefined;
   const isFavorite = userId ? (state.shopWishlist[userId] || []).includes(product?.id || "") : false;
 
-  // Reviews and Verified Buyer State
-  const [productReviewRating, setProductReviewRating] = useState<number>(5);
-  const [productReviewComment, setProductReviewComment] = useState<string>("");
-  const [isSubmittingReview, setIsSubmittingReview] = useState<boolean>(false);
-
-  const userOrders = useMemo(() => {
-    if (!userId) return [];
-    return state.orders[userId] || [];
-  }, [userId, state.orders]);
-
-  const verifiedOrderForProduct = useMemo(() => {
-    if (!userId || !userOrders.length || !product?.id) return null;
-    return userOrders.find((ord: any) =>
-      (ord.items || []).some((it: any) => it.productId === product.id || it.id === product.id)
-    ) || null;
-  }, [userId, userOrders, product?.id]);
-
-  const hasOrderedProduct = Boolean(verifiedOrderForProduct);
+  const { purchase, reload: reloadPurchase } = useMyPurchase(userId, product?.id);
+  const showNewReview = ({ photos, ...review }: MyReview) => {
+    if (product && state.user) showReview({ ...review, productId: product.id, userName: state.user.firstName || "You", images: photos, videos: [], date: new Date().toISOString().slice(0, 10), status: "Approved" });
+    reloadPurchase();
+  };
+  const [reviewing, setReviewing] = useState<{ purchase: MyPurchase; stars: number } | null>(null);
 
   // Related products calculation with robust multi-layer fallback (Hook must be called before early returns)
   const relatedProducts = useMemo(() => {
@@ -496,6 +490,10 @@ function ProductDetail() {
       ? `${window.location.origin}/product/${canonicalSlug}`
       : `https://reevibes.com/product/${canonicalSlug}`;
     
+    if (isInApp()) {
+      await askApp("share", { title: product.name, text: `Check out ${product.name} on ReeVibes! ${shareUrl}` });
+      return;
+    }
     // Auto copy link to clipboard
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -652,27 +650,6 @@ function ProductDetail() {
         coupon: appliedCoupon ? appliedCoupon.code : undefined
       } as any,
     });
-  };
-
-  const handlePincodeCheck = () => {
-    const pin = pincode.trim();
-    if (/^\d{6}$/.test(pin)) {
-      const firstDigit = pin[0];
-      let days = 3;
-      if (firstDigit === "5") days = 2;
-      else if (firstDigit === "6") days = 3;
-      else if (["1", "2", "3", "4", "7", "8"].includes(firstDigit)) days = 4;
-      else days = 5;
-
-      const deliveryDate = new Date();
-      deliveryDate.setDate(deliveryDate.getDate() + days);
-      if (deliveryDate.getDay() === 0) deliveryDate.setDate(deliveryDate.getDate() + 1);
-
-      const options: Intl.DateTimeFormatOptions = { weekday: "long", month: "short", day: "numeric" };
-      setDeliveryEstimation(`Express Delivery by ${deliveryDate.toLocaleDateString("en-IN", options)}`);
-    } else {
-      setDeliveryEstimation("Please enter a valid 6-digit Pincode.");
-    }
   };
 
   return (
@@ -1260,36 +1237,7 @@ function ProductDetail() {
               </div>
             )}
 
-            {/* Delivery Pincode Checker */}
-            <div className="border border-border/60 rounded-2xl p-4 space-y-3 bg-card/30">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-accent">
-                <Truck className="w-4 h-4" />
-                <span>Delivery & Services</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  maxLength={6}
-                  placeholder="Enter 6-digit Pincode"
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                  className="flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl border border-border/60 bg-background text-foreground focus:outline-none focus:border-accent"
-                />
-                <button
-                  type="button"
-                  onClick={handlePincodeCheck}
-                  className="px-4 py-2 rounded-xl bg-accent text-black font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
-                >
-                  Check
-                </button>
-              </div>
-              {deliveryEstimation && (
-                <p className="text-xs font-semibold text-emerald-500 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{deliveryEstimation}</span>
-                </p>
-              )}
-            </div>
+            <DeliveryCheck homePincode={homePincode} />
 
             {/* Authenticity & Protection Trust Cards */}
             <div className="grid grid-cols-3 gap-2 py-2 text-center text-[11px] sm:text-xs text-muted-foreground">
@@ -1379,157 +1327,14 @@ function ProductDetail() {
             )}
           </div>
 
-          {/* Rate & Write Review Card */}
-          <div className="p-6 sm:p-8 rounded-3xl bg-black/5 dark:bg-white/5 border border-border/40 space-y-6">
-            <div className="flex items-center justify-between border-b border-border/40 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-accent/15 text-accent">
-                  <Star className="w-5 h-5 fill-current" />
-                </div>
-                <div>
-                  <h4 className="font-serif font-bold text-base text-foreground">Share Your Experience</h4>
-                  <p className="text-xs text-muted-foreground">Exclusive to verified purchasers who ordered this piece</p>
-                </div>
-              </div>
-
-              {hasOrderedProduct && (
-                <span className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-mono font-bold flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Verified Buyer</span>
-                </span>
-              )}
+          {purchase && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card/30 p-4 sm:p-5">
+              <p className="text-sm font-semibold text-foreground">{purchase.review ? "Your rating" : "You bought this. How is it?"}</p>
+              <StarPicker value={purchase.review?.rating ?? 0} label="Your rating" onChange={(stars) => setReviewing({ purchase, stars })} />
             </div>
+          )}
 
-            {hasOrderedProduct ? (
-              <div className="space-y-5">
-                {/* Star Rating Selector */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                    Your Rating
-                  </label>
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((starVal) => (
-                      <button
-                        key={starVal}
-                        type="button"
-                        onClick={() => setProductReviewRating(starVal)}
-                        className="p-1 hover:scale-125 transition-transform cursor-pointer focus:outline-none"
-                      >
-                        <Star
-                          className={cn(
-                            "w-7 h-7 transition-colors",
-                            starVal <= productReviewRating
-                              ? "text-amber-400 fill-amber-400 drop-shadow-[0_2px_6px_rgba(251,191,36,0.4)]"
-                              : "text-zinc-500 fill-transparent hover:text-amber-300"
-                          )}
-                        />
-                      </button>
-                    ))}
-                    <span className="text-xs font-bold text-accent ml-2">
-                      {productReviewRating === 5 && "Outstanding — 5 Stars"}
-                      {productReviewRating === 4 && "Very Good — 4 Stars"}
-                      {productReviewRating === 3 && "Average — 3 Stars"}
-                      {productReviewRating === 2 && "Below Expectations — 2 Stars"}
-                      {productReviewRating === 1 && "Poor — 1 Star"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Comment Textarea */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                      Write Review
-                    </label>
-                    <span className="text-[10px] font-mono text-muted-foreground">{productReviewComment.length} / 500</span>
-                  </div>
-                  <textarea
-                    rows={3}
-                    maxLength={500}
-                    value={productReviewComment}
-                    onChange={(e) => setProductReviewComment(e.target.value)}
-                    placeholder="Tell us about the fit, texture, drape, and styling of this creation..."
-                    className="w-full p-4 rounded-2xl bg-white/50 dark:bg-zinc-900/60 border border-border/50 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-accent resize-none transition-colors"
-                  />
-                </div>
-
-                {/* Submit Action */}
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={!productReviewComment.trim() || isSubmittingReview}
-                    onClick={async () => {
-                      if (!productReviewComment.trim()) {
-                        toast.error("Please provide a written review.");
-                        return;
-                      }
-                      setIsSubmittingReview(true);
-                      try {
-                        await addReview(product.id, {
-                          userId,
-                          userEmail: state.user?.email,
-                          userName: `${state.user?.firstName || ''} ${state.user?.lastName || ''}`.trim() || "Verified Buyer",
-                          orderId: verifiedOrderForProduct?.id,
-                          productName: product.name,
-                          productImage: product.image,
-                          rating: productReviewRating,
-                          comment: productReviewComment.trim(),
-                        });
-                        toast.success("Thank you! Your verified review and rating have been recorded.");
-                        setProductReviewComment("");
-                        setProductReviewRating(5);
-                      } catch (error) {
-                        toast.error(error instanceof Error ? error.message : "Failed to submit review. Please try again.");
-                      } finally {
-                        setIsSubmittingReview(false);
-                      }
-                    }}
-                    className={cn(
-                      "px-6 py-3 rounded-full text-xs font-bold uppercase tracking-widest transition-all cursor-pointer shadow-md",
-                      productReviewComment.trim() && !isSubmittingReview
-                        ? "bg-accent hover:brightness-105 text-black hover:scale-105 active:scale-95"
-                        : "bg-black/10 dark:bg-white/10 text-muted-foreground cursor-not-allowed"
-                    )}
-                  >
-                    {isSubmittingReview ? "Submitting..." : "Submit Verified Review"}
-                  </button>
-                </div>
-              </div>
-            ) : !userId ? (
-              /* Not Signed In Notice */
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-foreground">
-                <div className="flex items-center gap-3">
-                  <Lock className="w-5 h-5 text-accent shrink-0" />
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Only verified purchasers who have ordered this piece can share their rating and review. Please sign in with the account used for purchasing.
-                  </p>
-                </div>
-                <Link
-                  to="/login"
-                  className="px-5 py-2 rounded-full bg-accent text-black font-extrabold text-xs uppercase tracking-wider hover:brightness-105 transition-all shrink-0 cursor-pointer shadow-md"
-                >
-                  Sign In
-                </Link>
-              </div>
-            ) : (
-              /* Signed In but Has Not Ordered Notice */
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-border/40 text-foreground">
-                <div className="flex items-center gap-3">
-                  <ShieldCheck className="w-5 h-5 text-accent shrink-0" />
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Reviews on ReeVibes are reserved exclusively for members who have purchased this creation. Once your order is placed, you can share your feedback and rating anytime.
-                  </p>
-                </div>
-                <Link
-                  to="/orders"
-                  search={{ tab: "history" }}
-                  className="px-5 py-2 rounded-full border border-accent/40 bg-accent/10 text-accent font-extrabold text-xs uppercase tracking-wider hover:bg-accent hover:text-white transition-all shrink-0 cursor-pointer shadow-sm"
-                >
-                  My Orders
-                </Link>
-              </div>
-            )}
-          </div>
+          {reviewing && <ReviewDialog purchase={reviewing.purchase} startWith={reviewing.stars} onClose={() => setReviewing(null)} onSaved={showNewReview} />}
 
           {/* Approved Reviews Feed */}
           <div className="space-y-4">
@@ -1537,7 +1342,7 @@ function ProductDetail() {
               <div className="p-8 text-center rounded-3xl bg-black/5 dark:bg-white/5 border border-border/40 space-y-2">
                 <p className="font-serif text-lg font-bold text-foreground">No Customer Reviews Yet</p>
                 <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                  Be the first verified purchaser to share feedback and styling impressions on this creation.
+                  Customers can rate a piece from their orders after it arrives.
                 </p>
               </div>
             ) : (
@@ -1780,6 +1585,9 @@ function ProductDetail() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setShowAuthModal(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sign in"
             className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
           >
             <motion.div

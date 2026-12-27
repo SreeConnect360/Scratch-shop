@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { AuthField, FormProblem, GoogleButton, PasswordField } from "@/components/auth/AuthFields";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { signInWithGoogle, signInWithPassword } from "@/lib/auth-session";
+import { signInWithGoogle, signInWithGoogleProof, signInWithPassword } from "@/lib/auth-session";
+import { askApp, isInApp } from "@/lib/native-app";
 import { usePortal } from "@/lib/portal-state";
 import { getReturnPath } from "@/lib/return-path";
 
@@ -60,6 +61,18 @@ function ShopLoginPage() {
     onNonOAuthError: () => setError("The Google sign-in window was closed or blocked."),
   });
 
+  const appGoogleLogin = async () => {
+    setIsGoogleLoading(true);
+    try {
+      const proof = await askApp("googleSignIn", null);
+      if (proof) await openSession(() => signInWithGoogleProof(proof));
+    } catch (err) {
+      setError(getMessage(err));
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
   return (
     <AuthShell
       title="Sign in"
@@ -108,7 +121,8 @@ function ShopLoginPage() {
         isLoading={isGoogleLoading}
         onClick={() => {
           setError(null);
-          googleLogin();
+          if (isInApp()) void appGoogleLogin();
+          else googleLogin();
         }}
       />
 

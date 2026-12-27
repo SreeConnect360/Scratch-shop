@@ -1,3 +1,4 @@
+import { photoList } from "./photo-address";
 import { supabaseSessionHeader } from "./auth-session";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, requireRows } from "./supabase-catalog";
 import type { ProductReview } from "./portal-state";
@@ -39,14 +40,7 @@ export interface SupabaseReviewRow {
 }
 
 export function mapSupabaseRowToReview(row: SupabaseReviewRow): ProductReview {
-  let images: string[] = [];
-  if (row.images) {
-    try {
-      images = typeof row.images === "string" ? row.images.split(",").map(s => s.trim()).filter(Boolean) : (row.images as any);
-    } catch {
-      images = [];
-    }
-  }
+  const images = photoList(row.images);
 
   let videos: string[] = [];
   if (row.videos) {

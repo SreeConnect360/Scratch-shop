@@ -1,5 +1,6 @@
 package com.reevibes.ai.security;
 
+import com.reevibes.ai.repository.ReturnRequestRepository;
 import com.reevibes.ai.repository.ShopOrderRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,10 +21,13 @@ public class ApiAuthInterceptor implements HandlerInterceptor {
 
     private final AuthTokenService tokens;
     private final ShopOrderRepository orders;
+    private final ReturnRequestRepository returns;
 
-    public ApiAuthInterceptor(AuthTokenService tokens, ShopOrderRepository orders) {
+    public ApiAuthInterceptor(AuthTokenService tokens, ShopOrderRepository orders,
+                              ReturnRequestRepository returns) {
         this.tokens = tokens;
         this.orders = orders;
+        this.returns = returns;
     }
 
     @Override
@@ -65,6 +69,8 @@ public class ApiAuthInterceptor implements HandlerInterceptor {
         }
         boolean owned = pattern.startsWith("/api/orders/")
                 ? orders.findById(id).map(o -> principal.userId().equals(o.getUserId())).orElse(false)
+                : pattern.startsWith("/api/returns/")
+                ? returns.findById(id).map(r -> principal.userId().equals(r.getCustomerId())).orElse(false)
                 : id.equals(principal.userId());
         if (!owned) {
             // Same answer for "missing" and "someone else's", so ids cannot be probed.

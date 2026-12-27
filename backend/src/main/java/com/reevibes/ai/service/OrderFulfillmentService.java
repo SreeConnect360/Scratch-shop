@@ -108,7 +108,7 @@ public class OrderFulfillmentService {
         order.setManifestUrl(null);
         order.setPickupScheduledDate(null);
         history.change(order, ShipmentStatus.CONFIRMED, "Store", "Confirmed and sent to Shiprocket.");
-        notifier.send(order.getUserId(), "order", "Order confirmed",
+        notifier.order(order.getUserId(), order.getId(), "Order confirmed",
                 "We are packing your order " + order.getId() + ". Tracking appears here once the courier has it.");
         return orders.save(order);
     }
@@ -143,7 +143,7 @@ public class OrderFulfillmentService {
                 order.setPaymentStatus("Paid");
             }
             if (!ShipmentStatus.SHIPMENT_CANCELLED.equals(status)) {
-                notifier.send(order.getUserId(), "order", "Order " + status.toLowerCase(Locale.ROOT),
+                notifier.order(order.getUserId(), order.getId(), "Order " + status.toLowerCase(Locale.ROOT),
                         "Your order " + order.getId() + " is now: " + status + ".");
             }
         }
@@ -160,7 +160,12 @@ public class OrderFulfillmentService {
         if (Set.of(ShipmentStatus.CANCELLED, ShipmentStatus.REFUNDED).contains(order.getStatus())) {
             throw conflict("This order is " + order.getStatus() + " and can no longer change.");
         }
+        boolean isNews = !status.equals(order.getStatus());
         history.change(order, status, "Store", "Set by hand.");
+        if (isNews) {
+            notifier.order(order.getUserId(), order.getId(), "Order " + status.toLowerCase(Locale.ROOT),
+                    "Your order " + order.getId() + " is now: " + status + ".");
+        }
         return orders.save(order);
     }
 
@@ -207,7 +212,7 @@ public class OrderFulfillmentService {
                 order.getId() + "-" + attempt, Map.of("order_id", order.getId()));
         order.setPaymentStatus("Refunded");
         order.setRefundDetailsJson(write(Map.of("refundId", refund.id(), "amount", online)));
-        notifier.send(order.getUserId(), "refund", "Refund sent", "₹" + online.toPlainString() + " for order "
+        notifier.order(order.getUserId(), order.getId(), "Refund sent", "₹" + online.toPlainString() + " for order "
                 + order.getId() + " is on its way to the account you paid with. Reference: " + refund.id() + ".");
         return orders.save(order);
     }

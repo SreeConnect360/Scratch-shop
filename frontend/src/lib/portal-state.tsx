@@ -6,6 +6,7 @@
 import { readBag, withoutDeleted } from "./bag";
 import { leavePush } from "./browser-push";
 import { CONTACT_EMAIL } from "./contact";
+import { photoList } from "./photo-address";
 import type { SavedRecord } from "./fulfillment";
 import type { SavedStock } from "./supabase-size-stock";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
@@ -811,13 +812,13 @@ type Ctx = {
   createProduct: (p: Omit<Product, "id"> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => Promise<void>;
   updateProduct: (id: string, patch: Partial<Product> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
-  requestReturn: (req: { orderId: string; productId: string; productName: string; customerId: string; customerName: string; reason: string; comment: string; images: string[]; videos: string[]; refundAmount: number; selectedSize?: string; qty?: number; refundMethod?: string }) => Promise<void>;
   suspendCustomer: (id: string) => void;
   reactivateCustomer: (id: string) => void;
   addWalletCredit: (userId: string, amount: number, customMessage?: string) => Promise<void>;
   moderateReview: (productId: string, reviewId: string, action: "approve" | "hide") => Promise<void>;
   deleteReview: (productId: string, reviewId: string) => Promise<void>;
-  addReview: (productId: string, r: Omit<ProductReview, "id" | "status" | "date"> & { userId?: string; userEmail?: string; orderId?: string; productName?: string; productImage?: string }) => Promise<void>;
+  /** Shows the customer's new review at once; the server has already saved it. */
+  showReview: (review: ProductReview) => void;
   updateHomepageLayoutDraft: (layout: PortalState["homepageLayoutDraft"]) => Promise<boolean>;
   publishHomepageLayout: (layoutToPublish?: Partial<PortalState["homepageLayoutDraft"]>) => Promise<boolean>;
   revertHomepageLayout: () => Promise<void>;
@@ -916,6 +917,24 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       return next;
     });
     notifyBroadcastSync();
+  };
+  /** The first address is the one deliveries go to, on the website and in the app. */
+  const storeAddresses = (userId: string, change: (list: string[]) => string[]) => {
+    const list = change(state.addresses[userId] ?? []);
+    lastAddressMutationRef.current = Date.now();
+    storeSaved(s => {
+      const { [userId]: _previous, ...others } = s.majorAddresses;
+      return {
+        addresses: { ...s.addresses, [userId]: list },
+        majorAddresses: list.length > 0 ? { ...others, [userId]: list[0] } : others,
+      };
+    });
+    syncUserAddressesToSupabase(userId, list).catch(err => console.error("Addresses could not be saved:", err));
+    apiFetch(`/api/customers/${userId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addresses: JSON.stringify(list) }),
+    }).catch(err => console.error("Addresses could not be saved on the server:", err));
   };
   const storeCoupons = (change: (list: ShopCoupon[]) => ShopCoupon[]) =>
     storeSaved(s => ({ coupons: change(s.coupons || []) }));
@@ -1341,7 +1360,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
               .map((r: any) => ({
                 ...r,
                 refundAmount: Number(r.refundAmount),
-                images: r.images ? (typeof r.images === "string" ? r.images.split(",") : r.images) : [],
+                images: photoList(r.images),
                 videos: r.videos ? (typeof r.videos === "string" ? r.videos.split(",") : r.videos) : []
               }));
           }
@@ -1398,7 +1417,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
                 comment: r.comment,
                 date: r.reviewDate,
                 status: r.status,
-                images: r.images ? (typeof r.images === "string" ? r.images.split(",") : r.images) : [],
+                images: photoList(r.images),
                 videos: r.videos ? (typeof r.videos === "string" ? r.videos.split(",") : r.videos) : []
               });
             });
@@ -1725,100 +1744,10 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       });
     },
 
-    addAddress: (userId, address) => {
-      lastAddressMutationRef.current = Date.now();
-      let nextList: any[] = [];
-      setState(s => {
-        const list = s.addresses[userId] ?? [];
-        const nextMajorAddresses = { ...s.majorAddresses };
-        if (list.length === 0) {
-          nextMajorAddresses[userId] = address;
-        }
-        nextList = [...list, address];
-        const next = {
-          ...s,
-          addresses: { ...s.addresses, [userId]: nextList },
-          majorAddresses: nextMajorAddresses
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      syncUserAddressesToSupabase(userId, nextList).catch(err => console.error("Failed to sync addAddress to Supabase:", err));
-      apiFetch(`/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ addresses: JSON.stringify(nextList) })
-      }).catch(err => console.error("Failed to sync addAddress:", err));
-    },
-    removeAddress: (userId, index) => {
-      lastAddressMutationRef.current = Date.now();
-      let nextList: any[] = [];
-      setState(s => {
-        const list = s.addresses[userId] ?? [];
-        const addrToRemove = list[index];
-        nextList = list.filter((_, i) => i !== index);
-        const major = s.majorAddresses?.[userId];
-        const nextMajorAddresses = { ...s.majorAddresses };
-        if (major === addrToRemove) {
-          if (nextList.length > 0) {
-            nextMajorAddresses[userId] = nextList[0];
-          } else {
-            delete nextMajorAddresses[userId];
-          }
-        }
-        const next = {
-          ...s,
-          addresses: { ...s.addresses, [userId]: nextList },
-          majorAddresses: nextMajorAddresses
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      syncUserAddressesToSupabase(userId, nextList).catch(err => console.error("Failed to sync removeAddress to Supabase:", err));
-      apiFetch(`/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ addresses: JSON.stringify(nextList) })
-      }).catch(err => console.error("Failed to sync removeAddress:", err));
-    },
-    updateAddress: (userId, index, address) => {
-      lastAddressMutationRef.current = Date.now();
-      let nextList: any[] = [];
-      setState(s => {
-        const list = s.addresses[userId] ?? [];
-        const oldAddr = list[index];
-        nextList = list.map((a, i) => i === index ? address : a);
-        const major = s.majorAddresses?.[userId];
-        const nextMajorAddresses = { ...s.majorAddresses };
-        if (major === oldAddr) {
-          nextMajorAddresses[userId] = address;
-        }
-        const next = {
-          ...s,
-          addresses: { ...s.addresses, [userId]: nextList },
-          majorAddresses: nextMajorAddresses
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-      syncUserAddressesToSupabase(userId, nextList).catch(err => console.error("Failed to sync updateAddress to Supabase:", err));
-      apiFetch(`/api/customers/${userId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ addresses: JSON.stringify(nextList) })
-      }).catch(err => console.error("Failed to sync updateAddress:", err));
-    },
-    setMajorAddress: (userId, address) => setState(s => {
-      const next: PortalState = {
-        ...s,
-        majorAddresses: { ...s.majorAddresses, [userId]: address }
-      };
-      save(next);
-      return next;
-    }),
+    addAddress: (userId, address) => storeAddresses(userId, list => [...list, address]),
+    removeAddress: (userId, index) => storeAddresses(userId, list => list.filter((_, i) => i !== index)),
+    updateAddress: (userId, index, address) => storeAddresses(userId, list => list.map((saved, i) => i === index ? address : saved)),
+    setMajorAddress: (userId, address) => storeAddresses(userId, list => [address, ...list.filter(saved => saved !== address)]),
     createOrder: async (userId, order) => {
       const walletUsed = order.walletAmountUsed || 0;
       const razorpayPaid = order.razorpayAmountPaid ?? order.total - walletUsed;
@@ -2126,28 +2055,6 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       notifyBroadcastSync();
       apiFetch(`/api/vendors/products/${id}`, { method: "DELETE" }).catch(err => console.warn("Backend delete sync warning:", err));
     },
-    requestReturn: async (req) => {
-      const created = await apiPost<any>("/api/returns", {
-        ...req,
-        images: (req.images || []).join(","),
-        videos: (req.videos || []).join(","),
-      });
-      const newReturn: ReturnRequest = {
-        ...req,
-        id: created.id,
-        status: created.status || "Return Requested",
-        createdAt: created.createdAt || new Date().toISOString()
-      };
-      setState(s => ({
-        ...s,
-        returns: [newReturn, ...s.returns],
-        notifications: [
-          { id: `n-${Date.now()}`, icon: "refund", title: "Return Request Created", body: `Return request ${newReturn.id} for order ${req.orderId} submitted.`, time: "now", unread: true },
-          ...s.notifications
-        ]
-      }));
-      notifyBroadcastSync();
-    },
     suspendCustomer: (id) => {
       const targetUser = state.users.find(u => u.id === id);
       const isCurrent = state.user && (state.user.id === id || (targetUser && state.user.email?.toLowerCase() === targetUser.email?.toLowerCase()));
@@ -2320,36 +2227,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       storeReviews(productId, list => list.filter(r => r.id !== reviewId));
       apiFetch(`/api/reviews/${reviewId}`, { method: "DELETE" }).catch(err => console.warn("Backend review sync warning:", err));
     },
-    addReview: async (productId, r) => {
-      const created = await apiPost<any>("/api/reviews", {
-        productId,
-        orderId: r.orderId || null,
-        productName: r.productName || null,
-        productImage: r.productImage || null,
-        userName: r.userName,
-        rating: r.rating,
-        comment: r.comment,
-        images: (r.images || []).join(","),
-        videos: (r.videos || []).join(","),
-      });
-      const now = new Date().toISOString();
-      const newReview: ProductReview = {
-        ...r,
-        id: created.id,
-        productId,
-        userName: r.userName || "Verified Customer",
-        images: r.images || [],
-        videos: r.videos || [],
-        date: created.reviewDate || now.slice(0, 10),
-        status: created.status || "Approved",
-        createdAt: now
-      };
-      setState(s => ({
-        ...s,
-        productReviews: { ...s.productReviews, [productId]: [newReview, ...(s.productReviews[productId] ?? [])] }
-      }));
-      notifyBroadcastSync();
-    },
+    showReview: (review) => storeReviews(review.productId ?? "unknown", list => [review, ...list.filter(other => other.id !== review.id)]),
     updateHomepageLayoutDraft: async (nextDraft) => {
       setState(s => ({ ...s, homepageLayoutDraft: nextDraft }));
       const result = await saveHomepageLayoutToSupabase(nextDraft, true);

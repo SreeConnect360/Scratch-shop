@@ -15,7 +15,8 @@ public final class AccessPolicy {
             "GET /api/buckets",
             "GET /api/homepage-layout", "GET /api/homepage-layout/live", "GET /api/homepage-layout/published",
             "GET /api/coupons", "POST /api/coupons/validate",
-            "GET /api/reviews", "GET /api/reviews/product/{productId}",
+            "GET /api/reviews", "GET /api/reviews/product/{productId}", "GET /api/photos/{photoId}",
+            "GET /api/delivery-estimate",
             "GET /api/vendors/products", "GET /api/products", "GET /api/admin/products",
             "GET /api/products/best-sellers", "GET /api/push/key",
             "POST /api/ai/chat",
@@ -29,13 +30,13 @@ public final class AccessPolicy {
             "GET /api/customers", "POST /api/customers", "PUT /api/customers/{id}", "DELETE /api/customers/{id}",
             "PUT /api/customers/change-email",
             "GET /api/orders", "POST /api/orders", "POST /api/orders/{id}/cancel",
-            "POST /api/orders/{id}/track-shiprocket",
+            "POST /api/orders/{id}/refresh", "POST /api/returns/{id}/refresh",
             "GET /api/orders/{id}/invoice", "GET /api/orders/{id}/print-invoice",
             "POST /api/create-order", "POST /api/razorpay/orders", "POST /api/v1/orders",
             "POST /api/verify-payment",
             "GET /api/returns", "POST /api/returns",
-            "POST /api/reviews", "POST /api/wallet/redeem",
-            "POST /api/push/subscriptions");
+            "GET /api/reviews/mine", "POST /api/reviews", "POST /api/wallet/redeem",
+            "POST /api/push/subscriptions", "POST /api/push/devices", "POST /api/push/devices/forget");
 
     /** Webhook receivers check the sender's signature or token themselves. */
     private static final Set<String> WEBHOOK_SUFFIXES = Set.of(

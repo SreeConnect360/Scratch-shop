@@ -54,6 +54,9 @@ public class ShopPortalController {
     private final RazorpayClient razorpayClient;
     private final AccountService accountService;
     private final AuthTokenService authTokenService;
+    private final com.reevibes.ai.service.ReturnIntake returnIntake;
+    private final com.reevibes.ai.service.DeliveryEstimates estimates;
+    private final com.reevibes.ai.service.CustomerOrderView orderView;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
     private final org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
 
@@ -77,7 +80,10 @@ public class ShopPortalController {
             WalletLedgerService walletService,
             RazorpayClient razorpayClient,
             AccountService accountService,
-            AuthTokenService authTokenService) {
+            AuthTokenService authTokenService,
+            com.reevibes.ai.service.ReturnIntake returnIntake,
+            com.reevibes.ai.service.DeliveryEstimates estimates,
+            com.reevibes.ai.service.CustomerOrderView orderView) {
         this.bucketRepository = bucketRepository;
         this.userRepository = userRepository;
         this.authUserRepository = authUserRepository;
@@ -98,6 +104,9 @@ public class ShopPortalController {
         this.razorpayClient = razorpayClient;
         this.accountService = accountService;
         this.authTokenService = authTokenService;
+        this.returnIntake = returnIntake;
+        this.estimates = estimates;
+        this.orderView = orderView;
     }
 
     @org.springframework.beans.factory.annotation.Value("${razorpay.webhook.secret}")
@@ -645,30 +654,6 @@ public class ShopPortalController {
                 .toList());
     }
 
-    @PostMapping("/reviews")
-    @Transactional
-    public ResponseEntity<ProductReview> createReview(
-            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
-            @RequestBody ProductReview review) {
-        if (review.getId() == null || review.getId().isEmpty() || reviewRepository.existsById(review.getId())) {
-            review.setId("REV-" + java.util.UUID.randomUUID());
-        }
-        if (review.getRating() == null || review.getRating() < 1 || review.getRating() > 5) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "A rating must be between 1 and 5.");
-        }
-        review.setUserId(principal.userId());
-        review.setUserEmail(principal.email());
-        if (review.getReviewDate() == null || review.getReviewDate().isEmpty()) {
-            review.setReviewDate(new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
-        }
-        if (review.getStatus() == null || review.getStatus().isEmpty()) {
-            review.setStatus("Approved");
-        }
-        ProductReview saved = reviewRepository.save(review);
-        syncService.bumpVersion();
-        return ResponseEntity.ok(saved);
-    }
-
     @PutMapping("/reviews/{id}/status")
     @Transactional
     public ResponseEntity<?> updateReviewStatus(@PathVariable String id, @RequestBody Map<String, String> body) {
@@ -808,15 +793,15 @@ public class ShopPortalController {
 
     // --- ORDERS TRACKER ---
     @GetMapping("/orders")
-    public ResponseEntity<List<ShopOrder>> getOrders(
+    public ResponseEntity<List<?>> getOrders(
             @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal) {
         return ResponseEntity.ok(principal.admin()
                 ? orderRepository.findAll()
-                : orderRepository.findByUserIdOrderByOrderDateDesc(principal.userId()));
+                : orderRepository.findByUserIdOrderByOrderDateDesc(principal.userId()).stream().map(orderView::of).toList());
     }
 
     @PostMapping("/orders")
-    public ResponseEntity<ShopOrder> createOrder(
+    public ResponseEntity<Map<String, Object>> createOrder(
             @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
             @RequestBody Map<String, Object> body) {
         ShopOrder request = new ShopOrder();
@@ -834,8 +819,9 @@ public class ShopPortalController {
         request.setRazorpaySignature(textOf(body.get("razorpaySignature")));
 
         ShopOrder order = checkoutService.place(principal.userId(), request, textOf(body.get("appliedCoupon")));
+        estimates.noteOn(order);
         syncService.bumpVersion();
-        return ResponseEntity.ok(order);
+        return ResponseEntity.ok(orderView.of(order));
     }
 
     private static String textOf(Object value) {
@@ -886,50 +872,34 @@ public class ShopPortalController {
 
     // --- RETURNS & REFUNDS ---
     @GetMapping("/returns")
-    public ResponseEntity<List<ReturnRequest>> getReturns(
+    public ResponseEntity<List<?>> getReturns(
             @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal) {
         return ResponseEntity.ok(principal.admin()
                 ? returnRequestRepository.findAll()
-                : returnRequestRepository.findByCustomerId(principal.userId()));
+                : returnRequestRepository.findByCustomerId(principal.userId()).stream().map(orderView::of).toList());
     }
 
     @PostMapping("/returns")
-    @Transactional
-    public ResponseEntity<ReturnRequest> createReturn(
+    public ResponseEntity<Map<String, Object>> createReturn(
             @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
-            @RequestBody ReturnRequest request) {
-        ShopOrder order = getOrder(String.valueOf(request.getOrderId()));
+            @RequestBody Map<String, Object> body) {
+        ShopOrder order = getOrder(textOf(body.get("orderId")));
         if (!principal.admin() && !principal.userId().equals(order.getUserId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Order not found.");
         }
-        if (!"Delivered".equalsIgnoreCase(order.getStatus())) {
-            throw new ApiException(HttpStatus.CONFLICT, "An order can be returned after it is delivered.");
-        }
-        BigDecimal refund = request.getRefundAmount() == null ? BigDecimal.ZERO : request.getRefundAmount();
-        if (refund.signum() < 0 || refund.compareTo(order.getTotal()) > 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "The refund cannot be more than the order total.");
-        }
-        // Copy only what a customer decides; refund and courier details are set by the store.
-        ReturnRequest created = new ReturnRequest();
-        created.setId("RET-" + java.util.UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        created.setOrderId(order.getId());
-        created.setCustomerId(order.getUserId());
-        created.setCustomerName(request.getCustomerName());
-        created.setProductId(request.getProductId());
-        created.setProductName(request.getProductName());
-        created.setReason(request.getReason());
-        created.setComment(request.getComment());
-        created.setImages(request.getImages());
-        created.setVideos(request.getVideos());
-        created.setSelectedSize(request.getSelectedSize());
-        created.setQty(request.getQty());
-        created.setRefundMethod(request.getRefundMethod());
-        // The form asks for the full price, even when the order was only partially paid.
-        created.setRefundAmount(refund.min(ReturnRefundService.paidFor(order)));
-        created.setStatus("Return Requested");
-        ReturnRequest saved = returnRequestRepository.save(created);
+        ReturnRequest wanted = new ReturnRequest();
+        wanted.setProductId(textOf(body.get("productId")));
+        wanted.setProductName(textOf(body.get("productName")));
+        wanted.setCustomerName(textOf(body.get("customerName")));
+        wanted.setReason(textOf(body.get("reason")));
+        wanted.setComment(textOf(body.get("comment")));
+        wanted.setSelectedSize(textOf(body.get("selectedSize")));
+        wanted.setQty(body.get("qty") == null ? 1 : safeParseInt(body.get("qty")));
+        wanted.setRefundMethod(textOf(body.get("refundMethod")));
+        wanted.setRefundAmount(rupeesOf(body.get("refundAmount")));
+        ReturnRequest saved = returnIntake.open(order, wanted, body.get("photos") instanceof List<?> photos ? photos : List.of());
         syncService.bumpVersion();
-        return ResponseEntity.ok(saved);
+        return ResponseEntity.ok(orderView.of(saved));
     }
 
     @PutMapping("/returns/{id}")

@@ -12,6 +12,7 @@ type PortalState = ReturnType<typeof usePortal>["state"];
 
 const KIND_LABELS: Record<NotificationKind, string> = {
   product: "Product", collection: "Collection", sale: "Discount", price_drop: "Price drop in bag", coupon: "Coupon", info: "Information",
+  order: "Order", review: "Review",
 };
 
 interface NotificationsPanelProps {

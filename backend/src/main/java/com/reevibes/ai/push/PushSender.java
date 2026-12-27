@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Sends new shop notifications to browsers. The admin's own messages go out on the next round. Automatic
+ * Sends new shop notifications to browsers and phones. The admin's own messages go out on the next round. Automatic
  * ones wait a few minutes, so ten products added in a row reach people as one message.
  */
 @Service
@@ -28,12 +28,17 @@ public class PushSender {
     private final JdbcTemplate jdbc;
     private final PushSubscriptionStore subscriptions;
     private final PushGateway gateway;
+    private final AppDevices devices;
+    private final AppGateway app;
     private final ObjectMapper json;
 
-    public PushSender(JdbcTemplate jdbc, PushSubscriptionStore subscriptions, PushGateway gateway, ObjectMapper json) {
+    public PushSender(JdbcTemplate jdbc, PushSubscriptionStore subscriptions, PushGateway gateway,
+                      AppDevices devices, AppGateway app, ObjectMapper json) {
         this.jdbc = jdbc;
         this.subscriptions = subscriptions;
         this.gateway = gateway;
+        this.devices = devices;
+        this.app = app;
         this.json = json;
     }
 
@@ -57,7 +62,7 @@ public class PushSender {
                 UPDATE public.shop_notifications SET pushed_at = now() WHERE id IN (
                   SELECT id FROM public.shop_notifications
                   WHERE pushed_at IS NULL AND created_at > now() - interval '1 day'
-                    AND (source = 'admin' OR created_at < now() - interval '3 minutes')
+                    AND (source = 'admin' OR kind IN ('order', 'review') OR created_at < now() - interval '3 minutes')
                   ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED)
                 RETURNING id::text, kind, title, body, link, image, item_id, user_id
                 """, (row, index) -> new PushMessage(row.getString(1), row.getString(2), row.getString(3),
@@ -65,6 +70,9 @@ public class PushSender {
     }
 
     private void deliver(PushMessage message) {
+        if (app.isReady()) {
+            deliverToPhones(message);
+        }
         List<PushSubscription> receivers = subscriptions.receiversOf(message);
         byte[] content = write(message);
         for (int start = 0; start < receivers.size(); start += BATCH) {
@@ -78,6 +86,20 @@ public class PushSender {
                     .toArray(CompletableFuture[]::new)).join();
         }
         log.info("Notification {} handed to {} browsers", message.id(), receivers.size());
+    }
+
+    private void deliverToPhones(PushMessage message) {
+        List<String> receivers = devices.receiversOf(message);
+        for (int start = 0; start < receivers.size(); start += BATCH) {
+            CompletableFuture.allOf(receivers.subList(start, Math.min(receivers.size(), start + BATCH)).stream()
+                    .map(device -> app.send(device, message).thenAccept(result -> {
+                        if (result == PushGateway.Result.GONE) {
+                            devices.forget(device);
+                        }
+                    }))
+                    .toArray(CompletableFuture[]::new)).join();
+        }
+        log.info("Notification {} handed to {} phones", message.id(), receivers.size());
     }
 
     private byte[] write(PushMessage message) {

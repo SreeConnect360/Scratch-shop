@@ -1,3 +1,4 @@
+import { useEscape } from "@/hooks/use-escape";
 import { rememberReturnPath } from "@/lib/return-path";
 import { EmptyState } from "@/components/shop/EmptyState";
 import { checkBag, findCheckoutProblem } from "@/lib/bag";
@@ -9,6 +10,7 @@ import { apiPost } from "@/lib/auth-session";
 import { getProductSlug } from "@/lib/slug";
 import { z } from "zod";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import { askApp, isInApp } from "@/lib/native-app";
 import { loadRazorpay } from "@/lib/razorpay";
 import {
   Trash2,
@@ -120,6 +122,7 @@ function ShopCart() {
     isMultiSize: boolean;
     multiBreakdown: Record<string, number>;
   } | null>(null);
+  useEscape(editItemModal !== null, () => setEditItemModal(null));
 
   const handleOpenEditModal = (item: CartItem) => {
     const catalogProduct = state.products?.find((p) => p.id === item.productId);
@@ -963,7 +966,7 @@ function ShopCart() {
     setIsPlacingOrder(true);
     const loadingToast = toast.loading(`Initializing payment gateway for ₹${netOnlinePayable.toLocaleString()}...`);
     try {
-      await loadRazorpay();
+      if (!isInApp()) await loadRazorpay();
       const data = await apiPost<{ order_id: string; amount: number; currency: string }>("/api/create-order", {
         amount: Math.round(netOnlinePayable * 100), // paise
         currency: "INR",
@@ -976,7 +979,7 @@ function ShopCart() {
       const keyId = import.meta.env.VITE_VITE_RAZORPAY_KEY_ID ||
                     import.meta.env.VITE_RAZORPAY_KEY_ID ||
                     (isProdDomain ? "rzp_live_TD6rmV4Xstddju" : "rzp_test_TD5IJ7If16ZHbr");
-      const rzp = new (window as any).Razorpay({
+      const payment = {
         key: keyId,
         amount: data.amount,
         currency: data.currency,
@@ -986,13 +989,22 @@ function ShopCart() {
           : "Order from ReeVibes",
         image: "https://reevibes.com/favicon.png",
         order_id: data.order_id,
-        handler: (payment: RazorpayPayment) => placeOrder(payment),
         prefill: {
           name: `${user.firstName} ${user.lastName}`,
           email: user.email,
           contact: user.phone || ""
         },
-        theme: { color: "#D4AF37" },
+        theme: { color: "#D4AF37" }
+      };
+      if (isInApp()) {
+        const paid = await askApp("pay", payment);
+        if (paid) await placeOrder(paid);
+        else toast.error("The payment was cancelled.");
+        return;
+      }
+      const rzp = new (window as any).Razorpay({
+        ...payment,
+        handler: (paid: RazorpayPayment) => placeOrder(paid),
         modal: { ondismiss: () => toast.error("Payment checkout window cancelled.") }
       });
       rzp.on("payment.failed", (response: any) => toast.error(`Payment Failed: ${response.error.description}`));
@@ -1860,7 +1872,7 @@ function ShopCart() {
 
       {/* Combined Size & Quantity Selection Modal */}
       {editItemModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
+        <div role="dialog" aria-modal="true" aria-label="Change size and quantity" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fadeIn">
           <div className="liquid-glass relative w-full max-w-md p-6 rounded-3xl border border-white/15 shadow-[0_10px_40px_rgba(0,0,0,0.6)] space-y-6 text-foreground">
             
             {/* Header */}

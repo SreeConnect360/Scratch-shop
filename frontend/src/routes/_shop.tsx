@@ -21,6 +21,7 @@ import { HELP_PAGES } from "@/components/shop/LegalPage";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { countCategories } from "@/lib/homepage-content";
 import { QuickAddContext } from "@/lib/quick-add-context";
+import { useEscape } from "@/hooks/use-escape";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +92,7 @@ function ShopLayout() {
   const [quickAddProduct, setQuickAddProduct] = useState<any | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState(false);
+  useEscape(showLogoutConfirmModal, () => setShowLogoutConfirmModal(false));
   const { theme, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [showNavbar, setShowNavbar] = useState(true);
@@ -447,7 +449,7 @@ function ShopLayout() {
 
       {/* Logout Confirmation Modal */}
       {showLogoutConfirmModal && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+        <div role="dialog" aria-modal="true" aria-label="Sign out" className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
           <div className="liquid-glass border border-white/20 p-6 sm:p-8 max-w-sm w-full rounded-3xl shadow-2xl space-y-6 text-center animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
               <LogOut className="w-6 h-6" />
