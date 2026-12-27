@@ -1,8 +1,17 @@
+import org.gradle.api.file.Directory
+
 allprojects {
     repositories {
         google()
         mavenCentral()
     }
+}
+
+// Where `flutter build` looks for the finished app.
+val flutterBuild: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.value(flutterBuild)
+subprojects {
+    layout.buildDirectory.value(flutterBuild.dir(name))
 }
 
 subprojects {

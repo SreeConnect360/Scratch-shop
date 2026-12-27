@@ -1,40 +1,28 @@
 package com.reevibes.app
 
-import android.os.Build
-import android.os.Bundle
-import android.view.WindowManager
+import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
+/** Hands shop links that were tapped in other apps to the shop screen. */
 class MainActivity : FlutterActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableHighRefreshRate()
-    }
+    private var links: MethodChannel? = null
 
-    private fun enableHighRefreshRate() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    display
-                } else {
-                    @Suppress("DEPRECATION")
-                    windowManager.defaultDisplay
-                }
-                val modes = display?.supportedModes
-                if (!modes.isNullOrEmpty()) {
-                    var maxMode = modes[0]
-                    for (mode in modes) {
-                        if (mode.refreshRate > maxMode.refreshRate) {
-                            maxMode = mode
-                        }
-                    }
-                    val layoutParams = window.attributes
-                    layoutParams.preferredDisplayModeId = maxMode.modeId
-                    window.attributes = layoutParams
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.reevibes.app/links").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "first") result.success(linkOf(intent)) else result.notImplemented()
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        linkOf(intent)?.let { links?.invokeMethod("open", it) }
+    }
+
+    private fun linkOf(intent: Intent): String? =
+        intent.dataString.takeIf { intent.action == Intent.ACTION_VIEW }
 }
