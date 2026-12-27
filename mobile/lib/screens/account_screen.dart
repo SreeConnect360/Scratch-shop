@@ -65,7 +65,7 @@ class _AccountScreenState extends State<AccountScreen> with SingleTickerProvider
     final rawCoupons = await ApiService.instance.fetchCoupons();
     if (rawCoupons != null && mounted) {
       setState(() {
-        _coupons = rawCoupons.map((c) => Coupon.fromJson(c)).toList();
+        _coupons = rawCoupons.map(Coupon.fromJson).where((coupon) => coupon.problem == null).toList();
         _isLoadingCoupons = false;
       });
     } else if (mounted) {
@@ -1415,7 +1415,7 @@ class _AccountScreenState extends State<AccountScreen> with SingleTickerProvider
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(item.product.name, style: GoogleFonts.outfit(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 13)),
-                              Text('Size: ${item.selectedSize} • Color: ${item.selectedColor} • Qty: ${item.quantity}', style: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11)),
+                              Text('${item.choice}  •  Qty: ${item.quantity}', style: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11)),
                             ],
                           ),
                         ),
@@ -1620,12 +1620,12 @@ class _AccountScreenState extends State<AccountScreen> with SingleTickerProvider
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${coupon.discountPercent.toStringAsFixed(0)}% OFF — ${coupon.description}',
+                      coupon.summary,
                       style: GoogleFonts.outfit(color: AppColors.textSecondary, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Min spend: ₹${coupon.minOrderAmount.toStringAsFixed(0)}',
+                      coupon.validity,
                       style: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11),
                     ),
                   ],

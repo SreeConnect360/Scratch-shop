@@ -91,7 +91,7 @@ class ShopProvider extends ChangeNotifier {
           AppNotification(
             id: 'n2',
             title: 'Complimentary Express Delivery',
-            message: 'Enjoy free insured express shipping on all couture orders above ₹15,000.',
+            message: 'Shipping is free on every order.',
             type: 'promo',
             createdAt: DateTime.now().subtract(const Duration(days: 1)),
           ),
@@ -146,7 +146,7 @@ class ShopProvider extends ChangeNotifier {
     };
   }
 
-  String get announcementText => announcementConfig['text']?.toString() ?? 'COMPLIMENTARY EXPRESS DISPATCH ON ALL ORDERS ABOVE ₹15,000';
+  String get announcementText => announcementConfig['text']?.toString() ?? 'FREE SHIPPING ON EVERY ORDER';
 
   /// Hero Banners configuration
   Map<String, dynamic> get heroConfig {

@@ -5,72 +5,51 @@ import '../services/cache_service.dart';
 import '../services/session_store.dart';
 import '../services/api_service.dart';
 
-/// Repository for handling Cart Operations, Local Disk Persistence, and Backend Sync.
+/// Keeps the customer's bag on this device and in their account, where the website reads and writes it too.
 class CartRepository {
   static final CartRepository instance = CartRepository._();
   CartRepository._();
 
   static const String _cartCacheKey = 'reevibes_user_cart';
 
-  Future<List<CartItem>> loadCart() async {
+  /// The bag in the customer's account, or null when the account could not be reached.
+  Future<List<CartItem>?> fetchSaved(String userId) async {
+    final customer = await ApiService.instance.fetchCustomer(userId);
+    if (customer == null) return null;
+    final saved = customer['cart']?.toString() ?? '';
+    if (saved.isEmpty) return [];
     try {
-      await SessionStore.instance.load();
-      final userId = SessionStore.instance.userId;
-      if (userId == null) {
-        // Guest user: clear local cache and return empty cart
-        await CacheService.instance.deleteKey(_cartCacheKey);
-        return [];
-      }
+      final items = CartItem.listFromJson(jsonDecode(saved) as List);
+      await _cache(items);
+      return items;
+    } catch (e) {
+      debugPrint('Saved bag could not be read: $e');
+      return null;
+    }
+  }
 
-      // 1. Fetch user's saved cart from backend
-      final cust = await ApiService.instance.fetchCustomer(userId);
-      if (cust != null && cust['cart'] != null && cust['cart'].toString().isNotEmpty) {
-        try {
-          final decoded = jsonDecode(cust['cart'].toString());
-          if (decoded is List) {
-            final items = decoded.map((i) => CartItem.fromJson(Map<String, dynamic>.from(i))).toList();
-            await CacheService.instance.putJson(_cartCacheKey, decoded);
-            return items;
-          }
-        } catch (_) {}
-      }
-
-      // 2. Fallback to cached cart for current logged-in user session
+  /// The bag as this device last knew it.
+  List<CartItem> readCached() {
+    try {
       final cached = CacheService.instance.getJson(_cartCacheKey);
-      if (cached != null && cached is List) {
-        return cached.map((i) => CartItem.fromJson(Map<String, dynamic>.from(i))).toList();
-      }
+      return cached is List ? CartItem.listFromJson(cached) : [];
     } catch (e) {
-      debugPrint('Error loading cart: $e');
-    }
-    return [];
-  }
-
-  Future<void> saveCart(List<CartItem> items) async {
-    try {
-      final jsonList = items.map((i) => i.toJson()).toList();
-      await CacheService.instance.putJson(_cartCacheKey, jsonList);
-
-      final userId = SessionStore.instance.userId;
-      if (userId != null) {
-        await ApiService.instance.syncCustomerRecord({
-          'id': userId,
-          'cart': jsonEncode(jsonList),
-        });
-      }
-    } catch (e) {
-      debugPrint('Error saving cart: $e');
+      debugPrint('Cached bag could not be read: $e');
+      return [];
     }
   }
 
-  Future<void> clearCart() async {
-    await CacheService.instance.deleteKey(_cartCacheKey);
+  /// Saves on this device and, unless [onlyHere], in the customer's account.
+  Future<void> saveCart(List<CartItem> items, {bool onlyHere = false}) async {
+    await _cache(items);
     final userId = SessionStore.instance.userId;
-    if (userId != null) {
-      await ApiService.instance.syncCustomerRecord({
-        'id': userId,
-        'cart': '[]',
-      });
-    }
+    if (userId == null || onlyHere) return;
+    await ApiService.instance.syncCustomerRecord({'id': userId, 'cart': jsonEncode(_lines(items))});
   }
+
+  Future<void> clearCache() => CacheService.instance.deleteKey(_cartCacheKey);
+
+  Future<void> _cache(List<CartItem> items) => CacheService.instance.putJson(_cartCacheKey, _lines(items));
+
+  static List<Map<String, dynamic>> _lines(List<CartItem> items) => items.map((item) => item.toJson()).toList();
 }

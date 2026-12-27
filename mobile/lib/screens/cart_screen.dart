@@ -114,7 +114,7 @@ class _CartScreenState extends State<CartScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Size: ${item.selectedSize}  •  Color: ${item.selectedColor}',
+                                    item.choice,
                                     style: GoogleFonts.outfit(
                                       color: AppColors.textMuted,
                                       fontSize: 11,
@@ -187,7 +187,7 @@ class _CartScreenState extends State<CartScreen> {
                             controller: _couponController,
                             style: GoogleFonts.outfit(color: AppColors.textPrimary, fontSize: 13),
                             decoration: InputDecoration(
-                              hintText: 'Enter Coupon (e.g. WELCOME10)',
+                              hintText: 'Enter coupon code',
                               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -197,12 +197,12 @@ class _CartScreenState extends State<CartScreen> {
                         ElevatedButton(
                           onPressed: () async {
                             if (_couponController.text.isNotEmpty) {
-                              final success = await cart.applyCoupon(_couponController.text);
+                              final problem = await cart.applyCoupon(_couponController.text);
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(success ? 'Coupon Applied!' : 'Invalid Coupon Code'),
-                                    backgroundColor: success ? AppColors.surfaceElevated : AppColors.error,
+                                    content: Text(problem ?? 'Coupon applied: ${cart.appliedCoupon?.summary}.'),
+                                    backgroundColor: problem == null ? AppColors.surfaceElevated : AppColors.error,
                                   ),
                                 );
                               }
@@ -248,11 +248,8 @@ class _CartScreenState extends State<CartScreen> {
                           children: [
                             Text('Shipping Fee', style: GoogleFonts.outfit(color: AppColors.textSecondary)),
                             Text(
-                              cart.shippingFee == 0 ? 'COMPLIMENTARY' : currencyFormatter.format(cart.shippingFee),
-                              style: GoogleFonts.outfit(
-                                color: cart.shippingFee == 0 ? AppColors.gold : AppColors.textPrimary,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              'FREE',
+                              style: GoogleFonts.outfit(color: AppColors.gold, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),

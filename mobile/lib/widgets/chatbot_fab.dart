@@ -110,7 +110,7 @@ class _ChatbotModalSheetState extends State<ChatbotModalSheet> {
         } else if (q.contains('size') || q.contains('fit')) {
           reply = 'Our garments follow tailored European sizing. We recommend checking the size guide on each product page.';
         } else if (q.contains('coupon') || q.contains('discount')) {
-          reply = 'Use promo code FESTIVE20 at checkout for 20% off your fashion order!';
+          reply = 'You can see the coupons that work today in your Account → Coupons tab.';
         }
         _messages.add({'sender': 'bot', 'text': reply});
       });

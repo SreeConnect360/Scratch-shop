@@ -18,7 +18,14 @@ class ReeVibesApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => ShopProvider()),
-        ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProxyProvider<AuthProvider, CartProvider>(
+          create: (_) => CartProvider(),
+          update: (_, auth, cart) {
+            // Later, because this runs while the screen is being built.
+            Future.microtask(() => cart!.followSession(isSignedIn: auth.isAuthenticated));
+            return cart!;
+          },
+        ),
         ChangeNotifierProvider(create: (_) => WishlistProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
       ],

@@ -7,6 +7,7 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../config/app_config.dart';
 import '../core/theme/app_colors.dart';
 import '../models/address.dart';
+import '../models/cart_item.dart';
 import '../providers/cart_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/auth_provider.dart';
@@ -27,6 +28,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _selectedPaymentMethod = 'RAZORPAY'; // 'RAZORPAY' or 'COD'
   late Razorpay _razorpay;
   bool _isProcessing = false;
+
+  /// What the open online payment is for. The bag may be refreshed before the customer has paid.
+  double _amountToPay = 0;
+  String? _couponToPayWith;
+  List<CartItem> _itemsToPay = const [];
   List<Address> _savedAddresses = [];
   Address? _selectedAddress;
 
@@ -183,11 +189,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       // The server checks the payment signature before it creates the order
       final order = await orderProvider.placeOrder(
-        items: List.from(cart.items),
-        totalAmount: cart.grandTotal,
+        items: _itemsToPay,
+        totalAmount: _amountToPay,
         discountAmount: cart.discountAmount,
         shippingAddress: activeAddr,
         paymentMethod: 'Razorpay Gateway',
+        couponCode: _couponToPayWith,
         razorpayPaymentId: response.paymentId,
         razorpayOrderId: response.orderId,
         razorpaySignature: response.signature,
@@ -270,6 +277,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         discountAmount: cart.discountAmount,
         shippingAddress: activeAddr,
         paymentMethod: 'Cash on Delivery',
+        couponCode: cart.appliedCoupon?.code,
       );
 
       setState(() => _isProcessing = false);
@@ -280,19 +288,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _showOrderConfirmedModal(order.orderNumber);
       } else if (mounted) {
         _showOrderError(orderProvider.errorMessage ?? 'Your order could not be placed. Please try again.');
+        await cart.refresh();
       }
     } else {
       // Razorpay Payment Flow
       try {
-        final rzpRes = await ApiService.instance.createRazorpayOrder(cart.grandTotal);
-        final String? rzpOrderId = rzpRes != null ? rzpRes['order_id']?.toString() : null;
+        _amountToPay = cart.grandTotal;
+        _itemsToPay = List.of(cart.items);
+        _couponToPayWith = cart.appliedCoupon?.code;
+        final rzpRes = await ApiService.instance.createRazorpayOrder(
+          _amountToPay,
+          itemsJson: OrderRepository.itemsJson(_itemsToPay),
+          couponCode: _couponToPayWith,
+        );
+        if (rzpRes['success'] != true) throw OrderException(rzpRes['message'].toString());
+        final rzpOrderId = rzpRes['order_id']?.toString();
         if (rzpOrderId == null || rzpOrderId.isEmpty) {
           throw const OrderException('The payment gateway is unavailable. Please try again.');
         }
 
         final options = {
           'key': AppConfig.razorpayKeyId,
-          'amount': (cart.grandTotal * 100).round(),
+          'amount': (_amountToPay * 100).round(),
           'name': 'ReeVibes Couture',
           'description': 'Luxury Fashion Purchase',
           'order_id': rzpOrderId,
@@ -316,6 +333,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           );
         }
+        await cart.refresh();
       }
     }
   }

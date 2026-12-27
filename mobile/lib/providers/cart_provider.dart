@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/cart_item.dart';
 import '../models/product.dart';
@@ -5,6 +6,7 @@ import '../models/coupon.dart';
 import '../repositories/cart_repository.dart';
 import '../services/haptic_service.dart';
 import '../services/api_service.dart';
+import '../services/session_store.dart';
 
 /// Provider for managing Cart items, quantity updates, promo coupons, and price calculations.
 class CartProvider extends ChangeNotifier {
@@ -14,21 +16,101 @@ class CartProvider extends ChangeNotifier {
   Coupon? _appliedCoupon;
   Coupon? get appliedCoupon => _appliedCoupon;
 
+  /// Whose bag this is; null when signed out.
+  String? _userId;
+
+  /// Whether the bag in the account is part of [_items]. Until then saving there would wipe what the website added.
+  bool _hasAccountBag = false;
+
+  /// Counts the customer's changes, so that a slow answer never undoes them.
+  int _changes = 0;
+  Future<void> _loading = Future.value();
+  late final AppLifecycleListener _lifecycle;
+
   CartProvider() {
-    _loadCart();
+    // The bag may have changed on the website while the app was in the background.
+    _lifecycle = AppLifecycleListener(onResume: loadCartForUser);
+    loadCartForUser();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadCartForUser() => _loading = _loadCart();
+
+  /// Loads the bag of a customer who signs in and empties it when they sign out.
+  void followSession({required bool isSignedIn}) {
+    final userId = isSignedIn ? SessionStore.instance.userId : null;
+    if (userId == _userId) return;
+    userId == null ? clearSession() : loadCartForUser();
   }
 
   Future<void> _loadCart() async {
-    _items = await CartRepository.instance.loadCart();
+    await SessionStore.instance.load();
+    final userId = SessionStore.instance.userId;
+    if (userId == null) return CartRepository.instance.clearCache();
+    if (userId != _userId) {
+      _userId = userId;
+      _hasAccountBag = false;
+    }
+    final changes = _changes;
+    final saved = await CartRepository.instance.fetchSaved(userId);
+    if (_userId != userId || _changes != changes) return;
+    if (saved != null) {
+      _items = saved;
+      _hasAccountBag = true;
+    } else if (_items.isEmpty) {
+      _items = CartRepository.instance.readCached();
+    }
+    notifyListeners();
+    if (_items.isNotEmpty) await refresh();
+  }
+
+  /// Saves the bag. When the account could not be read before, its bag is added first instead of overwritten.
+  Future<void> _save() async {
+    final userId = _userId;
+    if (!_hasAccountBag && userId != null) {
+      final saved = await CartRepository.instance.fetchSaved(userId);
+      if (_userId != userId) return;
+      if (saved != null) {
+        _items = [..._items, ...saved.where((item) => !_items.any(item.isSamePiece))];
+        _hasAccountBag = true;
+      }
+    }
+    await CartRepository.instance.saveCart(_items, onlyHere: !_hasAccountBag);
+  }
+
+  /// Brings the bag to today's prices and drops a coupon that no longer works, as the server does.
+  Future<void> refresh() async {
+    final (products, coupons) = await (ApiService.instance.fetchProducts(), ApiService.instance.fetchCoupons()).wait;
+    if (products != null) {
+      final byId = {for (final product in products) product['id']?.toString(): product};
+      _items = _items.map((item) {
+        final latest = byId[item.product.id];
+        // Without the list of coupons the discount can't be checked, so the price stays as it was.
+        if (latest == null || (item.couponCode.isNotEmpty && coupons == null)) return item;
+        final coupon = coupons == null ? null : _findCoupon(coupons, item.couponCode);
+        return item.priced(Product.fromJson(latest), coupon?.problem == null ? coupon : null);
+      }).toList();
+    }
+    if (coupons != null && _appliedCoupon != null) {
+      final latest = _findCoupon(coupons, _appliedCoupon!.code);
+      _appliedCoupon = latest?.problem == null ? latest : null;
+    }
     notifyListeners();
   }
 
-  Future<void> loadCartForUser() async {
-    await _loadCart();
-  }
+  static Coupon? _findCoupon(List<Map<String, dynamic>> coupons, String code) =>
+      coupons.map(Coupon.fromJson).where((coupon) => coupon.code == code).firstOrNull;
 
   void clearSession() {
-    _items.clear();
+    _changes++;
+    _items = [];
+    _userId = null;
+    _hasAccountBag = false;
     _appliedCoupon = null;
     notifyListeners();
   }
@@ -37,108 +119,92 @@ class CartProvider extends ChangeNotifier {
 
   double get subtotal => _items.fold(0.0, (sum, item) => sum + item.totalPrice);
 
+  /// What the coupon takes off the pieces it applies to.
   double get discountAmount {
-    if (_appliedCoupon == null) return 0.0;
-    return _appliedCoupon!.calculateDiscount(subtotal);
+    final coupon = _appliedCoupon;
+    if (coupon == null) return 0.0;
+    final eligible = _items.where((item) => coupon.fits(item.product)).fold(0.0, (sum, item) => sum + item.totalPrice);
+    return coupon.takenOff(eligible);
   }
 
-  double get shippingFee {
-    if (subtotal == 0 || subtotal >= 15000) return 0.0;
-    return 490.0; // Complimentary above ₹15,000
-  }
-
-  double get grandTotal {
-    final total = subtotal - discountAmount + shippingFee;
-    return total < 0 ? 0 : total;
-  }
+  /// Shipping is free, so nothing is added.
+  double get grandTotal => max(0, subtotal - discountAmount);
 
   Future<void> addToCart(Product product, {String? size, String? color, int quantity = 1}) async {
+    // Right after signing in, the bag from the account comes first.
+    await _loading;
+    _changes++;
     final selectedSize = size ?? (product.sizes.isNotEmpty ? product.sizes.first : 'M');
     final selectedColor = color ?? (product.colors.isNotEmpty ? product.colors.first : 'Black');
 
-    final existingIndex = _items.indexWhere(
-      (item) => item.product.id == product.id && item.selectedSize == selectedSize && item.selectedColor == selectedColor,
+    final added = CartItem(
+      id: 'cart_${DateTime.now().millisecondsSinceEpoch}',
+      product: product,
+      quantity: quantity,
+      selectedSize: selectedSize,
+      selectedColor: selectedColor,
     );
+    final existingIndex = _items.indexWhere(added.isSamePiece);
 
     if (existingIndex >= 0) {
-      _items[existingIndex].quantity += quantity;
+      final existing = _items[existingIndex];
+      _items[existingIndex] = existing.copyWith(product: product, quantity: existing.quantity + quantity);
     } else {
-      _items.add(CartItem(
-        id: 'cart_${DateTime.now().millisecondsSinceEpoch}',
-        product: product,
-        quantity: quantity,
-        selectedSize: selectedSize,
-        selectedColor: selectedColor,
-      ));
+      _items.add(added);
     }
 
     await HapticService.instance.mediumImpact();
-    await CartRepository.instance.saveCart(_items);
+    notifyListeners();
+    await _save();
     notifyListeners();
   }
 
   Future<void> updateQuantity(String cartItemId, int newQuantity) async {
     final index = _items.indexWhere((i) => i.id == cartItemId);
     if (index >= 0) {
+      _changes++;
       if (newQuantity <= 0) {
         _items.removeAt(index);
       } else {
         _items[index].quantity = newQuantity;
       }
       await HapticService.instance.lightTap();
-      await CartRepository.instance.saveCart(_items);
+      notifyListeners();
+      await _save();
       notifyListeners();
     }
   }
 
   Future<void> removeFromCart(String cartItemId) async {
+    _changes++;
     _items.removeWhere((i) => i.id == cartItemId);
     await HapticService.instance.lightTap();
-    await CartRepository.instance.saveCart(_items);
+    notifyListeners();
+    await _save();
     notifyListeners();
   }
 
-  Future<bool> applyCoupon(String code) async {
-    final cleanCode = code.trim().toUpperCase();
-    try {
-      final backendCoupons = await ApiService.instance.fetchCoupons();
-      if (backendCoupons != null && backendCoupons.isNotEmpty) {
-        final match = backendCoupons.firstWhere(
-          (c) => c['code']?.toString().toUpperCase() == cleanCode,
-          orElse: () => {},
-        );
-        if (match.isNotEmpty) {
-          final pct = (match['discountPercent'] ?? match['discount_percent'] ?? 10.0) as num;
-          _appliedCoupon = Coupon(
-            id: match['code']?.toString() ?? cleanCode,
-            code: cleanCode,
-            title: match['title']?.toString() ?? 'Atelier Perk',
-            description: match['description']?.toString() ?? 'Discount applied at checkout',
-            discountPercent: pct.toDouble(),
-            validUntil: DateTime.now().add(const Duration(days: 30)),
-          );
-          await HapticService.instance.successNotification();
-          notifyListeners();
-          return true;
-        }
-      }
-    } catch (_) {}
-
-    if (cleanCode == 'REEVIBES10' || cleanCode == 'WELCOME10' || cleanCode == 'COUTURE20') {
-      _appliedCoupon = Coupon(
-        id: 'c_welcome',
-        code: cleanCode,
-        title: 'Exclusive High Fashion Perk',
-        description: '10% instant discount applied',
-        discountPercent: 10.0,
-        validUntil: DateTime.now().add(const Duration(days: 30)),
-      );
+  /// Applies a store coupon. Returns why it can't be used, or null when it was applied.
+  Future<String?> applyCoupon(String code) async {
+    final problem = await _tryCoupon(code.trim().toUpperCase());
+    if (problem == null) {
       await HapticService.instance.successNotification();
       notifyListeners();
-      return true;
+    } else {
+      await HapticService.instance.errorNotification();
     }
-    await HapticService.instance.errorNotification();
-    return false;
+    return problem;
+  }
+
+  Future<String?> _tryCoupon(String code) async {
+    final coupons = await ApiService.instance.fetchCoupons();
+    if (coupons == null) return 'Coupons could not be checked. Please try again.';
+    final coupon = _findCoupon(coupons, code);
+    if (coupon == null) return 'Invalid coupon code.';
+    if (coupon.problem != null) return coupon.problem;
+    if (!_items.any((item) => coupon.fits(item.product))) return 'This coupon does not apply to the items in your bag.';
+    _appliedCoupon = coupon;
+    return null;
   }
 
   void removeCoupon() {
@@ -147,9 +213,10 @@ class CartProvider extends ChangeNotifier {
   }
 
   Future<void> clearCart() async {
-    _items.clear();
+    _changes++;
+    _items = [];
     _appliedCoupon = null;
-    await CartRepository.instance.clearCart();
     notifyListeners();
+    await CartRepository.instance.saveCart(_items);
   }
 }

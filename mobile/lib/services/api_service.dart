@@ -202,32 +202,22 @@ class ApiService {
   Future<Map<String, dynamic>> createOrder(Map<String, dynamic> orderPayload) =>
       _send('POST', '/api/orders', orderPayload);
 
-  /// Create Razorpay order ID on backend
-  Future<Map<String, dynamic>?> createRazorpayOrder(double amountInINR, {String? receipt}) async {
-    try {
-      final amountInPaise = (amountInINR * 100).round();
-      final body = {
-        'amount': amountInPaise,
+  /// Starts an online payment. The server prices the bag itself and refuses an amount that differs, before any
+  /// money moves; `message` then says why.
+  Future<Map<String, dynamic>> createRazorpayOrder(
+    double amountInINR, {
+    required String itemsJson,
+    String? couponCode,
+    double walletAmountUsed = 0,
+  }) =>
+      _send('POST', '/api/create-order', {
+        'amount': (amountInINR * 100).round(),
         'currency': 'INR',
-        'receipt': receipt ?? 'rec_${DateTime.now().millisecondsSinceEpoch}',
-      };
-
-      final response = await _client
-          .post(
-            Uri.parse('${AppConfig.backendUrl}/api/create-order'),
-            headers: _headers,
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      if (response.statusCode == 200) {
-        return Map<String, dynamic>.from(jsonDecode(response.body));
-      }
-    } catch (e) {
-      debugPrint('Error creating Razorpay order: $e');
-    }
-    return null;
-  }
+        'receipt': 'rec_${DateTime.now().millisecondsSinceEpoch}',
+        'itemsJson': itemsJson,
+        'appliedCoupon': couponCode,
+        'walletAmountUsed': walletAmountUsed,
+      });
 
   /// Verify Razorpay payment signature on backend
   Future<bool> verifyRazorpayPayment({

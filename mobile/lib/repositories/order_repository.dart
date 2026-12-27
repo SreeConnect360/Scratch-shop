@@ -46,6 +46,7 @@ class OrderRepository {
     required double discountAmount,
     required Address shippingAddress,
     required String paymentMethod,
+    String? couponCode,
     String? razorpayPaymentId,
     String? razorpayOrderId,
     String? razorpaySignature,
@@ -53,7 +54,8 @@ class OrderRepository {
     final formattedAddr = '${shippingAddress.fullName}, ${shippingAddress.phone}, ${shippingAddress.streetAddress}, ${shippingAddress.city}, ${shippingAddress.state} - ${shippingAddress.zipCode}';
     final isPaidOnline = razorpayPaymentId != null;
     final payload = {
-      'itemsJson': jsonEncode(items.map(_orderLine).toList()),
+      'itemsJson': itemsJson(items),
+      'appliedCoupon': couponCode,
       'total': totalAmount,
       'address': formattedAddr,
       'paymentMethod': paymentMethod,
@@ -74,16 +76,8 @@ class OrderRepository {
     return Order.fromJson(result);
   }
 
-  /// The cart line plus the fields the store's stock and shipping code reads.
-  static Map<String, dynamic> _orderLine(CartItem item) => {
-        ...item.toJson(),
-        'productId': item.product.id,
-        'name': item.product.name,
-        'price': item.product.price,
-        'image': item.product.primaryImage,
-        'qty': item.quantity,
-        'selectedSize': item.selectedSize,
-      };
+  /// The bag as the server reads it, for an order or for the payment before it.
+  static String itemsJson(List<CartItem> items) => jsonEncode(items.map((item) => item.toJson()).toList());
 }
 
 /// The store refused an order; [message] can be shown to the customer.

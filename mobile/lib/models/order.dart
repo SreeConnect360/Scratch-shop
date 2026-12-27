@@ -87,16 +87,12 @@ class Order {
     // Parse items from itemsJson or items list
     List<CartItem> parsedItems = [];
     if (json['items'] is List) {
-      parsedItems = (json['items'] as List)
-          .map((i) => CartItem.fromJson(Map<String, dynamic>.from(i)))
-          .toList();
+      parsedItems = CartItem.listFromJson(json['items'] as List);
     } else if (json['itemsJson'] != null && json['itemsJson'].toString().isNotEmpty) {
       try {
         final decoded = jsonDecode(json['itemsJson'].toString());
         if (decoded is List) {
-          parsedItems = decoded
-              .map((i) => CartItem.fromJson(Map<String, dynamic>.from(i)))
-              .toList();
+          parsedItems = CartItem.listFromJson(decoded);
         }
       } catch (e) {
         // Fallback

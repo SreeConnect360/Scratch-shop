@@ -89,6 +89,21 @@ class Product {
     return 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=800&q=80';
   }
 
+  /// The selling price and, when it is higher, the price to strike through. Same rule as product-pricing.ts on the
+  /// website and OrderPricing.java on the server: a recorded original price wins over a discount percentage.
+  static (double, double?) _pricing(Map<String, dynamic> json) {
+    double rupees(dynamic value) => double.tryParse((value ?? '').toString().replaceAll(RegExp('[^0-9.]'), '')) ?? 0;
+
+    final listed = rupees(json['price']);
+    final recorded = rupees(json['original_price'] ?? json['originalPrice']);
+    if (recorded > 0 && recorded != listed) return (listed, recorded > listed ? recorded : null);
+
+    final percent = double.tryParse(json['discount']?.toString() ?? '') ?? 0;
+    if (percent < 1 || percent >= 100) return (listed, null);
+    final price = (listed * (1 - percent / 100)).roundToDouble();
+    return (price, listed > price ? listed : null);
+  }
+
   factory Product.fromJson(Map<String, dynamic> json) {
     List<String> parseStringList(dynamic value) {
       if (value is List) {
@@ -163,28 +178,21 @@ class Product {
       totalCalculatedStock = sizeStockMap.values.fold(0, (sum, count) => sum + count);
     }
 
-    final price = parseDouble(json['price'], 0.0);
-    double? origPrice;
-    if (json['original_price'] != null || json['originalPrice'] != null) {
-      origPrice = parseDouble(json['original_price'] ?? json['originalPrice'], price);
-    } else if (json['discount'] != null) {
-      final discVal = parseDouble(json['discount'], 0.0);
-      if (discVal > 0 && discVal < 100) {
-        origPrice = price / (1.0 - (discVal / 100.0));
-      }
-    }
+    final (price, originalPrice) = _pricing(json);
 
     return Product(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? json['title']?.toString() ?? 'Luxury Fashion Piece',
-      house: json['house']?.toString() ?? json['brand']?.toString() ?? json['designer']?.toString() ?? 'ReeVibes Atelier',
+      house: ['house', 'brand', 'designer']
+          .map((key) => json[key]?.toString().trim() ?? '')
+          .firstWhere((name) => name.isNotEmpty, orElse: () => 'ReeVibes Atelier'),
       price: price,
-      originalPrice: origPrice != null && origPrice > price ? origPrice : null,
+      originalPrice: originalPrice,
       category: json['category']?.toString() ?? json['categoryName']?.toString() ?? 'Couture',
       subcategory: json['subcategory']?.toString() ?? json['subCategory']?.toString() ?? 'Apparel',
       gender: json['gender']?.toString() ?? 'Unisex',
       fabric: json['fabric']?.toString() ?? json['material']?.toString() ?? '100% Premium Pure Cotton & Silk',
-      productType: json['productType']?.toString() ?? json['type']?.toString() ?? 'Atelier Couture',
+      productType: json['type']?.toString() ?? json['productType']?.toString() ?? 'Atelier Couture',
       sku: json['sku']?.toString() ?? '',
       images: cleanedImages,
       description: json['description']?.toString() ?? 'Exquisite luxury craftsmanship with tailored silhouette.',
