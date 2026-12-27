@@ -1,9 +1,8 @@
 import { useState, useRef, useCallback, useContext, useMemo, memo, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Heart, ShoppingBag, ChevronLeft, ChevronRight, Star, Ticket } from "lucide-react";
+import { Heart, ShoppingBag, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePortal } from "@/lib/portal-state";
-import { getEligibleCouponsForProduct } from "@/lib/supabase-coupons";
 import { toast } from "sonner";
 import { getProductPricing } from "@/lib/product-pricing";
 import { getProductRating } from "@/lib/product-rating";
@@ -99,7 +98,6 @@ function HoverMarqueeTitle({
 export const ProductCard = memo(function ProductCard({
   p,
   toggleShopWishlist,
-  addToShopCart,
   wishlist,
   discountPercent,
   stockWarningText,

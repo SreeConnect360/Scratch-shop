@@ -42,10 +42,10 @@ public class AIQueryProcessingService {
         String lowerMsg = message.toLowerCase().trim();
         if (lowerMsg.contains("go to my cart") || lowerMsg.contains("go to cart") || lowerMsg.equals("cart") || lowerMsg.contains("show cart") || lowerMsg.contains("view cart")) {
             intentCode = "SHOW_CART";
-            reply = "Displaying your active shopping cart curation.";
+            reply = "Here is your bag.";
         } else if (lowerMsg.contains("go to my wishlist") || lowerMsg.contains("go to wishlist") || lowerMsg.equals("wishlist") || lowerMsg.contains("show wishlist") || lowerMsg.contains("view wishlist")) {
             intentCode = "SHOW_WISHLIST";
-            reply = "Loading your luxury wishlist pieces.";
+            reply = "Here is your wishlist.";
         }
 
         // Priority 1: Exact Match in DB Patterns
@@ -126,14 +126,14 @@ public class AIQueryProcessingService {
             String lower = message.toLowerCase();
             if (lower.contains("cart") || lower.contains("bag")) {
                 intentCode = "SHOW_CART";
-                reply = "Displaying your active shopping cart curation.";
+                reply = "Here is your bag.";
             } else if (lower.contains("wishlist") || lower.contains("saved")) {
                 intentCode = "SHOW_WISHLIST";
-                reply = "Loading your luxury wishlist pieces.";
+                reply = "Here is your wishlist.";
             } else {
                 intentCode = "SEARCH_PRODUCTS";
                 parameters.put("searchQuery", message);
-                reply = "I've updated the collections to show products matching: " + message;
+                reply = "Here is what we have for: " + message;
             }
         }
 
@@ -167,18 +167,18 @@ public class AIQueryProcessingService {
 
     private String getFallbackReply(String intentCode, String originalCommand) {
         switch (intentCode) {
-            case "SHOW_CART": return "Displaying your active shopping cart curation.";
-            case "SHOW_WISHLIST": return "Loading your luxury wishlist pieces.";
-            case "SHOW_ORDERS": return "Fetching your Maison Orders Tracker.";
-            case "SHOW_COUPONS": return "Displaying available promotional coupons.";
-            case "SHOW_SETTINGS": return "Opening your Account settings dashboard.";
-            case "SHOW_PROFILE": return "Loading your personal dossier details.";
-            case "SHOW_WALLET": return "Retrieving your active wallet balance.";
-            case "SHOW_ADDRESSES": return "Opening your delivery destinations registry.";
-            case "CHANGE_THEME": return "Updating your display theme layout.";
-            case "CHECKOUT_MENS_PRODUCTS": return "I am now initiating the checkout process for all gentlemen's items in your cart. Would you like to proceed to payment?";
-            case "CHECKOUT_WOMENS_PRODUCTS": return "I am now initiating the checkout process for all women's items in your cart. Would you like to proceed to payment?";
-            default: return "Redirecting you to our curated collections matching: \"" + originalCommand + "\".";
+            case "SHOW_CART": return "Here is your bag.";
+            case "SHOW_WISHLIST": return "Here is your wishlist.";
+            case "SHOW_ORDERS": return "Here are your orders.";
+            case "SHOW_COUPONS": return "Here are the coupons you can use.";
+            case "SHOW_SETTINGS": return "Opening your account.";
+            case "SHOW_PROFILE": return "Opening your profile.";
+            case "SHOW_WALLET": return "Opening your wallet.";
+            case "SHOW_ADDRESSES": return "Opening your addresses.";
+            case "CHANGE_THEME": return "Theme changed.";
+            case "CHECKOUT_MENS_PRODUCTS": return "These are the men's items in your bag. Go to checkout?";
+            case "CHECKOUT_WOMENS_PRODUCTS": return "These are the women's items in your bag. Go to checkout?";
+            default: return "Here is what we have for: \"" + originalCommand + "\".";
         }
     }
 }

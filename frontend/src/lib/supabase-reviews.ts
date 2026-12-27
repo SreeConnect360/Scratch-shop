@@ -1,5 +1,5 @@
 import { supabaseSessionHeader } from "./auth-session";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, requireRows } from "./supabase-catalog";
 import type { ProductReview } from "./portal-state";
 
 /** The database refuses `*`: reviewer emails and account ids are private. */
@@ -109,7 +109,7 @@ export async function updateReviewStatusInSupabase(reviewId: string, status: "Ap
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/product_reviews?id=eq.${encodeURIComponent(reviewId)}`, {
       method: "PATCH",
-      headers: getHeaders("return=minimal"),
+      headers: getHeaders("return=representation"),
       body: JSON.stringify({ status }),
     });
 
@@ -119,7 +119,7 @@ export async function updateReviewStatusInSupabase(reviewId: string, status: "Ap
       return false;
     }
 
-    return true;
+    return requireRows(await res.json()).ok;
   } catch (err) {
     console.error("Error updating review status in Supabase:", err);
     return false;
@@ -133,7 +133,7 @@ export async function deleteReviewFromSupabase(reviewId: string): Promise<boolea
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/product_reviews?id=eq.${encodeURIComponent(reviewId)}`, {
       method: "DELETE",
-      headers: getHeaders("return=minimal"),
+      headers: getHeaders("return=representation"),
     });
 
     if (!res.ok) {
@@ -142,7 +142,7 @@ export async function deleteReviewFromSupabase(reviewId: string): Promise<boolea
       return false;
     }
 
-    return true;
+    return requireRows(await res.json()).ok;
   } catch (err) {
     console.error("Error deleting review from Supabase:", err);
     return false;

@@ -63,6 +63,18 @@ class ShopAccessTest extends ApiTestBase {
     }
 
     @Test
+    void aSavedPhoneReachesTheRowTheShopAndAdminRead() throws Exception {
+        Customer a = signUp("phone@example.com");
+
+        call(HttpMethod.PUT, "/api/customers/" + a.id(), a.token(), Map.of("phone", "+91 9876543210", "country", "India"));
+        call(HttpMethod.PUT, "/api/customers/" + a.id(), a.token(), Map.of("firstName", "New"));
+
+        Map<String, Object> row = jdbc.queryForMap("select * from customer_accounts where id = ?", a.id());
+        assertThat(row).containsEntry("phone", "+91 9876543210").containsEntry("country", "India")
+                .containsEntry("first_name", "New").containsEntry("last_name", "Person");
+    }
+
+    @Test
     void customersCanDeleteOnlyTheirOwnAccount() throws Exception {
         Customer a = signUp("leaving@example.com");
         Customer b = signUp("staying@example.com");

@@ -17,6 +17,7 @@ public final class AccessPolicy {
             "GET /api/coupons", "POST /api/coupons/validate",
             "GET /api/reviews", "GET /api/reviews/product/{productId}",
             "GET /api/vendors/products", "GET /api/products", "GET /api/admin/products",
+            "GET /api/products/best-sellers",
             "POST /api/ai/chat",
             "POST /api/auth/send-otp", "POST /api/auth/verify-otp", "POST /api/auth/signup",
             "POST /api/auth/signin", "POST /api/auth/admin/signin", "POST /api/auth/google",

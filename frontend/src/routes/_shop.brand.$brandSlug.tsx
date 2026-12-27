@@ -15,7 +15,7 @@ function BrandProductsPage() {
   const allProducts = (state.products as any[]) || [];
 
   // Helper function to check brand match
-  const getProductBrand = (p: any) => p.brand || p.house || "Maison Curation";
+  const getProductBrand = (p: any) => p.brand || p.house || "ReeVibes";
 
   const activeBrand = allProducts.find(
     (p) => getProductBrand(p).toLowerCase().replace(/[^a-z0-9]+/g, "-") === brandSlug

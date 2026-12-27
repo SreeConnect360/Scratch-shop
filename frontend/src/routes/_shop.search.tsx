@@ -124,12 +124,12 @@ function SearchResultsPage() {
         <FadeUp>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-accent/20 bg-accent/5 text-accent text-[10px] uppercase tracking-[0.2em] mb-4">
             <Search className="w-3.5 h-3.5" />
-            <span>Search Curation</span>
+            <span>Search</span>
           </div>
           <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl tracking-tight text-foreground">
-            Curation for{" "}
+            Results for{" "}
             <span className="gold-text font-semibold italic">
-              "{q || "All Curation"}"
+              "{q || "everything"}"
             </span>
           </h1>
           <p className="mt-4 text-xs md:text-sm text-muted-foreground max-w-md mx-auto uppercase tracking-widest leading-relaxed">
@@ -173,7 +173,7 @@ function SearchResultsPage() {
             {relatedProducts.length > 0 && (
               <div className="space-y-6 pt-6">
                 <div className="text-left border-t border-white/10 pt-8 pb-2">
-                  <h2 className="font-serif text-2xl text-accent italic">Related Curations</h2>
+                  <h2 className="font-serif text-2xl text-accent italic">You may also like</h2>
                   <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">
                     You might also be interested in these matching styles
                   </p>

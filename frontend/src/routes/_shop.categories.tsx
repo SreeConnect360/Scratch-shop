@@ -1,15 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FadeUp, ease } from "@/components/motion/Reveal";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { arrangeProducts, SORT_OPTIONS, type SortId } from "@/lib/product-sort";
-import { PRODUCTS } from "@/lib/data";
 import { usePortal } from "@/lib/portal-state";
-import { useState, useEffect, useContext, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { ChevronDown, Crown, Search, X } from "lucide-react";
-import { toast } from "sonner";
 import { z } from "zod";
-import { QuickAddContext, useShopNotification } from "./_shop";
 import { cn } from "@/lib/utils";
 import { findCollection, getCollectionSlug, slugify } from "@/lib/slug";
 import { motion } from "framer-motion";
@@ -186,7 +183,6 @@ function parseStyleQuery(q: string): StyleFilters {
 function CategoriesPage() {
   const { state, toggleShopWishlist, addToShopCart, reloadProducts } = usePortal();
   const searchParams = Route.useSearch();
-  const quickAdd = useContext(QuickAddContext);
   const navigate = useNavigate();
   
   const [styleInput, setStyleInput] = useState(searchParams.q || "");
@@ -203,8 +199,7 @@ function CategoriesPage() {
   }, [searchParams.q]);
 
   const products = useMemo(() => {
-    const rawList = (state.products && state.products.length > 0) ? state.products : PRODUCTS;
-    return (rawList as any[]).filter((p: any) => {
+    return ((state.products || []) as any[]).filter((p: any) => {
       const st = String(p.status || "PUBLISHED").toUpperCase();
       const vis = String(p.visibility || "VISIBLE").toUpperCase();
       return st !== "DELETED" && st !== "DRAFT" && vis !== "HIDDEN";
@@ -293,14 +288,6 @@ function CategoriesPage() {
   }, []);
 
   const filteredProducts = useMemo(() => {
-    const getTrendingScore = (pId: string) => {
-      const views = state.productViews?.[pId] || 0;
-      const additions = state.productCartAdditions?.[pId] || 0;
-      const purchases = state.productPurchases?.[pId] || 0;
-      const reviews = state.productReviews?.[pId] || [];
-      const avgRating = reviews.length > 0 ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) : 0;
-      return views + additions * 3 + purchases * 5 + avgRating * 10;
-    };
 
     const list = products.filter(p => {
       // 1. Bucket ID Search
@@ -529,23 +516,23 @@ function CategoriesPage() {
 
   const userWishlist = state.user ? (state.shopWishlist[state.user.id] || []) : [];
 
-  let pageTitle = "Fashion Curation";
-  let pageEyebrow = "Style Your Fashion";
+  let pageTitle = "All fashion";
+  let pageEyebrow = "Shop";
   if (showCollectionsGrid) {
-    pageTitle = "Collections Curation";
-    pageEyebrow = "EDITORIAL LOOKBOOKS";
+    pageTitle = "Collections";
+    pageEyebrow = "Shop";
   } else if (brandFilter) {
-    pageTitle = `${brandFilter} Atelier`;
-    pageEyebrow = "DESIGNER BRAND EDIT";
+    pageTitle = brandFilter;
+    pageEyebrow = "Brand";
   } else if (tagFilter === "New" || tagFilter === "New Arrivals") {
     pageTitle = "New Arrivals";
-    pageEyebrow = "LATEST ATELIER RELEASES";
+    pageEyebrow = "Just in";
   } else if (tagFilter === "Trending") {
-    pageTitle = "Trending Curation";
-    pageEyebrow = "HIGH-FIDELITY STATEMENTS";
+    pageTitle = "Trending";
+    pageEyebrow = "Popular now";
   } else if (searchParams.bucketId) {
-    pageTitle = activeBucket ? activeBucket.name : "Collection Curation";
-    pageEyebrow = "EDITORIAL EDIT SET";
+    pageTitle = activeBucket ? activeBucket.name : "Collection";
+    pageEyebrow = "Collection";
   }
 
   const handleSearchChange = (val: string) => {
@@ -679,7 +666,7 @@ function CategoriesPage() {
         <FadeUp delay={0.2}>
           <p className="mt-4 max-w-xl text-muted-foreground text-sm">
             {showCollectionsGrid
-              ? "Explore our curated collections of luxury outfits and select sets."
+              ? "Pick a collection to see its pieces."
               : "Describe what you want in your own words, or pick a category below."}
           </p>
         </FadeUp>
@@ -713,7 +700,7 @@ function CategoriesPage() {
       {/* Dynamic Filter Chips Section */}
       {!showCollectionsGrid && activeChips.length > 0 && (
         <section className="px-6 lg:px-16 py-4 flex flex-wrap gap-2 items-center bg-transparent">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground mr-2 font-bold">Active Curation:</span>
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground mr-2 font-bold">Filters:</span>
           {activeChips.map((chip, idx) => (
             <div key={idx} className="flex items-center gap-1.5 bg-accent/10 border border-accent/35 text-accent rounded-full py-1.5 px-3 text-[10px] uppercase tracking-wider font-bold shadow-sm">
               <span>{chip.label}</span>

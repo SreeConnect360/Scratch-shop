@@ -4,8 +4,8 @@ import { HeaderIconLink } from "@/components/shop/HeaderIconLink";
 import { rememberReturnPath } from "@/lib/return-path";
 import { getSizeStock } from "@/lib/size-stock";
 import { usePortal, useCartTotal, DEFAULT_HOMEPAGE_LAYOUT } from "@/lib/portal-state";
-import { Search, Heart, ShoppingBag, Bell, Sun, Moon, ArrowRight, User, X, Minus, Plus, Menu, LogOut, LogIn } from "lucide-react";
-import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
+import { Search, Heart, ShoppingBag, Bell, Sun, Moon, User, X, Minus, Plus, Menu, LogOut, LogIn } from "lucide-react";
+import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { toast } from "sonner";
 import AssistantLauncher from "@/components/ai-assistant/AssistantLauncher";
 import { motion, AnimatePresence } from "framer-motion";
@@ -96,11 +96,11 @@ export const Route = createFileRoute("/_shop")({
 });
 
 function ShopLayout() {
-  const { state, toggleShopWishlist, removeFromShopCart, addToShopCart, markNotificationsRead, dismissNotification, signOut, reloadHomepageLayout } = usePortal();
+  const { state, addToShopCart, markNotificationsRead, dismissNotification, signOut, reloadHomepageLayout } = usePortal();
 
   // Fresh load latest layout directly from Supabase on mount
   useEffect(() => {
-    reloadHomepageLayout?.(true);
+    reloadHomepageLayout();
   }, [reloadHomepageLayout]);
 
   const { shopCount } = useCartTotal();
@@ -111,13 +111,11 @@ function ShopLayout() {
   const isProductPage = location.pathname.includes("/product/");
 
   const [quickAddProduct, setQuickAddProduct] = useState<any | null>(null);
-  const [activeFooterPopup, setActiveFooterPopup] = useState<'about' | 'returns' | 'privacy' | 'terms' | null>(null);
-  const [showNotifications, setShowNotifications] = useState(false);
+  const [activeFooterPopup, setActiveFooterPopup] = useState<'about' | 'returns' | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const barRef = useRef<HTMLElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showNavbar, setShowNavbar] = useState(true);
@@ -242,16 +240,6 @@ function ShopLayout() {
   };
 
   const products = (state.products || []).filter(p => !p.status || p.status === "PUBLISHED" || p.status === "published");
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
-        setShowNotifications(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   // User notifications & wishlist count
   const user = state.user;
@@ -423,7 +411,7 @@ function ShopLayout() {
                       {[
                         { tab: "profile", label: "Profile" },
                         { tab: "orders", label: "My Orders" },
-                        { tab: "coupons", label: "Maison Coupons" },
+                        { tab: "coupons", label: "Coupons and wallet" },
                         { tab: "addresses", label: "Address" },
                       ].map((item) => (
                         <Link
@@ -461,7 +449,7 @@ function ShopLayout() {
                 </div>
               )}
 
-              <div ref={notifRef} className="relative group py-2 hidden md:block" onMouseEnter={markNotificationsRead}>
+              <div className="relative group py-2 hidden md:block" onMouseEnter={markNotificationsRead}>
                 <motion.button
                   type="button"
                   aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}
@@ -476,14 +464,8 @@ function ShopLayout() {
                 </motion.button>
 
                 <div className="absolute right-0 top-full mt-1 w-80 bg-background/95 backdrop-blur-xl border border-accent/20 rounded-3xl p-5 shadow-[0_10px_40px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] z-[110] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity duration-200 before:content-[''] before:absolute before:-top-3 before:left-0 before:right-0 before:h-3">
-                  <div className="flex justify-between items-center border-b border-black/10 dark:border-white/10 pb-3 mb-3">
+                  <div className="border-b border-black/10 dark:border-white/10 pb-3 mb-3">
                     <h4 className="font-serif text-sm font-semibold text-foreground">Notifications</h4>
-                    <button
-                      onClick={() => setShowNotifications(false)}
-                      className="text-muted-foreground hover:text-foreground cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
                   </div>
 
                   <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
@@ -680,14 +662,14 @@ function ShopLayout() {
 
         {/* Luxury Footer (Full Width, Merged Left/Right/Bottom, Borderless) */}
         {(!layout || layout.footer?.enabled !== false) ? (
-          <footer className="relative z-10 w-full pt-10 sm:pt-14 pb-20 sm:pb-12 bg-white/40 dark:bg-black/40 backdrop-blur-xl border-0 !border-none mt-16 sm:mt-24">
+          <footer className="relative z-10 w-full pt-10 sm:pt-14 pb-20 sm:pb-12 bg-white/40 dark:bg-black/40 backdrop-blur-xl border-0 !border-none">
             <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
-              <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
-                <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.4fr_1fr_1fr_1.2fr] md:gap-10">
+                <div className="col-span-2 space-y-3 md:col-span-1">
                   <Link to="/" className="inline-block transition-opacity hover:opacity-90">
                     <BrandLogo className="h-10 sm:h-12 w-auto max-w-[180px] sm:max-w-[220px] object-contain" />
                   </Link>
-                  <p className="leading-relaxed text-xs text-muted-foreground">{layout?.footer?.aboutText || "ReeVibes is a high-fidelity luxury e-commerce experience designed for global styling curators."}</p>
+                  <p className="leading-relaxed text-xs text-muted-foreground">{layout?.footer?.aboutText || "Fashion for women and men, chosen piece by piece."}</p>
                 </div>
                 <nav aria-label="Shop" className="space-y-3">
                   <div className="text-foreground font-semibold uppercase tracking-wider text-xs">Shop</div>
@@ -708,11 +690,11 @@ function ShopLayout() {
                     <Link to="/terms" className="hover:text-accent transition-colors text-left font-semibold text-xs text-muted-foreground">Terms of Service</Link>
                   </div>
                 </div>
-                <div className="space-y-3 font-mono text-[11px] text-muted-foreground">
-                  <div className="text-foreground font-serif font-semibold uppercase tracking-wider not-mono text-xs">Concierge Desk</div>
-                  <div>Phone: <a href={`tel:${(layout?.footer?.phone || "").replace(/[^+\d]/g, "")}`} className="hover:text-accent transition-colors">{layout?.footer?.phone}</a></div>
+                <div className="col-span-2 space-y-3 text-xs text-muted-foreground md:col-span-1">
+                  <div className="text-foreground font-serif font-semibold uppercase tracking-wider not-mono text-xs">Contact us</div>
+                  {layout?.footer?.phone && <div>Phone: <a href={`tel:${(layout?.footer?.phone || "").replace(/[^+\d]/g, "")}`} className="hover:text-accent transition-colors">{layout.footer.phone}</a></div>}
                   <div>Email: <a href={`mailto:${layout?.footer?.email || "concierge@reevibes.com"}`} className="hover:text-accent transition-colors">{layout?.footer?.email || "concierge@reevibes.com"}</a></div>
-                  <div className="not-mono text-xs mt-2">{layout?.footer?.address || "UB City, Level 14, Bangalore, Karnataka - 560001"}</div>
+                  {layout?.footer?.address && <div className="not-mono text-xs mt-2">{layout.footer.address}</div>}
                 </div>
               </div>
               <div className="border-t border-white/10 mt-10 pt-6 text-center text-[10px] text-muted-foreground">
@@ -827,29 +809,19 @@ function FooterPopupModal({
   type,
   onClose
 }: {
-  type: 'about' | 'returns' | 'privacy' | 'terms';
+  type: 'about' | 'returns';
   onClose: () => void;
 }) {
   const contentMap = {
     about: {
-      title: "About Maison ReeVibes",
-      subtitle: "ESTABLISHED 2024 · BENGALURU",
-      body: "Maison ReeVibes represents the zenith of high-fidelity luxury digital curations. Founded in 2024, our platform bridges the gap between avant-garde runway styling and digital-first pageantry. We curate works from top-tier fashion designers, independent couturiers, and global styling visionaries. Our mission is to democratize high fashion while preserving its pristine artisanal excellence."
+      title: "About ReeVibes",
+      subtitle: "Fashion for women and men",
+      body: "ReeVibes is an online fashion store. Browse new arrivals, best sellers and collections, pay online or on delivery, and follow every order from your account."
     },
     returns: {
       title: "Returns",
-      subtitle: "WITHIN 7 DAYS OF DELIVERY",
+      subtitle: "Within 7 days of delivery",
       body: "Unworn pieces with their tags still on can be returned within 7 days of delivery. Open My Orders, choose the delivered order and request a return. Once it is approved, a courier collects the piece from your address. Your refund is issued after we have checked it."
-    },
-    privacy: {
-      title: "Privacy & Data Protection",
-      subtitle: "SECURE LUXURY TRANSACTION GUARANTEE",
-      body: "Maison ReeVibes respects your absolute privacy. All transactions are routed through bank-grade SSL encryption and secure payment gateways. We store only necessary address credentials to optimize your delivery logistics. Your style preferences and viewing histories are parsed exclusively to customize your digital styling feed and are never shared with external advertisers."
-    },
-    terms: {
-      title: "Terms of Couture Service",
-      subtitle: "USER ENGAGEMENT & AGREEMENT",
-      body: "By accessing Maison ReeVibes, you agree to engage with our portal in accordance with luxury retail etiquettes. All products listed are subject to size-limited availability. Intellectual assets, editorial images, and design configurations remain the exclusive property of Maison ReeVibes. We reserve the right to moderate reviews, adjust member tiers, and suspend accounts failing validation protocols."
     }
   };
 

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 /** Creates accounts and keeps the login, backend and storefront account rows in step. */
@@ -147,6 +148,24 @@ public class AccountService {
         jdbc.update("UPDATE public.platform_users SET email = ? WHERE id = ?", newEmail, userId);
         jdbc.update("UPDATE public.customer_accounts SET email = ?, updated_at = now() WHERE id = ?", newEmail, userId);
         jdbc.update("UPDATE public.auth_tokens SET email = ? WHERE user_id = ?", newEmail, userId);
+    }
+
+    /** Copies the details in {@code changes} to the storefront row, which the shop and the admin read. */
+    public void copyProfileToStorefront(String userId, Map<String, Object> changes) {
+        jdbc.update("""
+                UPDATE public.customer_accounts
+                SET first_name = coalesce(?, first_name), last_name = coalesce(?, last_name),
+                    phone = coalesce(?, phone), country = coalesce(?, country),
+                    dob = coalesce(?, dob), gender = coalesce(?, gender), updated_at = now()
+                WHERE id = ?
+                """, text(changes, "firstName"), text(changes, "lastName"), text(changes, "phone"),
+                text(changes, "country"), text(changes, "dob"), text(changes, "gender"), userId);
+    }
+
+    /** Null means the detail was not sent and stays as it is; an empty text clears it. */
+    private static String text(Map<String, Object> changes, String key) {
+        Object value = changes.get(key);
+        return value == null ? null : value.toString().trim();
     }
 
     /** Removes the login, both profile rows and every session. Past orders stay for the store's records. */

@@ -10,8 +10,8 @@ import { useState, useMemo } from "react";
 import { z } from "zod";
 import { 
   X, Check, AlertTriangle, Star, ListOrdered, 
-  RotateCcw, ArrowLeft, Search, FileText, Copy, ExternalLink, Package, Truck, Clock, ShieldCheck,
-  MapPin, Download, Calendar, ChevronRight, CheckCircle2
+  RotateCcw, ArrowLeft, FileText, Copy, ExternalLink, Package, Truck, Clock, ShieldCheck,
+  MapPin, CheckCircle2
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,7 +21,7 @@ const ordersSearchSchema = z.object({
 
 export const Route = createFileRoute("/_shop/orders")({
   validateSearch: (search) => ordersSearchSchema.parse(search),
-  head: () => ({ meta: [{ title: "My Maison Orders Tracker — ReeVibes" }] }),
+  head: () => ({ meta: [{ title: "My orders — ReeVibes" }] }),
   component: ShopOrdersPage,
 });
 
@@ -92,7 +92,7 @@ export const REFINED_RETURN_REASONS = [
   {
     id: "not_as_described",
     label: "Item Does Not Match Catalog Description",
-    description: "Physical product appearance or specifications differ from maison display",
+    description: "The piece looks different from its photos or description",
     icon: "🔍"
   },
   {
@@ -216,7 +216,7 @@ function ShopOrdersPage() {
       {/* Header Bar */}
       <div className="flex flex-wrap justify-between items-center gap-3 border-b border-black/10 dark:border-white/10 pb-6">
         <div>
-          <p className="editorial-eyebrow text-accent font-bold">Maison Shop Membership</p>
+          <p className="editorial-eyebrow text-accent font-bold">My account</p>
           <h1 className="mt-2 font-serif text-2xl sm:text-3xl md:text-5xl font-bold">Orders & Returns</h1>
         </div>
         <div className="flex items-center gap-4">
@@ -225,7 +225,7 @@ function ShopOrdersPage() {
           </Link>
           <div className="w-px h-4 bg-black/15 dark:bg-white/10" />
           <Link to="/" className="text-xs uppercase tracking-widest font-bold text-accent hover:underline">
-            Return to Curation
+            Continue shopping
           </Link>
         </div>
       </div>
@@ -259,7 +259,7 @@ function ShopOrdersPage() {
         <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-4 sm:p-8 rounded-3xl space-y-6 shadow-xl dark:shadow-none">
           <div className="flex justify-between items-center gap-3 pb-2 border-b border-black/10 dark:border-white/10">
             <div>
-              <h2 className="font-serif text-xl sm:text-2xl font-bold">Maison Orders Tracker</h2>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold">My orders</h2>
               <p className="text-[11px] text-muted-foreground mt-0.5">Open an order to track it, get the invoice or ask for a return.</p>
             </div>
             <span className="text-[10px] bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 px-3 py-1 rounded-full shrink-0 whitespace-nowrap text-muted-foreground font-mono font-bold">
@@ -272,9 +272,9 @@ function ShopOrdersPage() {
               <div className="w-16 h-16 rounded-full bg-accent/15 border border-accent/30 mx-auto flex items-center justify-center text-accent">
                 <ListOrdered className="w-8 h-8" />
               </div>
-              <p className="text-sm text-muted-foreground italic">No orders found in your curation profile.</p>
+              <p className="text-sm text-muted-foreground italic">You have no orders yet.</p>
               <Link to="/" className="inline-block bg-accent hover:bg-accent/90 text-white px-6 py-2.5 text-xs uppercase tracking-widest font-bold rounded-full transition-all shadow-md">
-                Shop Curation
+                Start shopping
               </Link>
             </div>
           ) : (
@@ -311,7 +311,7 @@ function ShopOrdersPage() {
                             }}
                             className="font-serif font-bold text-sm sm:text-base text-foreground hover:text-accent transition-colors truncate block text-left cursor-pointer"
                           >
-                            {firstItem?.name || "Curation Apparel"}
+                            {firstItem?.name || "Order item"}
                             {(order.items || []).length > 1 && (
                               <span className="text-xs font-mono text-accent ml-2 font-semibold">+{(order.items || []).length - 1} more items</span>
                             )}
@@ -397,7 +397,7 @@ function ShopOrdersPage() {
                                 setReviewFormItem({
                                   productId: firstItem?.productId || (firstItem as any)?.id || "vnd-1",
                                   orderId: order.id,
-                                  productName: firstItem?.name || "Apparel",
+                                  productName: firstItem?.name || "Order item",
                                   productImage: firstItem?.image || ""
                                 });
                               }}
@@ -555,7 +555,7 @@ function ShopOrdersPage() {
             {/* Modal Header */}
             <div className="flex justify-between items-start border-b border-black/10 dark:border-white/10 pb-4">
               <div>
-                <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Maison Order Ledger</span>
+                <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Order details</span>
                 <h3 className="font-serif text-2xl font-bold mt-0.5">Order #{selectedOrderDetails.id}</h3>
                 <p className="text-[11px] text-muted-foreground font-mono">Placed on {selectedOrderDetails.date || "Recent"}</p>
               </div>
@@ -572,7 +572,7 @@ function ShopOrdersPage() {
               <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 dark:text-rose-400 space-y-1.5 animate-fadeIn">
                 <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider">
                   <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-                  <span>Order Cancelled & Restored to Atelier Inventory</span>
+                  <span>Order cancelled</span>
                 </div>
                 <div className="text-xs">
                   <span className="text-muted-foreground">Cancellation Reason: </span>
@@ -592,7 +592,7 @@ function ShopOrdersPage() {
               <div className="p-3.5 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
                 <div>
                   <span className="font-bold text-foreground">Need to cancel this order?</span>
-                  <p className="text-[11px] text-muted-foreground">You can cancel before your order is accepted by the atelier team. ReeVibes wallet payments are refunded immediately.</p>
+                  <p className="text-[11px] text-muted-foreground">You can cancel before your order is accepted by the store. ReeVibes wallet payments are refunded immediately.</p>
                 </div>
                 <button
                   type="button"
@@ -768,7 +768,7 @@ function ShopOrdersPage() {
                     <p className="text-[11px] leading-relaxed">
                       {isDispatched
                         ? `Airway Bill (AWB) has been generated via ${selectedOrderDetails.courierPartner || "Not assigned yet"}. Real-time physical scan events will display here as your parcel passes through regional sorting and fulfillment hubs.`
-                        : "Your order is confirmed and currently being prepared by the atelier. Airway Bill assignment and live transit scans will activate upon courier handover."}
+                        : "Your order is confirmed and being prepared. Tracking starts when the courier picks it up."}
                     </p>
                   </div>
                 );
@@ -779,7 +779,7 @@ function ShopOrdersPage() {
             <div className="space-y-3">
               <div className="flex justify-between items-center border-b border-black/10 dark:border-white/10 pb-2">
                 <h4 className="text-xs uppercase font-bold tracking-wider text-accent">
-                  Purchased Curation Items ({(selectedOrderDetails.items || []).length})
+                  Items ({(selectedOrderDetails.items || []).length})
                 </h4>
                 <span className="text-[10px] text-muted-foreground">
                   Individual Product Tracking & Actions
@@ -841,7 +841,7 @@ function ShopOrdersPage() {
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/15 text-muted-foreground text-[10px] font-bold">
                             <Clock className="w-3 h-3" />
-                            <span>Atelier Packaging & Quality Check</span>
+                            <span>Packing and quality check</span>
                           </span>
                         )}
                       </div>
@@ -960,7 +960,7 @@ function ShopOrdersPage() {
           <div className="liquid-glass max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-950 border border-black/15 dark:border-white/20 rounded-3xl p-6 sm:p-8 space-y-6 text-foreground shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-start border-b border-black/10 dark:border-white/10 pb-4">
               <div>
-                <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Return & Refund Ledger</span>
+                <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Return and refund</span>
                 <h3 className="font-serif text-2xl font-bold mt-0.5">Return #{selectedReturnDetails.id}</h3>
                 <p className="text-[11px] text-muted-foreground font-mono">Associated Order ID: {selectedReturnDetails.orderId}</p>
               </div>
@@ -1206,7 +1206,7 @@ function ShopOrdersPage() {
               <div className="flex justify-between items-start border-b border-black/10 dark:border-white/10 pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Maison Returns & Exchanges</span>
+                    <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Return request</span>
                     <span className="text-[9px] font-mono bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">
                       7-Day Window Active
                     </span>
@@ -1291,7 +1291,7 @@ function ShopOrdersPage() {
                   </div>
                   <textarea
                     maxLength={500}
-                    placeholder="Provide details about size discrepancy, flaw placement, or parcel condition to accelerate atelier verification..."
+                    placeholder="Tell us what is wrong: size, damage or the wrong piece"
                     className="w-full bg-black/5 dark:bg-zinc-900 border border-black/15 dark:border-white/10 rounded-2xl p-3 text-xs outline-none focus:border-accent h-22 text-foreground resize-none"
                     value={returnDesc}
                     onChange={e => setReturnDesc(e.target.value)}
@@ -1343,7 +1343,7 @@ function ShopOrdersPage() {
                       productId: returnFormItem.productId,
                       productName: returnFormItem.productName,
                       customerId: user.id,
-                      customerName: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email || "Maison Customer",
+                      customerName: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email || "Customer",
                       reason: returnReason,
                       comment: returnDesc.trim(),
                       images: returnFormItem.image ? [returnFormItem.image] : [],
@@ -1357,7 +1357,7 @@ function ShopOrdersPage() {
                       toast.error(error instanceof Error ? error.message : "Your return request could not be sent.");
                       return;
                     }
-                    toast.success("Return request logged! Operations atelier has received your request.");
+                    toast.success("Return requested. We will review it soon.");
                     setReturnFormItem(null);
                     navigate({ to: "/orders", search: { tab: "returns" } as any });
                   }}
@@ -1402,7 +1402,7 @@ function ShopOrdersPage() {
               )}
               <div className="min-w-0">
                 <div className="font-serif font-bold text-sm text-foreground truncate">
-                  {reviewFormItem.productName || "Luxury Apparel"}
+                  {reviewFormItem.productName || "Order item"}
                 </div>
                 <div className="text-[10px] text-muted-foreground font-mono mt-0.5 flex items-center gap-2">
                   <span>Product Code: <strong className="text-foreground">{reviewFormItem.productId}</strong></span>
@@ -1534,7 +1534,7 @@ function ShopOrdersPage() {
             <div className="p-3.5 bg-rose-500/10 border border-rose-500/20 rounded-2xl flex items-start gap-3 text-xs text-rose-600 dark:text-rose-400">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <p className="leading-relaxed">
-                Cancelling will stop order fulfillment. All reserved quantities across your selected sizes will be automatically restored to the atelier catalog immediately.
+                Your order will not be sent.
               </p>
             </div>
 
@@ -1583,7 +1583,7 @@ function ShopOrdersPage() {
               <textarea
                 value={cancelNote}
                 onChange={(e) => setCancelNote(e.target.value)}
-                placeholder={cancelReason === "Other" ? "Explain why you are cancelling this order..." : "Any feedback for the atelier team..."}
+                placeholder={cancelReason === "Other" ? "Explain why you are cancelling this order..." : "Anything you want to tell us?"}
                 className="w-full bg-black/5 dark:bg-white/5 border border-black/15 dark:border-white/10 rounded-xl p-3 text-xs outline-none focus:border-accent h-20 text-foreground resize-none leading-relaxed"
               />
             </div>

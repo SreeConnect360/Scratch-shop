@@ -11,11 +11,11 @@ export default function AssistantLauncher({ isRaised = false }: { isRaised?: boo
       {/* Floating Perfect Circle Launcher */}
       <button
         type="button"
-        aria-label={isOpen ? "Close styling concierge" : "Open styling concierge"}
+        aria-label={isOpen ? "Close the shopping assistant" : "Open the shopping assistant"}
         aria-expanded={isOpen}
         className={`ai-assistant-launcher ${isRaised ? "is-raised" : ""}`}
         onClick={() => setIsOpen(!isOpen)}
-        title="Open Styling Concierge"
+        title="Shopping assistant"
       >
         <div className="ai-assistant-pulse" />
         

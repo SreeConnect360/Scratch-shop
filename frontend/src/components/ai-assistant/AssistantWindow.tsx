@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePortal, useCartTotal } from "@/lib/portal-state";
-import { Send, X, ShoppingBag, Heart, Check, Trash2, MapPin, Wallet, ArrowRight, ShieldAlert, Award, Star, Tag } from "lucide-react";
-import { queryGeminiAssistant, type AssistantResponse } from "./AssistantService";
+import { Send, X, ShoppingBag, MapPin, Wallet, ArrowRight, ShieldAlert, Award, Tag } from "lucide-react";
+import { answerShopperQuestion, type AssistantResponse } from "./AssistantService";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { useTheme } from "@/hooks/use-theme";
@@ -18,8 +18,8 @@ interface Message {
 export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { 
     state, addToShopCart, removeFromShopCart, clearShopCart, 
-    toggleShopWishlist, addAddress, removeAddress, setMajorAddress, 
-    updateUser, addReview 
+    addAddress, removeAddress, setMajorAddress, 
+    updateUser
   } = usePortal();
   const { shopTotal } = useCartTotal();
   const navigate = useNavigate();
@@ -29,7 +29,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
     {
       id: "welcome",
       role: "model",
-      content: "Good day. Welcome to Maison ReeVibes. I am your personal Styling & Shopping Concierge. How may I assist your style curation today?"
+      content: "Hello! Tell me what you are looking for, or ask about your bag, wishlist or orders."
     }
   ]);
   const [inputValue, setInputValue] = useState("");
@@ -51,12 +51,10 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
   const userNotifications = state.notifications || [];
 
   const suggestions = [
-    "Build a summer wedding outfit",
-    "Buy the cheapest item in my wishlist",
-    "Remove all women's products",
-    "Apply best coupon",
-    "Change my name to Sree",
-    "Show available coupons"
+    "Show trending products",
+    "Show my wishlist",
+    "Show my orders",
+    "Show available coupons",
   ];
 
   // Helper: parse price string (e.g. "₹12,500" -> 12500)
@@ -79,7 +77,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
     ].includes(intent)) {
       return {
         cardType: "auth_required",
-        message: "To manage your personalized luxury boutique experience, please sign in first."
+        message: "Please sign in first."
       };
     }
 
@@ -99,7 +97,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
 
       case "SHOW_SETTINGS":
         navigate({ to: "/account", search: { tab: "settings" } as any });
-        return { cardType: "info_success", text: "Opening your Maison Settings dashboard." };
+        return { cardType: "info_success", text: "Opening your account." };
 
       case "UPDATE_PROFILE":
       case "UPDATE_NAME":
@@ -112,8 +110,10 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
           if (parameters.email) patch.email = parameters.email;
           if (parameters.phone) patch.phone = parameters.phone;
           if (parameters.country) patch.country = parameters.country;
-          updateUser(user.id, patch);
-          return { cardType: "info_success", text: "Profile details updated successfully." };
+          updateUser(user.id, patch)
+            .then(() => toast.success("Your details are saved."))
+            .catch(error => toast.error(error instanceof Error ? error.message : "Your details could not be saved."));
+          return { cardType: "info_success", text: "Saving your profile details." };
         }
         return null;
 
@@ -332,7 +332,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
 
       case "SHOW_COLLECTIONS":
         navigate({ to: "/categories", search: { view: "collections" } as any });
-        return { cardType: "info_success", text: "Showing curated lookbooks." };
+        return { cardType: "info_success", text: "Showing collections." };
 
       case "SHOW_ALL_PRODUCTS":
         navigate({ to: "/categories" });
@@ -372,7 +372,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
         navigate({ to: "/categories", search: { q: searchQ } as any });
         return {
           cardType: "info_success",
-          text: `I have curated look recommendations for "${parameters.occasion || "your occasion"}" on our Fashion page.`
+          text: `See looks for ${parameters.occasion || "your occasion"} on the Fashion page.`
         };
       }
 
@@ -382,7 +382,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
         navigate({ to: "/categories", search: { q: searchQ } as any });
         return {
           cardType: "info_success",
-          text: `Curating matching statement pieces for you on our Fashion page.`
+          text: `See matching pieces on the Fashion page.`
         };
       }
 
@@ -414,13 +414,8 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
       notifications: userNotifications
     };
 
-    const historyContext = messages.slice(-4).map(m => ({
-      role: m.role,
-      content: m.content
-    }));
-
     try {
-      const response = await queryGeminiAssistant(textToSend, historyContext, ctxPayload);
+      const response = await answerShopperQuestion(textToSend, ctxPayload);
       const cardData = handleIntentExecution(response);
       
       const assistantMsg: Message = {
@@ -433,7 +428,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
       
       setMessages(prev => [...prev, assistantMsg]);
     } catch (err) {
-      toast.error("Failed to connect with AI assistant.");
+      toast.error("The assistant could not answer. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -455,8 +450,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
             <Award className="w-5 h-5 text-accent animate-pulse" />
           </div>
           <div>
-            <h3 className="font-serif text-base font-bold text-foreground tracking-wide">Maison Concierge</h3>
-            <span className="text-[9px] uppercase tracking-widest text-accent font-bold">ReeVibes Premium AI</span>
+            <h3 className="font-serif text-base font-bold text-foreground tracking-wide">Shopping assistant</h3>
           </div>
         </div>
         <button
@@ -518,14 +512,14 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
                   <div className="space-y-1.5 text-center py-2 text-rose-400">
                     <ShieldAlert className="w-7 h-7 mx-auto text-rose-400 mb-1" />
                     <div className="text-xs font-bold">Restricted Operation</div>
-                    <div className="text-[10px] text-muted-foreground">Maison Concierge is restricted from altering admin or vendor data.</div>
+                    <div className="text-[10px] text-muted-foreground">The assistant cannot change store settings.</div>
                   </div>
                 )}
 
                 {/* 3. Checkout Confirmation Card */}
                 {msg.cardData.cardType === "checkout_confirm" && (
                   <div className="space-y-3">
-                    <div className="text-xs font-bold border-b border-accent/20 pb-2 flex items-center gap-1"><ShoppingBag className="w-3.5 h-3.5 text-accent" /> Complete Couture Purchase</div>
+                    <div className="text-xs font-bold border-b border-accent/20 pb-2 flex items-center gap-1"><ShoppingBag className="w-3.5 h-3.5 text-accent" /> Complete your purchase</div>
                     <div className="text-[11px] space-y-1.5">
                       <div className="max-h-24 overflow-y-auto space-y-1 border-b border-border-subtle pb-2">
                         {msg.cardData.cart.map((item: any, idx: number) => (
@@ -561,7 +555,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
                 {msg.cardData.cardType === "outfit_curation" && (
                   <div className="space-y-3">
                     <div className="text-xs font-bold flex items-center gap-1.5 text-accent border-b border-accent/20 pb-2">
-                      <Tag className="w-4 h-4 text-accent" /> Custom Curation: {msg.cardData.occasion}
+                      <Tag className="w-4 h-4 text-accent" /> Look for {msg.cardData.occasion}
                     </div>
                     <div className="grid gap-2">
                       {msg.cardData.items.map((prod: any) => (
@@ -614,7 +608,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
                 <span className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce delay-150" />
                 <span className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce delay-300" />
               </span>
-              Concierge is thinking...
+              One moment…
             </div>
           </div>
         )}
@@ -645,7 +639,7 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
           <input
             type="text"
             disabled={isLoading}
-            placeholder="Type your styling request…"
+            placeholder="Ask for a product or an order"
             className="flex-1 bg-foreground/5 border border-border-subtle pl-4 pr-3 py-3 rounded-full text-xs outline-none focus:border-accent transition-all text-foreground placeholder:text-muted-foreground/50"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}

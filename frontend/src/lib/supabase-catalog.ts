@@ -10,6 +10,14 @@ export const SUPABASE_ANON_KEY =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJvZmhjamVkbXZpd3p5c2lwbWF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyNDIxODYsImV4cCI6MjA5ODgxODE4Nn0.t-qUdbcR7y_M_2FzTuyN2fZyZswKuyvD4p931he3WyA";
 
+/**
+ * With an ended session the database answers "fine" and changes nothing, so a save only counts
+ * when it returns the row it changed.
+ */
+export function requireRows(rows: unknown): { ok: boolean; error?: string } {
+  return Array.isArray(rows) && rows.length > 0 ? { ok: true } : { ok: false, error: "No row was changed. The session may have ended." };
+}
+
 export function getHeaders(prefer?: string) {
   const headers: Record<string, string> = {
     apikey: SUPABASE_ANON_KEY,
@@ -113,11 +121,11 @@ export function mapSupabaseRowToProduct(row: any): Product {
     category: row.category || "Tops",
     categoriesList: categoriesList && categoriesList.length > 0 ? categoriesList : [row.category || "Tops"],
     gender: (row.gender as any) || "Women",
-    tag: row.tag || (tags && tags[0]) || "New",
+    tag: row.tag ?? tags?.[0] ?? "",
     tags: tags || [],
     sku: row.sku || `SKU-${row.id}`,
     description: row.description || "",
-    overviewTitle: row.overview_title || "ATELIER OVERVIEW",
+    overviewTitle: row.overview_title || "",
     details: row.details || "",
     material: row.material || "",
     fabric: row.fabric || "",
@@ -157,9 +165,9 @@ export function mapSupabaseRowToProduct(row: any): Product {
 }
 
 /**
- * Fetches all products stored in the `admin_product_catalog` table on Supabase.
+ * Every stored product, or null when they could not be loaded. An empty list means the store has none.
  */
-export async function fetchAdminCatalogFromSupabase(): Promise<Product[]> {
+export async function fetchAdminCatalogFromSupabase(): Promise<Product[] | null> {
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/admin_product_catalog?select=*&order=created_at.desc`,
@@ -171,16 +179,16 @@ export async function fetchAdminCatalogFromSupabase(): Promise<Product[]> {
 
     if (!res.ok) {
       console.warn("Failed to fetch admin_product_catalog from Supabase:", res.status, await res.text());
-      return [];
+      return null;
     }
 
     const rows = await res.json();
-    if (!Array.isArray(rows)) return [];
+    if (!Array.isArray(rows)) return null;
 
     return rows.map(mapSupabaseRowToProduct);
   } catch (err) {
     console.error("Network error fetching admin_product_catalog from Supabase:", err);
-    return [];
+    return null;
   }
 }
 
@@ -330,8 +338,8 @@ export async function patchCatalogProductInSupabase(
     }
 
     const rows = await res.json();
-    const updated = rows && rows[0] ? mapSupabaseRowToProduct(rows[0]) : undefined;
-    return { ok: true, product: updated };
+    const changed = requireRows(rows);
+    return changed.ok ? { ok: true, product: mapSupabaseRowToProduct(rows[0]) } : changed;
   } catch (err: any) {
     console.error(`Network error patching product ${id} in Supabase:`, err);
     return { ok: false, error: err?.message || String(err) };
@@ -371,7 +379,11 @@ export async function upsertCatalogProductToSupabase(p: any): Promise<{ ok: bool
       }
     });
 
-    const totalStock = Object.values(cleanStock).reduce((acc: number, val: any) => acc + (Number(val) || 0), 0) || Number(p.stockQuantity) || 100;
+    // Every size at 0 means sold out, so 0 must not fall through to another number.
+    const unitsPerSize: unknown[] = Object.values(cleanStock);
+    const totalStock = unitsPerSize.length > 0
+      ? unitsPerSize.reduce((sum: number, units) => sum + (Number(units) || 0), 0)
+      : Number(p.stockQuantity) || 0;
 
     const cleanSlug = p.slug && String(p.slug).trim() ? slugify(String(p.slug)) : slugify(String(p.name || id));
 
@@ -390,11 +402,11 @@ export async function upsertCatalogProductToSupabase(p: any): Promise<{ ok: bool
       category: p.category || "Tops",
       categories_list: JSON.stringify(Array.isArray(p.categoriesList) ? p.categoriesList : [p.category || "Tops"]),
       gender: p.gender || "Women",
-      tag: p.tag || (Array.isArray(p.tags) && p.tags[0]) || "New",
+      tag: p.tag ?? "",
       tags_json: JSON.stringify(Array.isArray(p.tags) ? p.tags : []),
       sku: p.sku || `SKU-${id}`,
       description: p.description || "",
-      overview_title: p.overviewTitle || "ATELIER OVERVIEW",
+      overview_title: p.overviewTitle || "",
       details: p.details || "",
       material: p.material || "",
       fabric: p.fabric || "",
@@ -449,8 +461,8 @@ export async function upsertCatalogProductToSupabase(p: any): Promise<{ ok: bool
     }
 
     const savedRows = await res.json();
-    const savedProduct = savedRows && savedRows[0] ? mapSupabaseRowToProduct(savedRows[0]) : mapSupabaseRowToProduct(row);
-    return { ok: true, product: savedProduct };
+    const saved = requireRows(savedRows);
+    return saved.ok ? { ok: true, product: mapSupabaseRowToProduct(savedRows[0]) } : saved;
   } catch (err: any) {
     console.error("Network error upserting to Supabase admin_product_catalog:", err);
     return { ok: false, error: err?.message || String(err) };
@@ -466,7 +478,7 @@ export async function deleteCatalogProductFromSupabase(id: string): Promise<{ ok
       `${SUPABASE_URL}/rest/v1/admin_product_catalog?id=eq.${encodeURIComponent(id)}`,
       {
         method: "DELETE",
-        headers: getHeaders(),
+        headers: getHeaders("return=representation"),
       }
     );
 
@@ -476,7 +488,7 @@ export async function deleteCatalogProductFromSupabase(id: string): Promise<{ ok
       return { ok: false, error: errText };
     }
 
-    return { ok: true };
+    return requireRows(await res.json());
   } catch (err: any) {
     console.error("Network error deleting from Supabase admin_product_catalog:", err);
     return { ok: false, error: err?.message || String(err) };

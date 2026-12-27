@@ -11,6 +11,7 @@ import {
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { PortalProvider } from "@/lib/portal-state";
+import { loadStorefront } from "@/lib/storefront";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 function NotFoundComponent() {
@@ -57,6 +58,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // Only the server needs it: the browser keeps itself up to date after the first drawing.
+  loader: () => (import.meta.env.SSR ? loadStorefront() : null),
+  staleTime: Infinity,
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -145,6 +149,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const storefront = Route.useLoaderData();
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "855678728689-s70vh2t24a6c7m48506416qcqt9htgfc.apps.googleusercontent.com";
 
   useEffect(() => {
@@ -156,7 +161,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <GoogleOAuthProvider clientId={googleClientId}>
         <ThemeProvider>
-          <PortalProvider>
+          <PortalProvider storefront={storefront}>
             <Outlet />
             <Toaster duration={2000} position="top-right" closeButton />
           </PortalProvider>

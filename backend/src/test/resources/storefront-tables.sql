@@ -3,7 +3,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
 end $$;
-create table customer_accounts (id text primary key, email text not null, first_name text, last_name text, phone text,
+create table customer_accounts (id text primary key, email text not null, first_name text, last_name text, phone text, country text, dob text, gender text,
   wallet_balance numeric default 0, status text, roles text, cart jsonb, orders jsonb, notifications jsonb,
   last_login timestamptz, created_at timestamptz default now(), updated_at timestamptz default now());
 create table wallet_gift_cards (id varchar primary key, code varchar not null, amount numeric not null,

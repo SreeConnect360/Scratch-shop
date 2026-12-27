@@ -6,12 +6,12 @@
 import type { SavedRecord } from "./fulfillment";
 import type { SavedStock } from "./supabase-size-stock";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
+import { useInBrowser } from "@/hooks/use-in-browser";
 import { BACKEND_URL } from "./config";
 import {
   apiFetch,
   apiPost,
   endCustomerSession,
-  fetchDocumentUrl,
   getActiveToken,
   getAdminToken,
   getCustomerToken,
@@ -21,8 +21,11 @@ import {
   type AuthSession,
 } from "./auth-session";
 import { toast } from "sonner";
-import { PRODUCTS, type PlatformUser, type Role, type Product } from "./data";
-import { slugify, getProductSlug } from "./slug";
+import { type PlatformUser, type Role, type Product } from "./data";
+import type { Storefront } from "./storefront";
+import { fetchBestSellers } from "./best-sellers";
+import { saveCustomerProfile } from "./customer-profile";
+import { slugify } from "./slug";
 import {
   fetchAdminCatalogFromSupabase,
   patchCatalogProductInSupabase,
@@ -52,8 +55,6 @@ export {
   revertHomepageLayoutInSupabase,
 };
 import {
-  type SupabaseShopCoupon,
-  type SupabaseWalletGiftCard,
   fetchCouponsFromSupabase,
   upsertCouponToSupabase,
   updateCouponInSupabase,
@@ -61,7 +62,6 @@ import {
   fetchWalletGiftCardsFromSupabase,
   upsertWalletGiftCardToSupabase,
   deleteWalletGiftCardFromSupabase,
-  redeemWalletGiftCardInSupabase,
   isCouponValid,
   isProductEligibleForCoupon,
   getEligibleCouponsForProduct,
@@ -345,19 +345,11 @@ export type PortalState = {
 
 const DEFAULT_REVIEWS: Record<string, ProductReview[]> = {};
 
-const DEFAULT_BUCKETS: Bucket[] = [
-  { id: "bkt1", name: "Summer Essentials", productIds: ["pr1", "pr3"], starProductId: "pr1", thumbnail: "", displayOrder: 0, hidden: false },
-  { id: "bkt2", name: "Luxury Black Curation", productIds: ["pr2", "pr5"], starProductId: "pr2", thumbnail: "", displayOrder: 1, hidden: false }
-];
 
 const DEFAULT_VENDORS: Vendor[] = [
   { id: "blankapparel", companyName: "Blank Apparel India", contactPerson: "Prakash Kumar", email: "wholesale@blankapparel.in", phone: "+91 9999911111", products: [], revenue: 0 }
 ];
 
-const DEFAULT_WALLETS: Record<string, number> = {
-  "USR-1000": 25000,
-  "usr-1000": 25000
-};
 
 export const DEFAULT_HOMEPAGE_LAYOUT = {
   sectionOrder: [
@@ -561,7 +553,7 @@ export const DEFAULT_HOMEPAGE_LAYOUT = {
 };
 
 const DEFAULT: PortalState = {
-  buckets: DEFAULT_BUCKETS,
+  buckets: [],
   user: null,
   cart: [],
   shopCart: [],
@@ -573,10 +565,7 @@ const DEFAULT: PortalState = {
   wishlist: {},
   shopWishlist: {},
   orders: {},
-  coupons: [
-    { code: "FESTIVE20", discount: 20, type: "percentage", expiryDate: "2026-12-31", usageLimit: 100, userEligibility: "All", active: true },
-    { code: "REEVIBES10", discount: 10, type: "percentage", expiryDate: "2026-12-31", usageLimit: 200, userEligibility: "All", active: true }
-  ],
+  coupons: [],
   products: [],
   returns: [],
   wallets: {},
@@ -594,19 +583,47 @@ const DEFAULT: PortalState = {
 /** Tells the admin that a change is only on this screen and did not reach the database. */
 function reportSaveFailure(context: string, cause: unknown): void {
   console.error(`${context}:`, cause);
-  toast.error("That change was not saved. Check your connection, sign in again if needed, and retry.", { id: "save-failed" });
+  toast.error(NOT_SAVED, { id: "save-failed" });
+}
+
+const NOT_SAVED = "That change was not saved. Check your connection, sign in again if needed, and retry.";
+
+/** Turns a refused save into an error, so no screen can report success for it. */
+function requireSaved<T extends { ok: boolean; error?: string }>(result: T): T {
+  if (result.ok) return result;
+  console.error("Save refused:", result.error);
+  throw new Error(NOT_SAVED);
+}
+
+/** The shop reads the database; the backend keeps its own copy, which only needs to follow. */
+function mirrorProductToBackend(method: "POST" | "PUT", path: string, product: Record<string, any>): void {
+  const prices = ["price", "originalPrice"].filter(key => product[key] !== undefined)
+    .map(key => [key, String(product[key] ?? "").replace(/[^0-9.]/g, "")]);
+  const body = { ...product, ...Object.fromEntries(prices) };
+  apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .catch(err => console.warn("Backend product sync warning:", err));
+}
+
+function mirrorCouponToBackend(coupon: ShopCoupon): void {
+  apiFetch("/api/coupons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(coupon) })
+    .catch(err => console.warn("Backend coupon sync warning:", err));
+}
+
+function mirrorBucketToBackend(method: "POST" | "PUT", path: string, bucket: Bucket): void {
+  const body = { ...bucket, productIds: bucket.productIds.join(",") };
+  apiFetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .catch(err => console.warn("Backend bucket sync warning:", err));
 }
 
 /** Contest messages older versions gave every visitor. */
 const RETIRED_SAMPLE_NOTIFICATIONS = ["n1", "n2", "n3", "n4"];
 
 function load(): PortalState {
-  if (typeof window === "undefined") return { ...DEFAULT, products: PRODUCTS || [] };
+  if (typeof window === "undefined") return DEFAULT;
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return { ...DEFAULT, products: PRODUCTS || [] };
+    if (!raw) return DEFAULT;
     const parsed = JSON.parse(raw);
-    let prods = Array.isArray(parsed.products) && parsed.products.length > 0 ? parsed.products : (PRODUCTS || []);
     // Anything the store no longer has, such as old contest data, is dropped from the browser copy.
     const known = Object.entries(parsed).filter(([key]) => key in DEFAULT);
     const merged: PortalState = { ...DEFAULT, ...Object.fromEntries(known) };
@@ -645,7 +662,7 @@ function load(): PortalState {
 
     return scopeToViewer({
       ...merged,
-      products: prods,
+      products: Array.isArray(merged.products) ? merged.products : [],
       notifications: Array.isArray(merged.notifications) ? merged.notifications.filter((n) => !RETIRED_SAMPLE_NOTIFICATIONS.includes(n.id)) : [],
       returns: Array.isArray(merged.returns) ? merged.returns.filter((r: any) => r && r.customerId !== "USR-1000") : [],
       users: Array.isArray(merged.users) ? merged.users.filter((u: any) => u && u.id !== "USR-1000" && u.email && !u.email.toLowerCase().endsWith("@reevibes.com")) : [],
@@ -683,7 +700,7 @@ function load(): PortalState {
       userRedeemedGiftCards: merged.userRedeemedGiftCards || {},
     });
   } catch {
-    return { ...DEFAULT, products: PRODUCTS || [] };
+    return DEFAULT;
   }
 }
 /** Saved state can hold other customers' records from an admin visit or an older release. */
@@ -709,12 +726,7 @@ function scopeToViewer(s: PortalState): PortalState {
   };
 }
 
-const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-/** Printable pages open on our own origin, so customer text must not become markup. */
-function escapeHtml(value: unknown): string {
-  return String(value ?? "").replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
-}
 
 function mergeCarts(saved: CartItem[], added: CartItem[]): CartItem[] {
   const key = (c: CartItem) => `${c.productId}|${c.selectedSize ?? ""}|${JSON.stringify(c.sizeBreakdown ?? {})}`;
@@ -763,7 +775,8 @@ type Ctx = {
   dismissNotification: (id: string) => void;
 
   // admin actions
-  updateUser: (id: string, patch: Partial<PlatformUser>) => void;
+  /** Resolves once the details are stored; throws when they could not be saved. */
+  updateUser: (id: string, patch: Partial<PlatformUser>) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
 
   // Addresses, Wishlist, Coupons, Orders
@@ -777,32 +790,32 @@ type Ctx = {
   applySavedReturn: (saved: SavedRecord) => void;
   applySavedStock: (id: string, stock: SavedStock) => void;
   cancelOrder: (userId: string, orderId: string, reason?: string, note?: string) => Promise<any>;
-  addCoupon: (coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string }) => void;
-  updateCoupon: (originalCode: string, coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string; active?: boolean }) => void;
-  removeCoupon: (code: string) => void;
-  toggleCouponActive: (code: string) => void;
-  addWalletGiftCard: (giftCard: Omit<WalletGiftCard, "id" | "usedCount" | "createdAt" | "status"> & { status?: WalletGiftCard["status"] }) => void;
-  updateWalletGiftCard: (id: string, patch: Partial<WalletGiftCard>) => void;
-  toggleWalletGiftCardStatus: (id: string) => void;
-  deleteWalletGiftCard: (id: string) => void;
+  addCoupon: (coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string }) => Promise<void>;
+  updateCoupon: (originalCode: string, coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string; active?: boolean }) => Promise<void>;
+  removeCoupon: (code: string) => Promise<void>;
+  toggleCouponActive: (code: string) => Promise<void>;
+  addWalletGiftCard: (giftCard: Omit<WalletGiftCard, "id" | "usedCount" | "createdAt" | "status"> & { status?: WalletGiftCard["status"] }) => Promise<void>;
+  updateWalletGiftCard: (id: string, patch: Partial<WalletGiftCard>) => Promise<void>;
+  toggleWalletGiftCardStatus: (id: string) => Promise<void>;
+  deleteWalletGiftCard: (id: string) => Promise<void>;
   redeemWalletGiftCard: (userId: string, code: string) => Promise<{ success: boolean; message: string; amount?: number }>;
-  createProduct: (p: Omit<Product, "id"> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
-  updateProduct: (id: string, patch: Partial<Product> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => void;
-  deleteProduct: (id: string) => void;
+  createProduct: (p: Omit<Product, "id"> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => Promise<void>;
+  updateProduct: (id: string, patch: Partial<Product> & { sizes?: string[]; stockPerSize?: Record<string, number>; sku?: string; images?: string[]; videos?: string[] }) => Promise<void>;
+  deleteProduct: (id: string) => Promise<void>;
   requestReturn: (req: { orderId: string; productId: string; productName: string; customerId: string; customerName: string; reason: string; comment: string; images: string[]; videos: string[]; refundAmount: number; selectedSize?: string; qty?: number; refundMethod?: string }) => Promise<void>;
   suspendCustomer: (id: string) => void;
   reactivateCustomer: (id: string) => void;
   addWalletCredit: (userId: string, amount: number, customMessage?: string) => Promise<void>;
-  moderateReview: (productId: string, reviewId: string, action: "approve" | "hide") => void;
-  deleteReview: (productId: string, reviewId: string) => void;
+  moderateReview: (productId: string, reviewId: string, action: "approve" | "hide") => Promise<void>;
+  deleteReview: (productId: string, reviewId: string) => Promise<void>;
   addReview: (productId: string, r: Omit<ProductReview, "id" | "status" | "date"> & { userId?: string; userEmail?: string; orderId?: string; productName?: string; productImage?: string }) => Promise<void>;
   updateHomepageLayoutDraft: (layout: PortalState["homepageLayoutDraft"]) => Promise<boolean>;
   publishHomepageLayout: (layoutToPublish?: Partial<PortalState["homepageLayoutDraft"]>) => Promise<boolean>;
   revertHomepageLayout: () => Promise<void>;
-  createBucket: (name: string, productIds: string[], starProductId?: string, thumbnail?: string) => void;
-  updateBucket: (id: string, patch: Partial<Bucket>) => void;
-  deleteBucket: (id: string) => void;
-  reorderBuckets: (buckets: Bucket[]) => void;
+  createBucket: (name: string, productIds: string[], starProductId?: string, thumbnail?: string) => Promise<void>;
+  updateBucket: (id: string, patch: Partial<Bucket>) => Promise<void>;
+  deleteBucket: (id: string) => Promise<void>;
+  reorderBuckets: (buckets: Bucket[]) => Promise<void>;
   createVendor: (v: Omit<Vendor, "id" | "revenue" | "products">) => void;
   deleteVendor: (id: string) => void;
   
@@ -818,7 +831,7 @@ type Ctx = {
   restoreToShopCart: (item: CartItem) => void;
   reloadProducts: (force?: boolean) => Promise<void>;
   reloadBuckets: (force?: boolean) => Promise<void>;
-  reloadHomepageLayout: (force?: boolean) => Promise<void>;
+  reloadHomepageLayout: () => Promise<void>;
   fetchBackendState: (force?: boolean) => Promise<void>;
 };
 
@@ -835,13 +848,31 @@ function ensureOrderItems(updated: any, existingItems?: any[]): any[] {
 
 const PortalContext = createContext<Ctx | null>(null);
 
-export function PortalProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PortalState>(() => load());
+
+interface PortalProviderProps {
+  /** The shop as the server read it. It is newer than anything this browser saved earlier. */
+  storefront: Storefront | null;
+  children: ReactNode;
+}
+
+function applyStorefront(state: PortalState, storefront: Storefront | null): PortalState {
+  if (!storefront) return state;
+  const { products, buckets, homepageLayout } = storefront;
+  return { ...state, products, buckets, homepageLayout: homepageLayout ?? state.homepageLayout };
+}
+
+export function PortalProvider({ storefront, children }: PortalProviderProps) {
+  const [firstState] = useState<PortalState>(() => applyStorefront(DEFAULT, storefront));
+  const [stored, setState] = useState<PortalState>(() => applyStorefront(load(), storefront));
+  // The server cannot see this browser's saved copy, so the first drawing must match what the server sent.
+  const isInBrowser = useInBrowser();
+  const state = isInBrowser ? stored : firstState;
   const [hydrated, setHydrated] = useState(false);
   const [isProductsLoading, setIsProductsLoading] = useState(true);
   const localVersionRef = useRef<number>(0);
   const lastCartMutationRef = useRef<number>(0);
   const lastWishlistMutationRef = useRef<number>(0);
+  const lastProfileMutationRef = useRef(0);
   const lastAddressMutationRef = useRef<number>(0);
 
   useEffect(() => {
@@ -865,6 +896,22 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Fetch dynamic database vendors, products, buckets, and customers from PostgreSQL backend
+  /** Shows an already saved change in this tab and tells the others. */
+  const storeSaved = (change: (current: PortalState) => Partial<PortalState>) => {
+    setState(current => {
+      const next = { ...current, ...change(current) };
+      save(next);
+      return next;
+    });
+    notifyBroadcastSync();
+  };
+  const storeCoupons = (change: (list: ShopCoupon[]) => ShopCoupon[]) =>
+    storeSaved(s => ({ coupons: change(s.coupons || []) }));
+  const storeGiftCards = (change: (list: WalletGiftCard[]) => WalletGiftCard[]) =>
+    storeSaved(s => ({ walletGiftCards: change(s.walletGiftCards || []) }));
+  const storeReviews = (productId: string, change: (list: ProductReview[]) => ProductReview[]) =>
+    storeSaved(s => ({ productReviews: { ...s.productReviews, [productId]: change(s.productReviews[productId] ?? []) } }));
+
   const fetchBackendState = useCallback(async (force?: boolean) => {
     try {
       // Safe fetch helper with 2500ms timeout for sleeping Render backend
@@ -906,11 +953,11 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         fetchAllShopOrdersFromSupabase()
       ]);
 
-      const supabaseProducts: Product[] = supabaseProductsRes.status === "fulfilled" && Array.isArray(supabaseProductsRes.value) ? supabaseProductsRes.value : [];
-      const supabaseBuckets: Bucket[] = supabaseBucketsRes.status === "fulfilled" && Array.isArray(supabaseBucketsRes.value) ? supabaseBucketsRes.value : [];
+      const supabaseProducts = supabaseProductsRes.status === "fulfilled" ? supabaseProductsRes.value : null;
+      const supabaseBuckets = supabaseBucketsRes.status === "fulfilled" ? supabaseBucketsRes.value : null;
       const supabaseLayouts = supabaseLayoutsRes.status === "fulfilled" ? supabaseLayoutsRes.value : null;
-      const supabaseCoupons = supabaseCouponsRes.status === "fulfilled" && Array.isArray(supabaseCouponsRes.value) ? supabaseCouponsRes.value : [];
-      const supabaseGiftCards = supabaseGiftCardsRes.status === "fulfilled" && Array.isArray(supabaseGiftCardsRes.value) ? supabaseGiftCardsRes.value : [];
+      const supabaseCoupons = supabaseCouponsRes.status === "fulfilled" ? supabaseCouponsRes.value : null;
+      const supabaseGiftCards = supabaseGiftCardsRes.status === "fulfilled" ? supabaseGiftCardsRes.value : null;
       const supabaseCustomers: CustomerAccount[] = supabaseCustomersRes.status === "fulfilled" && Array.isArray(supabaseCustomersRes.value) ? supabaseCustomersRes.value : [];
       const supabaseOrdersList: any[] = supabaseOrdersRes.status === "fulfilled" && Array.isArray(supabaseOrdersRes.value) ? supabaseOrdersRes.value : [];
 
@@ -920,7 +967,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         if (versionRes && versionRes.ok) {
           const { version } = await versionRes.json();
           if (version && version === localVersionRef.current && !force && localVersionRef.current !== 0) {
-            if (supabaseProducts.length === 0 && supabaseBuckets.length === 0) {
+            if (!supabaseProducts && !supabaseBuckets) {
               return;
             }
           }
@@ -948,9 +995,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }
       } catch {}
 
-      // 3. Fetch Products from backend
-      let backendProducts: any[] = [];
-      try {
+      // 3. The backend keeps a copy of the catalogue for when the database cannot be reached directly
+      let backendProducts: any[] | null = null;
+      if (!supabaseProducts) try {
         const res = await safeBackendFetch("/api/vendors/products", undefined, 2500);
         if (res && res.ok) {
           const dbProducts = await res.json();
@@ -978,7 +1025,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
               return {
                 ...p,
                 id: String(p.id),
-                house: p.house || p.brand || "Maison Curation",
+                house: p.house || p.brand || "ReeVibes",
                 price: typeof p.price === "number" ? `₹${p.price.toLocaleString("en-IN")}` : (p.price?.toString().startsWith("₹") ? p.price : `₹${p.price}`),
                 images: imgs.length > 0 ? imgs : [primaryImg],
                 image: primaryImg,
@@ -989,31 +1036,16 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }
       } catch {}
 
-      // Combine: PRODUCTS baseline first, backend items second, Supabase catalog takes highest authority
-      const productMap = new Map<string, any>();
-      (PRODUCTS || []).forEach(p => productMap.set(String(p.id), p));
-      backendProducts.forEach(p => productMap.set(String(p.id), p));
-      supabaseProducts.forEach(p => productMap.set(String(p.id), p));
-
-      // Separate Supabase catalog items to place them at the very top of catalog displays
-      const supabaseIds = new Set(supabaseProducts.map(p => String(p.id)));
-      const topSupabaseProducts = supabaseProducts.filter((p: any) => {
-        const st = String(p.status || "PUBLISHED").toUpperCase();
-        return st !== "DELETED";
-      });
-      const otherProducts = Array.from(productMap.values()).filter((p: any) => {
-        const st = String(p.status || "PUBLISHED").toUpperCase();
-        return !supabaseIds.has(String(p.id)) && st !== "DELETED";
-      });
-      const mappedProducts = [...topSupabaseProducts, ...otherProducts];
+      const loadedProducts = (supabaseProducts ?? backendProducts)
+        ?.filter((p: any) => String(p.status || "PUBLISHED").toUpperCase() !== "DELETED");
 
       // 4. Fetch Buckets (Supabase first + Backend Sync)
-      let backendBuckets: Bucket[] = [];
-      try {
+      let backendBuckets: Bucket[] | null = null;
+      if (!supabaseBuckets) try {
         const bucketsRes = await safeBackendFetch("/api/buckets", undefined, 2500);
         if (bucketsRes && bucketsRes.ok) {
           const dbBuckets = await bucketsRes.json();
-          if (dbBuckets && Array.isArray(dbBuckets) && dbBuckets.length > 0) {
+          if (Array.isArray(dbBuckets)) {
             backendBuckets = dbBuckets.map((b: any, idx: number) => ({
               id: String(b.id),
               name: b.name || "Curated Collection",
@@ -1031,12 +1063,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         }
       } catch {}
 
-      let mappedBuckets = DEFAULT_BUCKETS;
-      if (supabaseBuckets.length > 0) {
-        mappedBuckets = supabaseBuckets.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
-      } else if (backendBuckets.length > 0) {
-        mappedBuckets = backendBuckets.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
-      }
+      const freshBuckets = supabaseBuckets ?? backendBuckets;
+      const loadedBuckets = freshBuckets && [...freshBuckets].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
 
       // 5. Customer Accounts (Supabase is first-class source of truth, fallback to backend)
       let mappedCustomers: PlatformUser[] = [];
@@ -1070,7 +1098,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             wishlist: c.wishlist || [],
             cart: c.cart || [],
             lastLogin: c.lastLogin,
-            age: c.age || 25,
+            age: c.age || undefined,
             walletBalance: c.walletBalance ?? 0,
             avatar: c.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent((c.firstName || "") + (c.lastName || ""))}`,
             registeredAt: c.createdAt ? c.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10),
@@ -1111,7 +1139,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
                     wishlist: parsedWish,
                     cart: parsedCart,
                     lastLogin: u.lastLogin || undefined,
-                    age: u.age || 25,
+                    age: u.age || undefined,
                     walletBalance: Number(u.walletBalance) || 0,
                     avatar: u.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent((u.firstName || "") + (u.lastName || ""))}`,
                     registeredAt: u.registeredAt || new Date().toISOString().slice(0, 10)
@@ -1297,8 +1325,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       }
 
       // 9. Coupons & Gift Cards from Supabase (fallback to backend if empty)
-      let mappedCoupons = supabaseCoupons;
-      if (mappedCoupons.length === 0) {
+      let mappedCoupons: ShopCoupon[] | null = supabaseCoupons;
+      if (!mappedCoupons) {
         try {
           const couponsRes = await safeBackendFetch("/api/coupons", undefined, 2000);
           if (couponsRes && couponsRes.ok) {
@@ -1313,8 +1341,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           }
         } catch {}
       }
-
-      let mappedGiftCards: WalletGiftCard[] = supabaseGiftCards as WalletGiftCard[];
 
       // 10. Fetch Reviews directly from Supabase with backend fallback
       let mappedReviews: Record<string, ProductReview[]> = {};
@@ -1363,6 +1389,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         let nextShopCart = s.shopCart;
         const isCartMutationRecent = (Date.now() - lastCartMutationRef.current) < 15000;
         const isWishlistMutationRecent = (Date.now() - lastWishlistMutationRef.current) < 15000;
+        const isProfileMutationRecent = (Date.now() - lastProfileMutationRef.current) < 15000;
         const isAddressMutationRecent = (Date.now() - lastAddressMutationRef.current) < 15000;
 
         if (currentUser) {
@@ -1375,13 +1402,16 @@ export function PortalProvider({ children }: { children: ReactNode }) {
               nextUser = {
                 ...currentUser,
                 id: match.id,
-                firstName: match.firstName || currentUser.firstName,
-                lastName: match.lastName || currentUser.lastName,
-                email: match.email || currentUser.email,
-                phone: match.phone || currentUser.phone,
-                country: match.country || currentUser.country,
-                dob: match.dob || currentUser.dob,
-                gender: match.gender || currentUser.gender,
+                ...(isProfileMutationRecent ? {} : {
+                  firstName: match.firstName || currentUser.firstName,
+                  lastName: match.lastName ?? currentUser.lastName,
+                  email: match.email || currentUser.email,
+                  // The saved value wins even when blank, so the page never shows a number the store doesn't have.
+                  phone: match.phone ?? currentUser.phone,
+                  country: match.country ?? currentUser.country,
+                  dob: match.dob ?? currentUser.dob,
+                  gender: match.gender ?? currentUser.gender,
+                }),
                 roles: match.roles || currentUser.roles,
                 walletBalance: Number(match.walletBalance) || 0,
               };
@@ -1391,11 +1421,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             }
           }
         }
-        // When no catalogue could be loaded, keep the products already shown. Falling back to the
-        // built-in samples would tell checkout that real pieces are gone and drop them from the bag.
-        const hasLiveCatalogue = supabaseProducts.length > 0 || backendProducts.length > 0;
-        const mergedProducts = hasLiveCatalogue || !s.products?.length ? mappedProducts : s.products;
-
         // Merge DB orders with local unsynced orders
         const mergedOrders: Record<string, any[]> = { ...mappedOrders };
         delete mergedOrders["USR-1000"];
@@ -1447,8 +1472,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           ...s,
           user: nextUser,
           vendors: mappedVendors,
-          products: mergedProducts,
-          buckets: mappedBuckets,
+          // What could not be loaded stays as it was. An empty shelf would drop real pieces from the bag.
+          products: loadedProducts ?? s.products,
+          buckets: loadedBuckets ?? s.buckets,
           users: mergedCustomers,
           addresses: nextAddresses,
           shopWishlist: nextWishlist,
@@ -1461,8 +1487,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           homepageLayoutDraft: (isValidLayoutObj(mappedDraftLayout) ? mappedDraftLayout : null) || (isValidLayoutObj(mappedPubLayout) ? mappedPubLayout : null) || (isValidLayoutObj(s.homepageLayoutDraft) ? s.homepageLayoutDraft : null) || DEFAULT_HOMEPAGE_LAYOUT,
           orders: mergedOrders,
           returns: mappedReturns,
-          coupons: mappedCoupons.length > 0 ? mappedCoupons : s.coupons,
-          walletGiftCards: mappedGiftCards.length > 0 ? mappedGiftCards : s.walletGiftCards,
+          coupons: mappedCoupons ?? s.coupons,
+          walletGiftCards: (supabaseGiftCards as WalletGiftCard[] | null) ?? s.walletGiftCards,
           productReviews: mappedReviews
         };
       });
@@ -1474,21 +1500,6 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const loadedState = load();
-    
-    // Merge URL products
-    const checkedProducts = (loadedState.products || []).map((p: any) => {
-      if (p.images && p.images.length > 0) {
-        const first = p.images[0];
-        if (first.startsWith(BACKEND_URL) || first.startsWith("http://localhost:8081")) {
-          p.img = first;
-        }
-      }
-      return p;
-    });
-    loadedState.products = checkedProducts;
-    
-    setState(loadedState);
     setHydrated(true);
 
     fetchBackendState();
@@ -1533,7 +1544,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     };
   }, [fetchBackendState]);
 
-  const reloadHomepageLayoutDirect = useCallback(async (force?: boolean) => {
+  const reloadHomepageLayoutDirect = useCallback(async () => {
     try {
       const layouts = await fetchAllHomepageLayoutsFromSupabase();
       if (layouts.published && typeof layouts.published === "object" && Object.keys(layouts.published).length >= 2) {
@@ -1556,7 +1567,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
 
   // Instant layout hydration on mount
   useEffect(() => {
-    reloadHomepageLayoutDirect(true);
+    reloadHomepageLayoutDirect();
   }, [reloadHomepageLayoutDirect]);
 
   // Poll backend sync version every 15 seconds for non-blocking multi-device sync
@@ -1567,7 +1578,15 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [fetchBackendState]);
 
-  useEffect(() => { if (hydrated) save(state); }, [state, hydrated]);
+  useEffect(() => { if (hydrated) save(stored); }, [stored, hydrated]);
+
+  // Real sales decide best sellers. The store shares only the order of products, so the numbers here are places, not units.
+  useEffect(() => {
+    if (!hydrated || isAdminPage()) return;
+    fetchBestSellers()
+      .then(ids => setState(s => ({ ...s, productPurchases: Object.fromEntries(ids.map((id, index) => [id, ids.length - index])) })))
+      .catch(error => console.error("Could not load the best sellers:", error));
+  }, [hydrated]);
 
   const api = useMemo<Ctx>(() => ({
     state,
@@ -1628,39 +1647,19 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     dismissNotification: (id) => setState(s => ({ ...s, notifications: s.notifications.filter(n => n.id !== id) })),
 
     /* ───── admin actions ───── */
-    updateUser: (id, patch) => {
+    updateUser: async (id, patch) => {
+      await saveCustomerProfile(id, patch as Partial<CustomerAccount>);
+      lastProfileMutationRef.current = Date.now();
       setState(s => {
-        const nextUsers = s.users.map(u => u.id === id ? { ...u, ...patch } : u);
-        const isSelf = s.user?.id === id;
-        const updatedMatch = nextUsers.find(u => u.id === id);
         const next = {
           ...s,
-          users: nextUsers,
-          user: isSelf && updatedMatch ? {
-            id: updatedMatch.id,
-            firstName: updatedMatch.firstName,
-            lastName: updatedMatch.lastName,
-            email: updatedMatch.email,
-            phone: updatedMatch.phone,
-            country: updatedMatch.country,
-            dob: updatedMatch.dob,
-            gender: updatedMatch.gender,
-            emailVerified: (updatedMatch as any).emailVerified ?? true,
-            avatar: updatedMatch.avatar,
-            roles: updatedMatch.roles,
-          } : s.user,
+          users: s.users.map(u => u.id === id ? { ...u, ...patch } : u),
+          user: s.user?.id === id ? { ...s.user, ...patch } as PortalUser : s.user,
         };
         save(next);
         return next;
       });
       notifyBroadcastSync();
-
-      patchCustomerAccountInSupabase(id, patch as any).catch(err => console.error("Failed to sync customer details update to Supabase:", err));
-      apiFetch(`/api/customers/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch)
-      }).catch(err => console.error("Failed to sync customer details update to backend:", err));
     },
     deleteUser: async (id) => {
       const response = await apiFetch(`/api/customers/${id}`, { method: "DELETE" });
@@ -1998,10 +1997,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       fetchBackendState(true);
       return updatedOrder || cancelled;
     },
-    addCoupon: (coupon) => {
-      const upperCode = coupon.code.trim().toUpperCase();
+    addCoupon: async (coupon) => {
+      const code = coupon.code.trim().toUpperCase();
       const newCoupon: ShopCoupon = {
-        code: upperCode,
+        code,
         discount: Number(coupon.discount),
         type: coupon.type ?? "percentage",
         expiryDate: coupon.expiryDate ?? "unlimited",
@@ -2013,272 +2012,86 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         brand: (coupon.brand || "").trim(),
         createdAt: new Date().toISOString()
       };
-
-      setState(s => {
-        const filtered = (s.coupons || []).filter(c => c.code !== upperCode);
-        const next = { ...s, coupons: [newCoupon, ...filtered] };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      // 1. Direct Supabase Persistence (Multi-device truth)
-      upsertCouponToSupabase(newCoupon).then(res => {
-        if (res.ok) {
-          toast.success(`Coupon ${upperCode} saved to Supabase!`);
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase coupon error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase coupon save exception", err));
-
-      // 2. Secondary backend sync
-      apiFetch(`/api/coupons`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newCoupon)
-      }).catch(err => console.error("Failed to sync new coupon to backend:", err));
+      requireSaved(await upsertCouponToSupabase(newCoupon));
+      storeCoupons(list => [newCoupon, ...list.filter(c => c.code !== code)]);
+      mirrorCouponToBackend(newCoupon);
     },
-    updateCoupon: (originalCode, coupon) => {
-      const origUpper = originalCode.trim().toUpperCase();
-      const newUpper = coupon.code.trim().toUpperCase();
-
-      const existing = (state.coupons || []).find(c => c.code === origUpper);
-      const updatedCoupon: ShopCoupon = {
-        code: newUpper,
+    updateCoupon: async (originalCode, coupon) => {
+      const oldCode = originalCode.trim().toUpperCase();
+      const code = coupon.code.trim().toUpperCase();
+      const existing = (state.coupons || []).find(c => c.code === oldCode);
+      const updated: ShopCoupon = {
+        code,
         discount: Number(coupon.discount) || 0,
         type: coupon.type || existing?.type || "percentage",
         expiryDate: coupon.expiryDate || existing?.expiryDate || "unlimited",
-        usageLimit: coupon.usageLimit !== undefined ? coupon.usageLimit : (existing?.usageLimit ?? 100),
+        usageLimit: coupon.usageLimit ?? existing?.usageLimit ?? 100,
         userEligibility: coupon.userEligibility || existing?.userEligibility || "All",
-        active: coupon.active !== undefined ? coupon.active : (existing?.active ?? true),
+        active: coupon.active ?? existing?.active ?? true,
         usedCount: existing?.usedCount || 0,
-        productType: (coupon.productType !== undefined ? coupon.productType : (existing?.productType || "")).trim(),
-        brand: (coupon.brand !== undefined ? coupon.brand : (existing?.brand || "")).trim(),
+        productType: (coupon.productType ?? existing?.productType ?? "").trim(),
+        brand: (coupon.brand ?? existing?.brand ?? "").trim(),
         createdAt: existing?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
-      setState(s => {
-        const filtered = (s.coupons || []).filter(c => c.code !== origUpper && c.code !== newUpper);
-        const next = { ...s, coupons: [updatedCoupon, ...filtered] };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      if (updatedCoupon) {
-        // 1. Direct Supabase Persistence
-        updateCouponInSupabase(origUpper, updatedCoupon).then(res => {
-          if (res.ok) {
-            toast.success(`Coupon ${newUpper} updated in Supabase!`);
-            notifyBroadcastSync();
-          } else {
-            reportSaveFailure("Supabase coupon update error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase coupon update exception", err));
-
-        // 2. Secondary Backend Sync
-        if (origUpper !== newUpper) {
-          apiFetch(`/api/coupons/${origUpper}`, { method: "DELETE" }).catch(() => null);
-        }
-        apiFetch(`/api/coupons/${newUpper}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updatedCoupon)
-        }).catch(() => {
-          apiFetch(`/api/coupons`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(updatedCoupon)
-          }).catch(err => console.error("Failed to sync updated coupon to backend:", err));
-        });
-      }
+      requireSaved(await updateCouponInSupabase(oldCode, updated));
+      storeCoupons(list => [updated, ...list.filter(c => c.code !== oldCode && c.code !== code)]);
+      if (oldCode !== code) apiFetch(`/api/coupons/${oldCode}`, { method: "DELETE" }).catch(() => null);
+      mirrorCouponToBackend(updated);
     },
-    removeCoupon: (code) => {
-      const upperCode = code.trim().toUpperCase();
-      setState(s => {
-        const next = { ...s, coupons: (s.coupons || []).filter(c => c.code !== upperCode) };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      // 1. Direct Supabase Deletion
-      deleteCouponFromSupabase(upperCode).then(res => {
-        if (res.ok) {
-          toast.success(`Coupon ${upperCode} deleted from Supabase!`);
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase coupon delete exception", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase coupon delete exception", err));
-
-      // 2. Secondary backend sync
-      apiFetch(`/api/coupons/${upperCode}`, { method: "DELETE" }).catch(() => null);
+    removeCoupon: async (rawCode) => {
+      const code = rawCode.trim().toUpperCase();
+      requireSaved(await deleteCouponFromSupabase(code));
+      storeCoupons(list => list.filter(c => c.code !== code));
+      apiFetch(`/api/coupons/${code}`, { method: "DELETE" }).catch(() => null);
     },
-    toggleCouponActive: (code) => {
-      const upperCode = code.trim().toUpperCase();
-      const currentCoupon = (state.coupons || []).find(c => c.code === upperCode);
-      const updatedCoupon = currentCoupon ? { ...currentCoupon, active: !currentCoupon.active } : null;
-      setState(s => {
-        const updated = (s.coupons || []).map(c => c.code === upperCode && updatedCoupon ? updatedCoupon : c);
-        const next = { ...s, coupons: updated };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      if (updatedCoupon) {
-        upsertCouponToSupabase(updatedCoupon).then(res => {
-          if (res.ok) {
-            toast.success(`Coupon ${upperCode} status updated in Supabase!`);
-            notifyBroadcastSync();
-          } else {
-            reportSaveFailure("Supabase coupon status update error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase coupon status update error", err));
-
-        apiFetch(`/api/coupons`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updatedCoupon)
-        }).catch(() => null);
-      }
+    toggleCouponActive: async (rawCode) => {
+      const code = rawCode.trim().toUpperCase();
+      const current = (state.coupons || []).find(c => c.code === code);
+      if (!current) return;
+      const updated = { ...current, active: !current.active };
+      requireSaved(await upsertCouponToSupabase(updated));
+      storeCoupons(list => list.map(c => c.code === code ? updated : c));
+      mirrorCouponToBackend(updated);
     },
-    createProduct: (p) => {
+    createProduct: async (p) => {
       const id = (p as any).id || `prd-${Date.now()}`;
-      const slug = (p as any).slug ? slugify((p as any).slug) : slugify(p.name || id);
-      const newProduct: Product = {
-        id,
-        slug,
-        status: p.status || "PUBLISHED",
-        visibility: p.visibility || "VISIBLE",
-        ...p
-      };
+      const slug = slugify((p as any).slug || p.name || id);
+      const saved = requireSaved(await upsertCatalogProductToSupabase({ ...p, id, slug })).product;
       setState(s => {
-        const next = { ...s, products: [newProduct, ...(s.products || []).filter(existing => existing.id !== id)] };
+        const next = { ...s, products: [saved as Product, ...(s.products || []).filter(existing => existing.id !== id)] };
         save(next);
         return next;
       });
       notifyBroadcastSync();
-
-      // 1. Direct Supabase Persistence to admin_product_catalog (Instant multi-device truth)
-      upsertCatalogProductToSupabase({ ...p, id, slug }).then((res) => {
-        if (res.ok) {
-          toast.success("Product saved to Supabase catalog!");
-          fetchBackendState(true);
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase catalog save error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase upsert failure", err));
-      
-      const cleaned: any = {
-        status: p.status || "PUBLISHED",
-        visibility: p.visibility || "VISIBLE",
-        ...p,
-        id,
-        slug
-      };
-      if (cleaned.price !== undefined && cleaned.price !== null) {
-        cleaned.price = cleaned.price.toString().replace(/[^0-9.]/g, "");
-      }
-      if (cleaned.originalPrice !== undefined && cleaned.originalPrice !== null) {
-        cleaned.originalPrice = cleaned.originalPrice.toString().replace(/[^0-9.]/g, "");
-      }
-      
-      apiFetch(`/api/vendors/products`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cleaned)
-      }).then(async res => {
-        if (res.ok) {
-          fetchBackendState(true);
-          notifyBroadcastSync();
-        } else {
-          const errText = await res.text().catch(() => "");
-          console.warn("Backend vendors/products sync response:", res.status, errText);
-        }
-      }).catch(err => {
-        console.warn("Backend vendors/products sync warning:", err);
-      });
+      mirrorProductToBackend("POST", "/api/vendors/products", { ...p, id, slug });
     },
-    updateProduct: (id, patch) => {
+    updateProduct: async (id, patch) => {
       const existing = (state.products || []).find(p => p.id === id);
-      const computedSlug = patch.slug ? slugify(patch.slug) : (patch.name ? slugify(patch.name) : (existing?.slug || (existing?.name ? slugify(existing.name) : undefined)));
-      const fullPayload: any = { ...(existing || {}), ...patch, id, ...(computedSlug ? { slug: computedSlug } : {}) };
-
-      // Instant optimistic update
+      const slug = slugify(patch.slug || existing?.slug || patch.name || existing?.name || id);
+      const isVisibilityOnly = Object.keys(patch).every(key => key === "status" || key === "visibility");
+      const result = isVisibilityOnly
+        ? await patchCatalogProductInSupabase(id, patch)
+        : await upsertCatalogProductToSupabase({ ...existing, ...patch, id, slug });
+      const saved = requireSaved(result).product;
       setState(s => {
-        const next = {
-          ...s,
-          products: (s.products || []).map(p => p.id === id ? { ...(p || {}), ...patch, id, ...(computedSlug ? { slug: computedSlug } : {}) } : p)
-        };
+        const next = { ...s, products: (s.products || []).map(p => p.id === id ? { ...p, ...patch, ...saved, id } : p) };
         save(next);
         return next;
       });
-
-      const isPartial = Object.keys(patch).length <= 3 && (patch.status !== undefined || patch.visibility !== undefined);
-
-      if (isPartial) {
-        // Selective PATCH to Supabase - updates ONLY status/visibility without touching any other fields
-        patchCatalogProductInSupabase(id, { ...patch, ...(computedSlug ? { slug: computedSlug } : {}) }).then((res) => {
-          if (!res.ok) {
-            reportSaveFailure("Supabase catalog patch error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase patch failure", err));
-      } else {
-        // Full product upsert to Supabase
-        upsertCatalogProductToSupabase(fullPayload).then((res) => {
-          if (res.ok) {
-            toast.success("Product updated in Supabase catalog!");
-          } else {
-            reportSaveFailure("Supabase catalog update error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase update failure", err));
-      }
-
-      // Backend sync
-      const payloadToSend = { ...fullPayload };
-      if (payloadToSend.price !== undefined && payloadToSend.price !== null) {
-        payloadToSend.price = payloadToSend.price.toString().replace(/[^0-9.]/g, "");
-      }
-      if (payloadToSend.originalPrice !== undefined && payloadToSend.originalPrice !== null) {
-        payloadToSend.originalPrice = payloadToSend.originalPrice.toString().replace(/[^0-9.]/g, "");
-      }
-      apiFetch(`/api/vendors/products/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadToSend)
-      }).catch(err => console.warn("Backend update sync warning:", err));
+      notifyBroadcastSync();
+      // Resending the whole product to change its visibility could bring back stock that has since sold.
+      mirrorProductToBackend("PUT", `/api/vendors/products/${id}`, isVisibilityOnly ? patch : { ...existing, ...patch, id, slug });
     },
-    deleteProduct: (id) => {
+    deleteProduct: async (id) => {
+      requireSaved(await deleteCatalogProductFromSupabase(id));
       setState(s => {
         const next = { ...s, products: (s.products || []).filter(p => p.id !== id) };
         save(next);
         return next;
       });
       notifyBroadcastSync();
-
-      // 1. Direct Supabase delete from admin_product_catalog
-      deleteCatalogProductFromSupabase(id).then((res) => {
-        if (res.ok) {
-          toast.success("Product deleted from Supabase catalog!");
-          fetchBackendState(true);
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase catalog delete error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase delete failure", err));
-
-      apiFetch(`/api/vendors/products/${id}`, {
-        method: "DELETE"
-      }).then(res => {
-        if (res.ok) {
-          fetchBackendState(true);
-          notifyBroadcastSync();
-        }
-      }).catch(err => console.warn("Backend delete sync warning:", err));
+      apiFetch(`/api/vendors/products/${id}`, { method: "DELETE" }).catch(err => console.warn("Backend delete sync warning:", err));
     },
     requestReturn: async (req) => {
       const created = await apiPost<any>("/api/returns", {
@@ -2390,8 +2203,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       });
       notifyBroadcastSync();
     },
-    addWalletGiftCard: (gc) => {
-      const newGc: WalletGiftCard = {
+    addWalletGiftCard: async (gc) => {
+      const card: WalletGiftCard = {
         id: `wgc-${Date.now()}`,
         code: gc.code.trim().toUpperCase(),
         amount: Number(gc.amount),
@@ -2404,90 +2217,26 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString().split("T")[0],
         redeemedUsers: []
       };
-      setState(s => {
-        const next = {
-          ...s,
-          walletGiftCards: [newGc, ...(s.walletGiftCards || []).filter(c => c.code !== newGc.code)]
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      // Direct Supabase Persistence
-      upsertWalletGiftCardToSupabase(newGc).then(res => {
-        if (res.ok) {
-          toast.success(`Gift card ${newGc.code} saved to Supabase!`);
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase gift card error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase gift card save exception", err));
+      requireSaved(await upsertWalletGiftCardToSupabase(card));
+      storeGiftCards(list => [card, ...list.filter(c => c.code !== card.code)]);
     },
-    updateWalletGiftCard: (id, patch) => {
-      const currentCard = (state.walletGiftCards || []).find(g => g.id === id);
-      const updatedCard = currentCard ? { ...currentCard, ...patch } : null;
-      setState(s => {
-        const updated = (s.walletGiftCards || []).map(g => g.id === id ? { ...g, ...patch } : g);
-        const next = { ...s, walletGiftCards: updated };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      if (updatedCard) {
-        upsertWalletGiftCardToSupabase(updatedCard).then(res => {
-          if (res.ok) {
-            toast.success("Gift card updated in Supabase!");
-            notifyBroadcastSync();
-          } else {
-            reportSaveFailure("Supabase gift card update error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase gift card update error", err));
-      }
+    updateWalletGiftCard: async (id, patch) => {
+      const current = (state.walletGiftCards || []).find(g => g.id === id);
+      if (!current) return;
+      const updated = { ...current, ...patch };
+      requireSaved(await upsertWalletGiftCardToSupabase(updated));
+      storeGiftCards(list => list.map(g => g.id === id ? updated : g));
     },
-    toggleWalletGiftCardStatus: (id) => {
-      const currentCard = (state.walletGiftCards || []).find(g => g.id === id);
-      const nextStatus: WalletGiftCard["status"] = currentCard?.status === "Active" ? "Inactive" : "Active";
-      const updatedCard = currentCard ? { ...currentCard, status: nextStatus } : null;
-      setState(s => {
-        const updated = (s.walletGiftCards || []).map(g => g.id === id ? { ...g, status: nextStatus } : g);
-        const next = { ...s, walletGiftCards: updated };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      if (updatedCard) {
-        upsertWalletGiftCardToSupabase(updatedCard).then(res => {
-          if (res.ok) {
-            notifyBroadcastSync();
-          } else {
-            reportSaveFailure("Supabase gift card toggle error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase gift card toggle error", err));
-      }
+    toggleWalletGiftCardStatus: async (id) => {
+      const current = (state.walletGiftCards || []).find(g => g.id === id);
+      if (!current) return;
+      const updated: WalletGiftCard = { ...current, status: current.status === "Active" ? "Inactive" : "Active" };
+      requireSaved(await upsertWalletGiftCardToSupabase(updated));
+      storeGiftCards(list => list.map(g => g.id === id ? updated : g));
     },
-    deleteWalletGiftCard: (id) => {
-      setState(s => {
-        const next = {
-          ...s,
-          walletGiftCards: (s.walletGiftCards || []).filter(g => g.id !== id)
-        };
-        save(next);
-        return next;
-      });
-      notifyBroadcastSync();
-
-      // Direct Supabase Deletion
-      deleteWalletGiftCardFromSupabase(id).then(res => {
-        if (res.ok) {
-          toast.success("Gift card deleted from Supabase!");
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase gift card delete error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase gift card delete error", err));
+    deleteWalletGiftCard: async (id) => {
+      requireSaved(await deleteWalletGiftCardFromSupabase(id));
+      storeGiftCards(list => list.filter(g => g.id !== id));
     },
     redeemWalletGiftCard: async (userId, inputCode) => {
       const code = inputCode.trim().toUpperCase();
@@ -2523,40 +2272,20 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       notifyBroadcastSync();
       return { success: true, message: `🎉 Code redeemed! ₹${amount.toLocaleString()} added to your wallet balance.`, amount };
     },
-    moderateReview: (productId, reviewId, action) => {
-      const nextStatus = action === "approve" ? "Approved" : "Hidden";
-      setState(s => {
-        const productRevs = s.productReviews[productId] ?? [];
-        const updated = productRevs.map(r => r.id === reviewId ? { ...r, status: nextStatus as any } : r);
-        return { ...s, productReviews: { ...s.productReviews, [productId]: updated } };
-      });
-      notifyBroadcastSync();
-
-      // Direct Supabase sync
-      updateReviewStatusInSupabase(reviewId, nextStatus as any);
-
-      // Backend sync
+    moderateReview: async (productId, reviewId, action) => {
+      const status = action === "approve" ? "Approved" : "Hidden";
+      requireSaved({ ok: await updateReviewStatusInSupabase(reviewId, status) });
+      storeReviews(productId, list => list.map(r => r.id === reviewId ? { ...r, status } : r));
       apiFetch(`/api/reviews/${reviewId}/status`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus })
-      }).catch(err => console.error("Failed to sync review moderation to backend:", err));
+        body: JSON.stringify({ status })
+      }).catch(err => console.warn("Backend review sync warning:", err));
     },
-    deleteReview: (productId, reviewId) => {
-      setState(s => {
-        const productRevs = s.productReviews[productId] ?? [];
-        const updated = productRevs.filter(r => r.id !== reviewId);
-        return { ...s, productReviews: { ...s.productReviews, [productId]: updated } };
-      });
-      notifyBroadcastSync();
-
-      // Direct Supabase deletion
-      deleteReviewFromSupabase(reviewId);
-
-      // Backend sync
-      apiFetch(`/api/reviews/${reviewId}`, {
-        method: "DELETE"
-      }).catch(err => console.error("Failed to sync review deletion to backend:", err));
+    deleteReview: async (productId, reviewId) => {
+      requireSaved({ ok: await deleteReviewFromSupabase(reviewId) });
+      storeReviews(productId, list => list.filter(r => r.id !== reviewId));
+      apiFetch(`/api/reviews/${reviewId}`, { method: "DELETE" }).catch(err => console.warn("Backend review sync warning:", err));
     },
     addReview: async (productId, r) => {
       const created = await apiPost<any>("/api/reviews", {
@@ -2621,7 +2350,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         notifyBroadcastSync();
       } else {
         console.error("Supabase publish error:", sbRes.error);
-        toast.error(`Failed to publish layout to Supabase: ${sbRes.error || "Unknown error"}`);
+        toast.error(`The homepage was not published. Check your connection, sign in again if needed, and retry.`);
         return false;
       }
 
@@ -2653,9 +2382,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
             return next;
           });
           notifyBroadcastSync();
-          toast.success("Draft layout reverted to live published version (Supabase).");
+          toast.success("Your draft matches the live homepage again.");
         } else {
-          toast.error("Failed to revert layout from Supabase.");
+          toast.error("Your draft could not be reset. Please try again.");
         }
 
         // 2. Revert in Render backend
@@ -2663,160 +2392,45 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         await fetchBackendState(true);
       } catch(err) {
         console.error("Failed to revert homepage layout:", err);
-        toast.error("Network error reverting layout.");
+        toast.error("Your draft could not be reset. Please try again.");
       }
     },
-    createBucket: (name, productIds, starProductId, thumbnail) => {
-      const id = `bkt-${Date.now()}`;
-      const currentBuckets = state.buckets || [];
-      const displayOrder = currentBuckets.length;
-      const newBucket: Bucket = {
-        id,
+    createBucket: async (name, productIds, starProductId, thumbnail) => {
+      const bucket: Bucket = {
+        id: `bkt-${Date.now()}`,
         name,
         productIds,
         starProductId: starProductId || undefined,
         thumbnail: thumbnail || "",
-        displayOrder,
+        displayOrder: (state.buckets || []).length,
         hidden: false
       };
-      setState(s => ({ ...s, buckets: [...(s.buckets || []), newBucket] }));
+      requireSaved(await upsertBucketToSupabase(bucket));
+      setState(s => ({ ...s, buckets: [...(s.buckets || []), bucket] }));
       notifyBroadcastSync();
-
-      // 1. Direct Supabase Persistence (Instant Multi-Device Truth)
-      upsertBucketToSupabase(newBucket).then(res => {
-        if (res.ok) {
-          toast.success(`Bucket "${name}" saved to Supabase!`);
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase bucket create error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase bucket insert failure", err));
-
-      // 2. Sync with Render Backend
-      apiFetch(`/api/buckets`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id,
-          name,
-          productIds: productIds.join(","),
-          starProductId,
-          thumbnail: thumbnail || "",
-          displayOrder,
-          hidden: false
-        })
-      }).then(res => {
-        if (res.ok) {
-          notifyBroadcastSync();
-        }
-      }).catch(err => console.error("Failed to sync new bucket to backend:", err));
+      mirrorBucketToBackend("POST", "/api/buckets", bucket);
     },
-    updateBucket: (id, patch) => {
-      const currentBucket = (state.buckets || []).find(b => b.id === id);
-      const updatedBucket = currentBucket ? { ...currentBucket, ...patch } : null;
+    updateBucket: async (id, patch) => {
+      const current = (state.buckets || []).find(b => b.id === id);
+      if (!current) throw new Error("This collection no longer exists. Reload the page.");
+      const bucket = { ...current, ...patch };
+      requireSaved(await upsertBucketToSupabase(bucket));
       setState(s => ({ ...s, buckets: (s.buckets || []).map(b => b.id === id ? { ...b, ...patch } : b) }));
       notifyBroadcastSync();
-
-      // 1. Direct Supabase Persistence
-      if (updatedBucket) {
-        upsertBucketToSupabase(updatedBucket).then(res => {
-          if (res.ok) {
-            notifyBroadcastSync();
-          } else {
-            reportSaveFailure("Supabase bucket update error", res.error);
-          }
-        }).catch(err => reportSaveFailure("Supabase bucket update failure", err));
-      }
-
-      // 2. Sync with Render Backend
-      const bodyPatch: any = {};
-      if (patch.name !== undefined) bodyPatch.name = patch.name;
-      if (patch.productIds !== undefined) bodyPatch.productIds = patch.productIds.join(",");
-      if (patch.starProductId !== undefined) bodyPatch.starProductId = patch.starProductId;
-      if (patch.thumbnail !== undefined) bodyPatch.thumbnail = patch.thumbnail;
-      if (patch.displayOrder !== undefined) bodyPatch.displayOrder = patch.displayOrder;
-      if (patch.hidden !== undefined) bodyPatch.hidden = patch.hidden;
-
-      apiFetch(`/api/buckets/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyPatch)
-      }).then(res => {
-        if (res.ok) {
-          notifyBroadcastSync();
-        }
-      }).catch(err => console.error("Failed to sync bucket update to backend:", err));
+      mirrorBucketToBackend("PUT", `/api/buckets/${id}`, bucket);
     },
-    deleteBucket: (id) => {
-      setState(s => ({
-        ...s,
-        buckets: (s.buckets || []).filter(b => b.id !== id)
-      }));
+    deleteBucket: async (id) => {
+      requireSaved(await deleteBucketFromSupabase(id));
+      setState(s => ({ ...s, buckets: (s.buckets || []).filter(b => b.id !== id) }));
       notifyBroadcastSync();
-
-      // 1. Direct Supabase Deletion
-      deleteBucketFromSupabase(id).then(res => {
-        if (res.ok) {
-          toast.success("Bucket removed from Supabase database!");
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase bucket delete error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase bucket delete failure", err));
-
-      // 2. Sync with Render Backend
-      apiFetch(`/api/buckets/${id}`, {
-        method: "DELETE"
-      }).then(res => {
-        if (res.ok) {
-          notifyBroadcastSync();
-        }
-      }).catch(err => console.error("Failed to sync bucket deletion to backend:", err));
+      apiFetch(`/api/buckets/${id}`, { method: "DELETE" }).catch(err => console.warn("Backend bucket sync warning:", err));
     },
-    reorderBuckets: (buckets) => {
-      const orderedBuckets = buckets.map((b, idx) => ({ ...b, displayOrder: idx }));
-      setState(s => ({ ...s, buckets: orderedBuckets }));
+    reorderBuckets: async (buckets) => {
+      const ordered = buckets.map((b, idx) => ({ ...b, displayOrder: idx }));
+      requireSaved(await reorderBucketsInSupabase(ordered));
+      setState(s => ({ ...s, buckets: ordered }));
       notifyBroadcastSync();
-
-      // 1. Direct Supabase Reorder (Updates display_order for all buckets)
-      reorderBucketsInSupabase(orderedBuckets).then(res => {
-        if (res.ok) {
-          toast.success("Bucket order saved to Supabase!");
-          notifyBroadcastSync();
-        } else {
-          reportSaveFailure("Supabase bucket reorder error", res.error);
-        }
-      }).catch(err => reportSaveFailure("Supabase bucket reorder failure", err));
-
-      // 2. Sync with Render Backend
-      apiFetch(`/api/buckets/reorder`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderedBuckets.map(b => ({
-          id: b.id,
-          displayOrder: b.displayOrder
-        })))
-      }).then(res => {
-        if (res.ok) {
-          notifyBroadcastSync();
-        }
-      }).catch(() => {
-        // Fallback to per-bucket PUT if batch reorder is pending deploy
-        Promise.all(orderedBuckets.map(b =>
-          apiFetch(`/api/buckets/${b.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: b.name,
-              productIds: (b.productIds || []).join(","),
-              starProductId: b.starProductId,
-              thumbnail: b.thumbnail || "",
-              displayOrder: b.displayOrder,
-              hidden: b.hidden ?? false
-            })
-          })
-        )).catch(err => console.error("Failed to sync bucket reorder to backend:", err));
-      });
+      ordered.forEach(b => mirrorBucketToBackend("PUT", `/api/buckets/${b.id}`, b));
     },
     createVendor: (v) => setState(s => {
       const newVendor: Vendor = {

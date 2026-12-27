@@ -1,8 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";
 import logoMain from "@/assets/logo.png";
-import logoDark from "@/assets/logo-dark-theme.png";
-import logoLight from "@/assets/logo-light-theme.png";
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();

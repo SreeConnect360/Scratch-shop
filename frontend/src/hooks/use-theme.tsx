@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useInBrowser } from "./use-in-browser";
 
 type Theme = "light" | "dark";
 type Ctx = { theme: Theme; toggleTheme: () => void; setTheme: (t: Theme) => void };
@@ -7,7 +8,8 @@ const ThemeContext = createContext<Ctx | null>(null);
 const STORAGE_KEY = "reevibes-theme";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
+  const isInBrowser = useInBrowser();
+  const [chosen, setThemeState] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
       if (stored === "light" || stored === "dark") {
@@ -21,11 +23,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
     root.classList.remove("light", "dark");
-    root.classList.add(theme);
-    root.dataset.theme = theme;
-    try { localStorage.setItem(STORAGE_KEY, theme); } catch {}
-  }, [theme]);
+    root.classList.add(chosen);
+    root.dataset.theme = chosen;
+    try { localStorage.setItem(STORAGE_KEY, chosen); } catch {}
+  }, [chosen]);
 
+  // The server always draws the dark icon; the page colours are already right before that.
+  const theme = isInBrowser ? chosen : "dark";
   const setTheme = (t: Theme) => setThemeState(t);
   const toggleTheme = () => setThemeState((t) => (t === "dark" ? "light" : "dark"));
 

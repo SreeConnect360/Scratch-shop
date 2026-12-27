@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { usePortal } from "@/lib/portal-state";
-import { PRODUCTS } from "@/lib/data";
 import { useMemo } from "react";
 import { ArrowLeft, Heart } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -10,7 +9,7 @@ import { EmptyState } from "@/components/shop/EmptyState";
 import { SignInGate } from "@/components/shop/SignInGate";
 
 export const Route = createFileRoute("/_shop/wishlist")({
-  head: () => ({ meta: [{ title: "My Wishlist Curation — ReeVibes" }] }),
+  head: () => ({ meta: [{ title: "My wishlist — ReeVibes" }] }),
   component: ShopWishlistPage,
 });
 
@@ -28,7 +27,7 @@ function ShopWishlistPage() {
       : [];
   }, [user, state.shopWishlist]);
   
-  const allProducts = state.products || PRODUCTS;
+  const allProducts = state.products || [];
   const wishlistItems = useMemo(() => {
     return wishlistIds
       .map(id => allProducts.find(p => String(p.id) === String(id)))
@@ -60,8 +59,8 @@ function ShopWishlistPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-8 md:py-12 space-y-8 md:space-y-10 ">
       <div className="flex flex-wrap justify-between items-center gap-3 border-b border-white/10 pb-6">
         <div>
-          <p className="editorial-eyebrow text-accent">Maison Shop Membership</p>
-          <h1 className="mt-2 font-serif text-2xl sm:text-3xl md:text-5xl">My Wishlist Curation</h1>
+          <p className="editorial-eyebrow text-accent">My account</p>
+          <h1 className="mt-2 font-serif text-2xl sm:text-3xl md:text-5xl">My wishlist</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {wishlistItems.length} {wishlistItems.length === 1 ? "piece" : "pieces"} saved
           </p>
@@ -72,7 +71,7 @@ function ShopWishlistPage() {
           </Link>
           <div className="w-px h-4 bg-white/10" />
           <Link to="/" className="text-xs uppercase tracking-widest font-bold text-accent hover:underline">
-            Return to Curation
+            Continue shopping
           </Link>
         </div>
       </div>

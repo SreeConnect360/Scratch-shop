@@ -20,9 +20,7 @@ import {
   Plus,
   Minus,
   ChevronDown,
-  Maximize2,
   Layers,
-  Crown,
   Wallet,
   ShoppingCart,
   CheckCircle2,
@@ -33,7 +31,6 @@ import {
   Mail,
   MessageCircle,
   Ticket,
-  Tag,
   Clock
 } from "lucide-react";
 import { ease } from "@/components/motion/Reveal";
@@ -41,10 +38,10 @@ import { ProductRow } from "@/components/shop/ProductRow";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { getProductRating } from "@/lib/product-rating";
 import { getSizeStock } from "@/lib/size-stock";
-import { parseProductInfoMarkup, type ProductSection, PRODUCTS, type Product } from "@/lib/data";
+import { parseProductInfoMarkup, type ProductSection } from "@/lib/data";
 import { getEligibleCouponsForProduct } from "@/lib/supabase-coupons";
 import { fetchSingleProductFromSupabase } from "@/lib/supabase-catalog";
-import { slugify, getProductSlug, matchesProductIdentifier } from "@/lib/slug";
+import { getProductSlug, matchesProductIdentifier } from "@/lib/slug";
 
 const LOW_STOCK = 5;
 
@@ -66,7 +63,6 @@ function CouponExpiryBadge({ expiryDate }: { expiryDate?: string }) {
 
       const totalSec = Math.floor(diffMs / 1000);
       const days = Math.floor(totalSec / 86400);
-      const hours = Math.floor((totalSec % 86400) / 3600);
       const minutes = Math.floor((totalSec % 3600) / 60);
       const seconds = totalSec % 60;
 
@@ -111,49 +107,6 @@ export const Route = createFileRoute("/_shop/product/$productId")({
   component: ProductDetail,
 });
 
-function parseProductInfo(text: string) {
-  if (!text) return [];
-  const lines = text.split(/\r?\n/);
-  const sections: { heading: string; lines: string[] }[] = [];
-  let currentSection: { heading: string; lines: string[] } | null = null;
-
-  for (let line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    const isMarkdownHeading = trimmed.startsWith("#");
-    const isBracketHeading = trimmed.startsWith("[") && trimmed.endsWith("]");
-    const isPlainHeading =
-      trimmed.length < 45 &&
-      !trimmed.includes("\t") &&
-      !trimmed.includes(":") &&
-      !trimmed.startsWith("-") &&
-      !trimmed.startsWith("•") &&
-      isNaN(Number(trimmed));
-
-    let headingName = "";
-    if (isMarkdownHeading) {
-      headingName = trimmed.replace(/^#+\s*/, "");
-    } else if (isBracketHeading) {
-      headingName = trimmed.substring(1, trimmed.length - 1);
-    } else if (isPlainHeading) {
-      headingName = trimmed;
-    }
-
-    if (headingName) {
-      currentSection = { heading: headingName, lines: [] };
-      sections.push(currentSection);
-    } else {
-      if (!currentSection) {
-        currentSection = { heading: "Product details", lines: [] };
-        sections.push(currentSection);
-      }
-      currentSection.lines.push(trimmed);
-    }
-  }
-
-  return sections.filter((s) => s.lines.length > 0);
-}
 
 function getProductDisplaySections(product: any): ProductSection[] {
   let sections: ProductSection[] = [];
@@ -171,15 +124,11 @@ function getProductDisplaySections(product: any): ProductSection[] {
       sections = [
         {
           id: "sec-details",
-          title: "Product Details & Craftsmanship",
-          subtitle: "Specifications & Material Highlights",
+          title: "Product details",
+          subtitle: "",
           rows: [
-            { label: "Material Composition", value: activeMaterial },
-            { label: "Fabric Type", value: product?.fabric || activeMaterial },
-            { label: "Care Instructions", value: "Dry clean or gentle hand wash recommended" },
-            { label: "Country of Origin", value: "India" },
-            { label: "Manufacturer", value: `${product?.house || "Atelier ReeVibes"} Crafts Ltd.` },
-            { label: "SKU / Reference", value: product?.sku || `SKU-${product?.id}` },
+            { label: "Material", value: activeMaterial },
+            { label: "Product code", value: product?.sku || `SKU-${product?.id}` },
           ],
         },
       ];
@@ -199,47 +148,7 @@ function getProductDisplaySections(product: any): ProductSection[] {
   return sections;
 }
 
-function renderKeyValueRow(key: string, value: string) {
-  return (
-    <div key={key} className="grid grid-cols-3 py-2 border-b border-border/40 last:border-0 text-xs sm:text-sm">
-      <span className="font-semibold text-muted-foreground col-span-1 pr-2">{key}</span>
-      <span className="text-foreground font-medium col-span-2">{value}</span>
-    </div>
-  );
-}
 
-function renderLine(line: string) {
-  const trimmed = line.trim();
-  let key = "";
-  let value = "";
-
-  if (trimmed.includes("\t")) {
-    const parts = trimmed.split("\t");
-    key = parts[0].trim();
-    value = parts.slice(1).join("\t").trim();
-  } else if (trimmed.includes(" : ")) {
-    const parts = trimmed.split(" : ");
-    key = parts[0].trim();
-    value = parts.slice(1).join(" : ").trim();
-  } else if (trimmed.includes(":")) {
-    const firstColonIdx = trimmed.indexOf(":");
-    if (firstColonIdx > 0 && !trimmed.startsWith("http") && firstColonIdx < 30) {
-      key = trimmed.substring(0, firstColonIdx).trim();
-      value = trimmed.substring(firstColonIdx + 1).trim();
-    }
-  }
-
-  if (key && value) {
-    return renderKeyValueRow(key, value);
-  }
-
-  return (
-    <div key={trimmed} className="py-1 text-xs sm:text-sm text-foreground/80 leading-relaxed flex items-start gap-2">
-      <span className="text-accent mt-1">•</span>
-      <span>{trimmed}</span>
-    </div>
-  );
-}
 
 function ProductDetail() {
   const productId = Route.useParams().productId;
@@ -412,7 +321,6 @@ function ProductDetail() {
     return Object.values(multiSizeQuantities).reduce((a, b) => a + (Number(b) || 0), 0);
   }, [multiSizeQuantities]);
 
-  const [isProductInfoOpen, setIsProductInfoOpen] = useState(true);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
@@ -457,7 +365,7 @@ function ProductDetail() {
 
   // Related products calculation with robust multi-layer fallback (Hook must be called before early returns)
   const relatedProducts = useMemo(() => {
-    const catalogSource = (products && products.length > 0) ? products : (PRODUCTS || []);
+    const catalogSource = products || [];
     if (!catalogSource || catalogSource.length === 0) return [];
     
     // 1. Same category, type, gender, or house/brand matches
@@ -482,15 +390,6 @@ function ProductDetail() {
       matches = [...matches, ...remaining];
     }
 
-    // 3. If still fewer than 4, fill from baseline PRODUCTS
-    if (matches.length < 4 && PRODUCTS && PRODUCTS.length > 0) {
-      const baseline = PRODUCTS.filter((p) =>
-        p.id !== product?.id &&
-        !matches.some((m) => m.id === p.id)
-      );
-      matches = [...matches, ...baseline];
-    }
-
     return matches.slice(0, 4);
   }, [products, product?.id, product?.category, product?.type, product?.gender, product?.house]);
 
@@ -503,13 +402,13 @@ function ProductDetail() {
         </div>
         <div className="space-y-2 max-w-sm">
           <span className="text-[10px] uppercase font-mono font-bold tracking-[0.3em] text-accent">
-            ReeVibes Atelier
+            ReeVibes
           </span>
           <h2 className="font-serif text-2xl font-bold text-foreground">
-            Curating Statement Piece...
+            Loading…
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Retrieving master craftsmanship details, atelier sizing, and inventory availability.
+            Getting sizes and stock.
           </p>
         </div>
       </div>
@@ -521,7 +420,7 @@ function ProductDetail() {
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
         <h2 className="font-serif text-3xl font-bold">Statement Piece Not Found</h2>
         <p className="text-muted-foreground mt-2 max-w-md">
-          The requested couture piece is currently unavailable or has been unlisted from our atelier catalog.
+          This piece is no longer in the shop.
         </p>
         <Link
           to="/"
@@ -647,7 +546,7 @@ function ProductDetail() {
       try {
         await navigator.share({
           title: product.name,
-          text: `Check out ${product.name} on ReeVibes Atelier!`,
+          text: `Check out ${product.name} on ReeVibes!`,
           url: shareUrl,
         });
       } catch (err) {
@@ -1129,7 +1028,7 @@ function ProductDetail() {
                 className="text-xs font-bold uppercase tracking-[0.25em] text-accent hover:underline hover:text-gold cursor-pointer transition-colors"
                 title={`Explore all pieces by ${product.house || product.brand || "brand"}`}
               >
-                {product.house || product.brand || "REEVIBES ATELIER"}
+                {product.house || product.brand || "ReeVibes"}
               </Link>
               {(product.type || product.category) && (
                 <span className={cn("px-3 py-1 rounded-full text-[11px] font-semibold border tracking-wide", isDark ? "bg-white/5 border-white/10 text-slate-300" : "bg-slate-100 border-slate-200 text-slate-700")}>
@@ -1579,7 +1478,7 @@ function ProductDetail() {
             {overviewText && (
               <div className="flex flex-col gap-2">
                 <span className="text-xs font-bold uppercase tracking-widest text-accent">
-                  {product.overviewTitle || "ATELIER OVERVIEW"}
+                  {product.overviewTitle || "About this piece"}
                 </span>
                 <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed font-sans">
                   {overviewText}
@@ -1981,7 +1880,7 @@ function ProductDetail() {
         {/* ─── RELATED PRODUCTS / YOU MAY ALSO LIKE SECTION ──────────────────── */}
         {relatedProducts.length > 0 && (
           <div className="mt-16 pt-10 border-t border-border/40 space-y-6">
-            <SectionHeading eyebrow="Curated selection" title="You May Also Admire" />
+            <SectionHeading title="You may also like" />
             <ProductRow products={relatedProducts} />
           </div>
         )}
@@ -2047,7 +1946,7 @@ function ProductDetail() {
 
                 {/* Twitter / X */}
                 <a
-                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out ${product.name} on ReeVibes Atelier!`)}&url=${encodeURIComponent(`${typeof window !== "undefined" ? window.location.origin : "https://reevibes.com"}/product/${getProductSlug(product) || product.id}`)}`}
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out ${product.name} on ReeVibes!`)}&url=${encodeURIComponent(`${typeof window !== "undefined" ? window.location.origin : "https://reevibes.com"}/product/${getProductSlug(product) || product.id}`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-sky-500/10 hover:bg-sky-500/20 text-sky-500 transition-all border border-sky-500/20 hover:scale-105 cursor-pointer group text-center"
@@ -2073,7 +1972,7 @@ function ProductDetail() {
 
                 {/* Email */}
                 <a
-                  href={`mailto:?subject=${encodeURIComponent(`ReeVibes: ${product.name}`)}&body=${encodeURIComponent(`I thought you'd love this product on ReeVibes Atelier!\n\n${product.name}\n${typeof window !== "undefined" ? window.location.origin : "https://reevibes.com"}/product/${getProductSlug(product) || product.id}`)}`}
+                  href={`mailto:?subject=${encodeURIComponent(`ReeVibes: ${product.name}`)}&body=${encodeURIComponent(`I thought you'd love this product on ReeVibes!\n\n${product.name}\n${typeof window !== "undefined" ? window.location.origin : "https://reevibes.com"}/product/${getProductSlug(product) || product.id}`)}`}
                   className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 transition-all border border-amber-500/20 hover:scale-105 cursor-pointer group text-center"
                 >
                   <div className="w-10 h-10 rounded-full bg-accent text-obsidian flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">

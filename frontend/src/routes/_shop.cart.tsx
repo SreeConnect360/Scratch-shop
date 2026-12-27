@@ -18,9 +18,6 @@ import {
   ChevronRight,
   Edit2,
   Save,
-  Undo,
-  ShoppingCart,
-  HelpCircle,
   CheckCircle2,
   CreditCard,
   Wallet,
@@ -31,7 +28,7 @@ import {
 import { toast } from "sonner";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
 
-import { isCouponValid, isProductEligibleForCoupon } from "@/lib/supabase-coupons";
+import { isProductEligibleForCoupon } from "@/lib/supabase-coupons";
 
 const cartSearchSchema = z.object({
   buyNow: z.string().optional(),
@@ -72,7 +69,6 @@ export function ShopCart() {
   const {
     state,
     removeFromShopCart,
-    clearShopCart,
     createOrder,
     addAddress,
     updateAddress,
@@ -994,7 +990,7 @@ export function ShopCart() {
         name: "ReeVibes",
         description: effectiveWalletUsed > 0
           ? `Split Payment: ₹${effectiveWalletUsed.toLocaleString()} Wallet + ₹${netOnlinePayable.toLocaleString()} Razorpay`
-          : "Curated Fashion Statement Pieces",
+          : "Order from ReeVibes",
         image: "https://reevibes.com/favicon.png",
         order_id: data.order_id,
         handler: (payment: RazorpayPayment) => placeOrder(payment),
@@ -1630,7 +1626,7 @@ export function ShopCart() {
                       </div>
                       <div>
                         <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                          Pay with Maison Wallet + Online Razorpay Split
+                          Pay with ReeVibes wallet + Online Razorpay Split
                         </h4>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
                           Use available ₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()} wallet balance & pay remaining online
@@ -1658,7 +1654,7 @@ export function ShopCart() {
                         <span className="font-mono text-foreground font-semibold">₹{finalTotal.toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between text-accent font-semibold">
-                        <span>Maison Wallet Balance Applied:</span>
+                        <span>ReeVibes wallet Balance Applied:</span>
                         <span className="font-mono">- ₹{Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between text-foreground font-bold pt-2 border-t border-white/10 text-sm">
@@ -1823,7 +1819,7 @@ export function ShopCart() {
                 <div className="space-y-2.5">
                   <h4 className="text-xs uppercase tracking-widest text-rose-600 dark:text-rose-400 font-bold">Not available</h4>
                   <div className="space-y-2">
-                    {stockCheckDialog.outOfStockItems.map(({ item, maxAvailable, reason }) => (
+                    {stockCheckDialog.outOfStockItems.map(({ item, reason }) => (
                       <div key={`${item.productId}-${item.selectedSize}`} className="p-3 bg-rose-950/10 border border-rose-500/10 rounded-2xl flex items-center gap-3">
                         <img src={item.image} className="w-10 h-12 object-cover rounded-lg" />
                         <div className="flex-1 min-w-0">
@@ -2144,7 +2140,7 @@ export function ShopCart() {
               Order Confirmed!
             </h1>
             <p className="text-xs sm:text-sm text-emerald-100/80 leading-relaxed font-sans">
-              Thank you for your order! Your curation is being processed and prepared for shipping.
+              Thank you for your order! We are preparing it for shipping.
             </p>
           </div>
 
@@ -2163,7 +2159,7 @@ export function ShopCart() {
 
               {confirmedOrder.walletUsed > 0 && (
                 <div className="flex justify-between text-accent font-medium">
-                  <span>Paid via Maison Wallet:</span>
+                  <span>Paid via ReeVibes wallet:</span>
                   <span className="font-mono">₹{confirmedOrder.walletUsed.toLocaleString()}</span>
                 </div>
               )}

@@ -1,7 +1,6 @@
 import { Home, ShoppingBag, Search, Heart, User } from "lucide-react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { usePortal } from "@/lib/portal-state";
 import { cn } from "@/lib/utils";
 
 interface BottomNavProps {
@@ -9,7 +8,6 @@ interface BottomNavProps {
 }
 
 export default function BottomNav({ setSearchOpen }: BottomNavProps) {
-  const { state } = usePortal();
   const location = useLocation();
 
   // Read `tab` from the fully-resolved location search — reading it from the

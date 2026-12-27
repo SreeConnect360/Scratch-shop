@@ -12,7 +12,7 @@ import { BACKEND_URL } from "./config";
  */
 
 let keepAliveRunning = false;
-let pingIntervalTimer: any = null;
+
 
 export function startRenderKeepAlive() {
   if (typeof window === "undefined" || keepAliveRunning) return;
@@ -38,7 +38,7 @@ export function startRenderKeepAlive() {
   sendKeepAlivePing();
 
   // 2. Schedule recurring ping every 9 minutes
-  pingIntervalTimer = setInterval(sendKeepAlivePing, PING_INTERVAL_MS);
+  setInterval(sendKeepAlivePing, PING_INTERVAL_MS);
 
   // 3. Ping on document regaining focus/visibility if tab was backgrounded
   document.addEventListener("visibilitychange", () => {

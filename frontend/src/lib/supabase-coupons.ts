@@ -1,5 +1,5 @@
 import { supabaseSessionHeader } from "./auth-session";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, requireRows } from "./supabase-catalog";
 
 export type SupabaseShopCoupon = {
   code: string;
@@ -140,7 +140,7 @@ export function mapGiftCardToSupabaseRow(g: SupabaseWalletGiftCard): Record<stri
 /**
  * Fetches all store coupons from Supabase.
  */
-export async function fetchCouponsFromSupabase(): Promise<SupabaseShopCoupon[]> {
+export async function fetchCouponsFromSupabase(): Promise<SupabaseShopCoupon[] | null> {
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/shop_coupons?select=*&order=created_at.desc`,
@@ -152,16 +152,16 @@ export async function fetchCouponsFromSupabase(): Promise<SupabaseShopCoupon[]> 
 
     if (!res.ok) {
       console.warn("Failed to fetch shop_coupons from Supabase:", res.status, await res.text());
-      return [];
+      return null;
     }
 
     const rows = await res.json();
-    if (!Array.isArray(rows)) return [];
+    if (!Array.isArray(rows)) return null;
 
     return rows.map(mapSupabaseRowToCoupon);
   } catch (err) {
     console.error("Network error fetching shop_coupons from Supabase:", err);
-    return [];
+    return null;
   }
 }
 
@@ -189,8 +189,8 @@ export async function upsertCouponToSupabase(
     }
 
     const data = await res.json();
-    const saved = Array.isArray(data) && data[0] ? mapSupabaseRowToCoupon(data[0]) : coupon;
-    return { ok: true, coupon: saved };
+    const saved = requireRows(data);
+    return saved.ok ? { ok: true, coupon: mapSupabaseRowToCoupon(data[0]) } : saved;
   } catch (err) {
     console.error("Exception upserting coupon to Supabase:", err);
     return { ok: false, error: err };
@@ -209,7 +209,7 @@ export async function deleteCouponFromSupabase(
       `${SUPABASE_URL}/rest/v1/shop_coupons?code=eq.${upperCode}`,
       {
         method: "DELETE",
-        headers: getHeaders(),
+        headers: getHeaders("return=representation"),
       }
     );
 
@@ -219,7 +219,7 @@ export async function deleteCouponFromSupabase(
       return { ok: false, error: errText };
     }
 
-    return { ok: true };
+    return requireRows(await res.json());
   } catch (err) {
     console.error("Exception deleting coupon from Supabase:", err);
     return { ok: false, error: err };
@@ -238,14 +238,13 @@ export async function updateCouponInSupabase(
     const origUpper = originalCode.trim().toUpperCase();
     const newUpper = updatedCoupon.code.trim().toUpperCase();
 
-    if (origUpper !== newUpper) {
-      await deleteCouponFromSupabase(origUpper);
+    // The renamed coupon is stored before the old one goes, so a failure cannot lose both.
+    const saved = await upsertCouponToSupabase({ ...updatedCoupon, code: newUpper });
+    if (saved.ok && origUpper !== newUpper) {
+      const removed = await deleteCouponFromSupabase(origUpper);
+      if (!removed.ok) return removed;
     }
-
-    return await upsertCouponToSupabase({
-      ...updatedCoupon,
-      code: newUpper,
-    });
+    return saved;
   } catch (err) {
     console.error("Exception updating coupon in Supabase:", err);
     return { ok: false, error: err };
@@ -257,7 +256,7 @@ export async function updateCouponInSupabase(
 /**
  * Fetches all wallet gift cards from Supabase.
  */
-export async function fetchWalletGiftCardsFromSupabase(): Promise<SupabaseWalletGiftCard[]> {
+export async function fetchWalletGiftCardsFromSupabase(): Promise<SupabaseWalletGiftCard[] | null> {
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/wallet_gift_cards?select=*&order=created_at.desc`,
@@ -269,16 +268,16 @@ export async function fetchWalletGiftCardsFromSupabase(): Promise<SupabaseWallet
 
     if (!res.ok) {
       console.warn("Failed to fetch wallet_gift_cards from Supabase:", res.status, await res.text());
-      return [];
+      return null;
     }
 
     const rows = await res.json();
-    if (!Array.isArray(rows)) return [];
+    if (!Array.isArray(rows)) return null;
 
     return rows.map(mapSupabaseRowToGiftCard);
   } catch (err) {
     console.error("Network error fetching wallet_gift_cards from Supabase:", err);
-    return [];
+    return null;
   }
 }
 
@@ -306,8 +305,8 @@ export async function upsertWalletGiftCardToSupabase(
     }
 
     const data = await res.json();
-    const saved = Array.isArray(data) && data[0] ? mapSupabaseRowToGiftCard(data[0]) : card;
-    return { ok: true, giftCard: saved };
+    const saved = requireRows(data);
+    return saved.ok ? { ok: true, giftCard: mapSupabaseRowToGiftCard(data[0]) } : saved;
   } catch (err) {
     console.error("Exception upserting wallet gift card to Supabase:", err);
     return { ok: false, error: err };
@@ -326,7 +325,7 @@ export async function deleteWalletGiftCardFromSupabase(
       `${SUPABASE_URL}/rest/v1/wallet_gift_cards?id=eq.${encodedId}`,
       {
         method: "DELETE",
-        headers: getHeaders(),
+        headers: getHeaders("return=representation"),
       }
     );
 
@@ -336,7 +335,7 @@ export async function deleteWalletGiftCardFromSupabase(
       return { ok: false, error: errText };
     }
 
-    return { ok: true };
+    return requireRows(await res.json());
   } catch (err) {
     console.error("Exception deleting wallet gift card from Supabase:", err);
     return { ok: false, error: err };

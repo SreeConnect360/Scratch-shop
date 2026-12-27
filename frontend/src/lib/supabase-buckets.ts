@@ -1,5 +1,5 @@
 import { supabaseSessionHeader } from "./auth-session";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, requireRows } from "./supabase-catalog";
 
 export type Bucket = {
   id: string;
@@ -75,7 +75,7 @@ export function mapBucketToSupabaseRow(b: Bucket): Record<string, any> {
 /**
  * Fetches all buckets from Supabase `product_buckets`, sorted by `display_order` ascending.
  */
-export async function fetchBucketsFromSupabase(): Promise<Bucket[]> {
+export async function fetchBucketsFromSupabase(): Promise<Bucket[] | null> {
   try {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/product_buckets?select=*&order=display_order.asc,created_at.asc`,
@@ -87,16 +87,16 @@ export async function fetchBucketsFromSupabase(): Promise<Bucket[]> {
 
     if (!res.ok) {
       console.warn("Failed to fetch product_buckets from Supabase:", res.status, await res.text());
-      return [];
+      return null;
     }
 
     const rows = await res.json();
-    if (!Array.isArray(rows)) return [];
+    if (!Array.isArray(rows)) return null;
 
     return rows.map(mapSupabaseRowToBucket);
   } catch (err) {
     console.error("Network error fetching product_buckets from Supabase:", err);
-    return [];
+    return null;
   }
 }
 
@@ -122,8 +122,8 @@ export async function upsertBucketToSupabase(b: Bucket): Promise<{ ok: boolean; 
     }
 
     const savedRows = await res.json();
-    const savedBucket = savedRows && savedRows[0] ? mapSupabaseRowToBucket(savedRows[0]) : b;
-    return { ok: true, bucket: savedBucket };
+    const saved = requireRows(savedRows);
+    return saved.ok ? { ok: true, bucket: mapSupabaseRowToBucket(savedRows[0]) } : saved;
   } catch (err: any) {
     console.error("Network error upserting to Supabase product_buckets:", err);
     return { ok: false, error: err?.message || String(err) };
@@ -139,7 +139,7 @@ export async function deleteBucketFromSupabase(id: string): Promise<{ ok: boolea
       `${SUPABASE_URL}/rest/v1/product_buckets?id=eq.${encodeURIComponent(id)}`,
       {
         method: "DELETE",
-        headers: getHeaders(),
+        headers: getHeaders("return=representation"),
       }
     );
 
@@ -149,7 +149,7 @@ export async function deleteBucketFromSupabase(id: string): Promise<{ ok: boolea
       return { ok: false, error: errText };
     }
 
-    return { ok: true };
+    return requireRows(await res.json());
   } catch (err: any) {
     console.error("Network error deleting from Supabase product_buckets:", err);
     return { ok: false, error: err?.message || String(err) };
@@ -182,7 +182,7 @@ export async function reorderBucketsInSupabase(buckets: Bucket[]): Promise<{ ok:
       return { ok: false, error: errText };
     }
 
-    return { ok: true };
+    return requireRows(await res.json());
   } catch (err: any) {
     console.error("Network error reordering in Supabase product_buckets:", err);
     return { ok: false, error: err?.message || String(err) };

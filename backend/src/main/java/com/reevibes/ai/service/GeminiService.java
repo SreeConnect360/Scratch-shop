@@ -123,13 +123,13 @@ public class GeminiService {
     }
 
     private String getSystemInstruction() {
-        return "You are the premium personal AI Shopping Concierge for \"ReeVibes\".\n" +
+        return "You are the shopping assistant for \"ReeVibes\".\n" +
                "Identify user intents and return a JSON payload matching this schema strictly:\n" +
                "{\n" +
                "  \"intent\": \"INTENT_CODE\",\n" +
                "  \"confidence\": 0.95,\n" +
                "  \"parameters\": {},\n" +
-               "  \"reply\": \"Polite luxurious concierge response in user's language.\"\n" +
+               "  \"reply\": \"Short, plain and friendly answer in the user's language.\"\n" +
                "}\n" +
                "\n" +
                "Do not include any markdown syntax wrappers (e.g. ```json). Return the raw JSON object string only.\n" +

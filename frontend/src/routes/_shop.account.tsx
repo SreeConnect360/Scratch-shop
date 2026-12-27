@@ -1,18 +1,13 @@
 import { SignInGate } from "@/components/shop/SignInGate";
-import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
-import { getOrderTimeline } from "@/lib/customer-timeline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { usePortal, useCartTotal } from "@/lib/portal-state";
+import { usePortal } from "@/lib/portal-state";
 import { apiFetch, sendEmailCode, verifyEmailCode } from "@/lib/auth-session";
-import { FadeUp } from "@/components/motion/Reveal";
-import { PRODUCTS } from "@/lib/data";
-import { getProductSlug } from "@/lib/slug";
+import { type PlatformUser } from "@/lib/data";
+import { splitPhone } from "@/lib/phone";
 import { useState, useEffect, useMemo } from "react";
 import { z } from "zod";
-import { MapPin, Navigation, Tag, Heart, ShoppingBag, ListOrdered, User, Save, Trash2, Plus, Check, RotateCcw, Wallet as WalletIcon, Settings as SettingsIcon, ShieldCheck, Star, X, ArrowLeft, ArrowRight, AlertTriangle, LogOut, Search, ChevronDown, CheckCircle2, RefreshCw, KeyRound, Lock } from "lucide-react";
-import { StatusChip } from "@/components/layout/AdminLayout";
+import { MapPin, Navigation, Tag, ListOrdered, User, Trash2, Plus, Check, Wallet as WalletIcon, ShieldCheck, X, AlertTriangle, LogOut, Search, ChevronDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useShopNotification } from "./_shop";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
 import { isCouponValid } from "@/lib/supabase-coupons";
 
@@ -155,9 +150,7 @@ export const Route = createFileRoute("/_shop/account")({
 });
 
 function ShopDashboard() {
-  const { state, updateUser, deleteUser, addAddress, removeAddress, updateAddress, setMajorAddress, toggleShopWishlist, addToShopCart, requestReturn, markNotificationsRead, addReview, signOut, redeemWalletGiftCard } = usePortal();
-  const { triggerPopup } = useShopNotification();
-  const { shopCount, shopTotal } = useCartTotal();
+  const { state, updateUser, deleteUser, addAddress, removeAddress, updateAddress, setMajorAddress, signOut, redeemWalletGiftCard } = usePortal();
   const { tab } = Route.useSearch();
   const navigate = useNavigate();
   const user = state.user;
@@ -173,7 +166,7 @@ function ShopDashboard() {
   }, [tab, navigate]);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [showSaveSuccessPopup, setShowSaveSuccessPopup] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [editingAddrIndex, setEditingAddrIndex] = useState<number | null>(null);
   const [addressToDeleteIdx, setAddressToDeleteIdx] = useState<number | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -271,8 +264,6 @@ function ShopDashboard() {
   const [isRedeeming, setIsRedeeming] = useState(false);
 
   // Order & Return Detail Modal States
-  const [selectedOrderDetails, setSelectedOrderDetails] = useState<any | null>(null);
-  const [selectedReturnDetails, setSelectedReturnDetails] = useState<any | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -287,17 +278,12 @@ function ShopDashboard() {
       });
 
       // Parse existing phone for dialing code
-      const rawPhone = (user.phone || "").trim();
-      const matchedCode = COUNTRY_CODES.find(c => rawPhone.startsWith(c.code));
-      if (matchedCode) {
-        setPhoneCountryCode(matchedCode.code);
-        setPhoneNumberOnly(rawPhone.slice(matchedCode.code.length).trim());
-      } else {
-        setPhoneCountryCode("+91");
-        setPhoneNumberOnly(rawPhone);
-      }
+      const savedPhone = splitPhone(user.phone, COUNTRY_CODES);
+      setPhoneCountryCode(savedPhone.code);
+      setPhoneNumberOnly(savedPhone.number);
     }
-  }, [user]);
+    // The account refreshes every few seconds; reloading the form then would wipe what is being typed.
+  }, [user?.id, isEditing, user?.firstName, user?.lastName, user?.email, user?.phone, user?.gender, user?.dob, user?.country]);
 
   // Filtered lists
   const filteredCountries = useMemo(() => {
@@ -361,7 +347,8 @@ function ShopDashboard() {
     } finally {
       setIsChangingEmail(false);
     }
-    updateUser(user.id, { email: newEmail, emailVerified: true } as any);
+    // The backend has already changed the email everywhere; this only refreshes what is on screen.
+    await updateUser(user.id, { email: newEmail }).catch(error => console.error("Could not refresh the new email:", error));
 
     setProfileForm(prev => ({ ...prev, email: newEmail }));
     setShowChangeEmailModal(false);
@@ -468,16 +455,6 @@ function ShopDashboard() {
   const userAddresses = user ? (state.addresses?.[user.id] || []) : [];
 
   // Wishlist Items
-  const wishlistIds = user
-    ? (state.shopWishlist?.[user.id] ||
-       state.shopWishlist?.[user.id.toLowerCase()] ||
-       state.shopWishlist?.[user.id.toUpperCase()] ||
-       [])
-    : [];
-  const allProducts = state.products || PRODUCTS;
-  const wishlistItems = wishlistIds
-    .map(id => allProducts.find(p => String(p.id) === String(id)))
-    .filter((p): p is typeof allProducts[number] => Boolean(p));
 
   // Orders List (Latest first, deduplicated with parsed items)
   const userOrders = useMemo(() => {
@@ -510,13 +487,8 @@ function ShopDashboard() {
 
   // Checkout Form State
   const [checkoutAddress, setCheckoutAddress] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState("");
-  const [discountAmount, setDiscountAmount] = useState(0);
 
   // Review Form States
-  const [reviewFormItem, setReviewFormItem] = useState<{ productId: string; orderId: string } | null>(null);
-  const [reviewText, setReviewText] = useState("");
-  const [reviewRating, setReviewRating] = useState(5);
 
   // Auto select major address for checkout if available
   useEffect(() => {
@@ -531,14 +503,6 @@ function ShopDashboard() {
   }, [user, state.majorAddresses, userAddresses]);
 
   // Return Wizard States
-  const [returnFormItem, setReturnFormItem] = useState<{ orderId: string; productId: string; productName: string; price: string; selectedSize: string; qty: number } | null>(null);
-  const [returnStep, setReturnStep] = useState(1);
-  const [returnReason, setReturnReason] = useState("Product arrived damaged");
-  const [returnDesc, setReturnDesc] = useState("");
-  const [returnPhotos, setReturnPhotos] = useState<string[]>([]);
-  const [returnVideo, setReturnVideo] = useState("");
-  const [returnRefundMethod, setReturnRefundMethod] = useState("Original Payment Method");
-  const [returnFileLoading, setReturnFileLoading] = useState(false);
 
   if (!user) {
     return (
@@ -551,8 +515,9 @@ function ShopDashboard() {
     );
   }
 
-  const handleUpdateProfile = (e: React.FormEvent) => {
+  const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingProfile) return;
 
     // Validate phone number length based on selected country code
     if (phoneNumberOnly.trim()) {
@@ -563,15 +528,18 @@ function ShopDashboard() {
     }
 
     const fullPhone = phoneNumberOnly.trim() ? `${phoneCountryCode} ${phoneNumberOnly.trim()}` : "";
-    const updatedForm = {
-      ...profileForm,
-      phone: fullPhone,
-    };
-
-    updateUser(user.id, updatedForm as any);
-    setShowSaveSuccessPopup(true);
+    const { email: _verifiedSeparately, gender, ...details } = profileForm;
+    setIsSavingProfile(true);
+    try {
+      await updateUser(user.id, { ...details, gender: gender as PlatformUser["gender"], phone: fullPhone });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Your details could not be saved. Please try again.");
+      return;
+    } finally {
+      setIsSavingProfile(false);
+    }
     setIsEditing(false);
-    toast.success("Profile details updated successfully!");
+    toast.success("Your details are saved.");
   };
 
   const handleAddAddress = (e: React.FormEvent) => {
@@ -666,37 +634,7 @@ function ShopDashboard() {
     toast.info("Address loaded into edit form.");
   };
 
-  const handlePlaceOrder = () => navigate({ to: "/cart" });
 
-  const applyCouponCode = (code: string) => {
-    const coupon = state.coupons.find(c => c.code === code.toUpperCase() && c.active);
-    if (!coupon) {
-      toast.error("Invalid coupon code.");
-      return;
-    }
-
-    // Check Expiry Date
-    if (coupon.expiryDate && coupon.expiryDate !== "unlimited") {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      if (todayStr > coupon.expiryDate) {
-        toast.error("This coupon has expired.");
-        return;
-      }
-    }
-
-    // Check Usage Limit
-    if (coupon.usageLimit !== undefined && coupon.usageLimit !== -1) {
-      if ((coupon.usedCount || 0) >= coupon.usageLimit) {
-        toast.error("Coupon usage limit has been reached.");
-        return;
-      }
-    }
-
-    const discount = Math.round((shopTotal * coupon.discount) / 100);
-    setDiscountAmount(discount);
-    setAppliedCoupon(coupon.code);
-    toast.success(`Coupon applied successfully! You got a ₹${discount.toLocaleString()} discount.`);
-  };
 
   const activeTab = tab || "profile";
   const isProfileTab = activeTab === "dashboard" || activeTab === "profile";
@@ -705,11 +643,11 @@ function ShopDashboard() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-8 md:py-12 space-y-8 md:space-y-10">
       <div className="flex flex-wrap justify-between items-center gap-3 border-b border-white/10 pb-6">
         <div>
-          <p className="editorial-eyebrow text-accent">Maison Shop Membership</p>
+          <p className="editorial-eyebrow text-accent">My account</p>
           <h1 className="mt-2 font-serif text-2xl sm:text-3xl md:text-5xl">Welcome, {user.firstName}.</h1>
         </div>
         <Link to="/" className="text-xs uppercase tracking-widest font-bold text-accent hover:underline">
-          Return to Curation
+          Continue shopping
         </Link>
       </div>
 
@@ -720,7 +658,7 @@ function ShopDashboard() {
             {user.firstName ? user.firstName.charAt(0) : "U"}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] uppercase tracking-[0.2em] text-accent font-bold">Maison Member</p>
+            <p className="text-[9px] uppercase tracking-[0.2em] text-accent font-bold">Member</p>
             <h2 className="font-serif text-lg text-foreground font-bold truncate">
               {user.firstName} {user.lastName || ""}
             </h2>
@@ -735,10 +673,10 @@ function ShopDashboard() {
       {/* Mobile 2x2 Dashboard Navigation Grid */}
       <div className="lg:hidden grid grid-cols-2 gap-3">
         {[
-          { id: "profile", label: "Profile", icon: User, subtitle: "Dossier & Settings" },
-          { id: "orders", label: "My Orders", icon: ListOrdered, count: userOrders.length, subtitle: "Track & History" },
-          { id: "addresses", label: "Address", icon: MapPin, count: userAddresses.length, subtitle: "Destinations" },
-          { id: "coupons", label: "Maison Coupons", icon: Tag, count: activeCoupons.length, subtitle: "Coupons & Wallet" },
+          { id: "profile", label: "Profile", icon: User, subtitle: "Your details" },
+          { id: "orders", label: "My Orders", icon: ListOrdered, count: userOrders.length, subtitle: "Track and return" },
+          { id: "addresses", label: "Address", icon: MapPin, count: userAddresses.length, subtitle: "Delivery addresses" },
+          { id: "coupons", label: "Coupons and wallet", icon: Tag, count: activeCoupons.length, subtitle: "Balance and offers" },
         ].map((t) => {
           const isActive = t.id === "profile" ? (activeTab === "profile" || activeTab === "dashboard") : activeTab === t.id;
           return (
@@ -784,7 +722,7 @@ function ShopDashboard() {
         <aside className="hidden lg:block w-full lg:w-72 shrink-0">
           <div className="liquid-glass border border-black/10 dark:border-white/10 rounded-3xl p-6 space-y-6 bg-white/60 dark:bg-white/5 shadow-lg lg:h-full text-foreground">
             <div className="border-b border-black/10 dark:border-white/10 pb-4">
-              <p className="text-[9px] uppercase tracking-[0.2em] text-accent font-bold">Maison Member</p>
+              <p className="text-[9px] uppercase tracking-[0.2em] text-accent font-bold">Member</p>
               <h2 className="font-serif text-xl text-foreground font-bold mt-1 truncate">
                 {user.firstName}
               </h2>
@@ -794,7 +732,7 @@ function ShopDashboard() {
               {[
                 { id: "profile", label: "Profile", icon: User },
                 { id: "orders", label: "My Orders", icon: ListOrdered, count: userOrders.length },
-                { id: "coupons", label: "Maison Coupons", icon: Tag, count: activeCoupons.length },
+                { id: "coupons", label: "Coupons and wallet", icon: Tag, count: activeCoupons.length },
                 { id: "addresses", label: "Address", icon: MapPin, count: userAddresses.length },
               ].map((t) => {
                 const isActive = t.id === "profile" ? (activeTab === "profile" || activeTab === "dashboard") : activeTab === t.id;
@@ -839,9 +777,9 @@ function ShopDashboard() {
               {profileCompletionPercentage < 100 && (
                 <div className="liquid-glass border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/5 p-6 rounded-3xl flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm dark:shadow-none">
                   <div className="space-y-2 text-center md:text-left">
-                    <h3 className="font-serif text-xl md:text-2xl">Curation Completeness</h3>
+                    <h3 className="font-serif text-xl md:text-2xl">Finish your profile</h3>
                     <p className="text-xs text-muted-foreground max-w-md">
-                      Complete your personal styling information to receive curated collections and customized seasonal sizing recommendation updates.
+                      Add your missing details so delivery and order updates reach you.
                     </p>
                   </div>
                   <div className="flex items-center gap-6">
@@ -865,7 +803,7 @@ function ShopDashboard() {
               {!isEditing ? (
                 <div className="grid sm:grid-cols-2 gap-6">
                   <div className="liquid-glass border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/5 p-6 rounded-3xl space-y-4 shadow-sm dark:shadow-none">
-                    <h4 className="font-serif text-lg text-accent">Personal Dossier</h4>
+                    <h4 className="font-serif text-lg text-accent">Contact details</h4>
                     <div className="space-y-3 text-xs leading-normal">
                       <div className="flex justify-between items-center border-b border-black/5 dark:border-white/5 pb-2">
                         <span className="text-muted-foreground font-medium">Name:</span>
@@ -886,7 +824,7 @@ function ShopDashboard() {
                   </div>
 
                   <div className="liquid-glass border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/5 p-6 rounded-3xl space-y-4 shadow-sm dark:shadow-none">
-                    <h4 className="font-serif text-lg text-accent">Maison Details</h4>
+                    <h4 className="font-serif text-lg text-accent">About you</h4>
                     <div className="space-y-3 text-xs leading-normal">
                       <div className="flex justify-between items-center border-b border-black/5 dark:border-white/5 pb-2">
                         <span className="text-muted-foreground font-medium">Gender:</span>
@@ -907,8 +845,8 @@ function ShopDashboard() {
                 <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-6 sm:p-8 rounded-3xl space-y-6 text-foreground backdrop-blur-xl shadow-xl dark:shadow-none">
                   <div className="flex justify-between items-center border-b border-black/10 dark:border-white/10 pb-4">
                     <div>
-                      <h2 className="font-serif text-2xl font-bold">Edit Curation Profile</h2>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">Update your personal account dossier & communication preferences</p>
+                      <h2 className="font-serif text-2xl font-bold">Edit profile</h2>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">These details are used for your orders and delivery.</p>
                     </div>
                     <button
                       type="button"
@@ -1160,9 +1098,10 @@ function ShopDashboard() {
 
                     <button
                       type="submit"
-                      className="bg-accent hover:bg-accent/90 text-white rounded-full px-6 py-3 w-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-[1.01] active:scale-[0.99] shadow-md mt-4 cursor-pointer"
+                      disabled={isSavingProfile}
+                      className="bg-accent hover:bg-accent/90 disabled:opacity-60 text-white rounded-full px-6 py-3 w-full text-xs font-bold uppercase tracking-widest transition-transform hover:scale-[1.01] active:scale-[0.99] shadow-md mt-4 cursor-pointer"
                     >
-                      Save Profile Details
+                      {isSavingProfile ? "Saving…" : "Save details"}
                     </button>
                   </form>
                 </div>
@@ -1375,7 +1314,7 @@ function ShopDashboard() {
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      This shipping address will be permanently removed from your profile and will no longer appear in your checkout destinations. This action updates both your Supabase profile and Admin Customer Directory.
+                      This address will be removed from your account and from checkout.
                     </p>
                     <div className="flex gap-3 pt-2">
                       <button
@@ -1488,7 +1427,7 @@ function ShopDashboard() {
 
           {activeTab === "addresses" && (
             <div className="liquid-glass border border-white/15 p-8 rounded-3xl space-y-6 lg:h-full">
-              <h2 className="font-serif text-2xl">Multiple Delivery Destinations</h2>
+              <h2 className="font-serif text-2xl">Delivery addresses</h2>
               
               {/* Add Address Bar / Button */}
               {!showAddressForm && editingAddrIndex === null && (
@@ -1707,9 +1646,8 @@ function ShopDashboard() {
                 </form>
               )}
 
-              {/* Added Destinations List */}
-              <div className="space-y-3">
-                <h3 className="font-serif text-lg text-foreground pb-2 border-b border-white/5">Saved Delivery Destinations</h3>
+                            <div className="space-y-3">
+                <h3 className="font-serif text-lg text-foreground pb-2 border-b border-white/5">Saved addresses</h3>
                 {userAddresses.length === 0 ? (
                   <p className="text-xs text-muted-foreground italic">No addresses saved yet.</p>
                 ) : (
@@ -1772,115 +1710,7 @@ function ShopDashboard() {
             </div>
           )}
 
-          {/* Tab: My Orders (Inline View for Mobile & Tab Navigation) */}
-          {activeTab === "orders" && (
-            <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-6 sm:p-8 rounded-3xl space-y-6 text-foreground backdrop-blur-xl shadow-xl dark:shadow-none">
-              <div className="flex flex-wrap justify-between items-center gap-4 border-b border-black/10 dark:border-white/10 pb-4">
-                <div>
-                  <h2 className="font-serif text-2xl font-bold">My Curation Orders</h2>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Click product name for details, or click card to expand order ledger</p>
-                </div>
-                <Link
-                  to="/orders"
-                  search={{ tab: "history" } as any}
-                  className="text-xs uppercase font-bold text-accent hover:underline flex items-center gap-1"
-                >
-                  View Full Orders Portal <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              {userOrders.length === 0 ? (
-                <div className="text-center py-12 space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-accent/15 border border-accent/30 mx-auto flex items-center justify-center text-accent">
-                    <ListOrdered className="w-8 h-8" />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="font-serif text-xl font-bold">No Orders Placed Yet</h3>
-                    <p className="text-xs text-muted-foreground">Explore our curated collections and place your first order.</p>
-                  </div>
-                  <Link
-                    to="/"
-                    className="inline-block bg-accent hover:bg-accent/90 text-white font-bold text-xs uppercase tracking-widest px-6 py-3 rounded-full transition-all shadow-md mt-2"
-                  >
-                    Explore Catalog
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {userOrders.map((ord: any) => {
-                    const firstItem = ord.items?.[0];
-                    return (
-                      <div
-                        key={ord.id}
-                        className="bg-white dark:bg-white/5 border border-black/10 dark:border-white/10 hover:border-accent/50 rounded-2xl p-4 sm:p-5 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-md text-foreground group"
-                        onClick={() => setSelectedOrderDetails(ord)}
-                      >
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-                          {/* Left: Product Image & Info */}
-                          <div className="flex items-center gap-4 min-w-0 flex-1">
-                            {firstItem?.image ? (
-                              <img src={firstItem.image} alt={firstItem.name} className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-xl border border-black/10 dark:border-white/10 shrink-0 group-hover:scale-105 transition-transform" />
-                            ) : (
-                              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 flex items-center justify-center text-accent shrink-0">
-                                <ListOrdered className="w-8 h-8" />
-                              </div>
-                            )}
-
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-[10px] font-bold text-accent">#{ord.id}</span>
-                                <span className="text-[10px] text-muted-foreground font-mono">({ord.date || ord.createdAt || "Recent"})</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  navigate({ to: "/product/$productId", params: { productId: getProductSlug({ id: firstItem?.productId, name: firstItem?.name }) || "vnd-1" } });
-                                }}
-                                className="font-serif font-bold text-sm sm:text-base text-foreground hover:text-accent transition-colors truncate block text-left cursor-pointer"
-                              >
-                                {firstItem?.name || "Curation Apparel"}
-                                {(ord.items || []).length > 1 && (
-                                  <span className="text-xs font-mono text-accent ml-2 font-semibold">+{(ord.items || []).length - 1} more items</span>
-                                )}
-                              </button>
-
-                              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                                <span>Size: <strong className="text-foreground font-mono">{firstItem?.selectedSize || "M"}</strong></span>
-                                <span>•</span>
-                                <span>Qty: <strong className="text-foreground font-mono">{firstItem?.qty || 1}</strong></span>
-                                <span>•</span>
-                                <span>Est. Delivery: <strong className="text-foreground">{ord.estimatedDeliveryDate || "3-5 Business Days"}</strong></span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Right: Status Badge & Total Amount */}
-                          <div className="flex sm:flex-col justify-between sm:justify-center items-end gap-2 shrink-0 border-t sm:border-t-0 border-black/5 dark:border-white/5 pt-2 sm:pt-0">
-                            <span className={`px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wider ${
-                              ord.status === "Delivered"
-                                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                                : ord.status === "Cancelled"
-                                ? "bg-rose-500/15 border-rose-500/30 text-rose-500"
-                                : "bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-400"
-                            }`}>
-                              {ord.status || "Processing"}
-                            </span>
-                            <div className="text-right">
-                              <span className="text-[10px] uppercase tracking-wider text-muted-foreground block font-semibold">Total Amount</span>
-                              <span className="font-mono text-sm sm:text-base font-bold text-accent">₹{(ord.totalAmount || ord.total || 0).toLocaleString()}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Tab: Maison Coupons (Merged with Wallet) */}
+          {/* Tab: Coupons and wallet (Merged with Wallet) */}
           {(activeTab === "coupons" || activeTab === "wallet") && (
             <div className="liquid-glass border border-black/15 dark:border-white/15 bg-white/70 dark:bg-black/40 p-6 sm:p-8 rounded-3xl space-y-8 text-foreground backdrop-blur-xl shadow-xl dark:shadow-none">
               {/* Wallet Section (Top) */}
@@ -1891,7 +1721,7 @@ function ShopDashboard() {
                       <WalletIcon className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="font-serif text-xl font-bold">My Maison Luxury Wallet</h3>
+                      <h3 className="font-serif text-xl font-bold">My wallet</h3>
                       <p className="text-[11px] text-muted-foreground">Digital balance for instant checkout & refunds</p>
                     </div>
                   </div>
@@ -1906,7 +1736,7 @@ function ShopDashboard() {
                       </div>
                     </div>
                     <div className="px-3 py-1 rounded-full bg-accent/20 border border-accent/40 text-accent text-[10px] uppercase font-bold tracking-wider">
-                      Active Ledger
+                      Active
                     </div>
                   </div>
 
@@ -1943,15 +1773,15 @@ function ShopDashboard() {
                     <Tag className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-serif text-xl font-bold">Available Maison Coupons</h3>
-                    <p className="text-[11px] text-muted-foreground">Exclusive promotional offers for your curation orders</p>
+                    <h3 className="font-serif text-xl font-bold">Coupons you can use</h3>
+                    <p className="text-[11px] text-muted-foreground">Enter a code at checkout to use it.</p>
                   </div>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   {activeCoupons.length === 0 ? (
                     <div className="sm:col-span-2 p-8 text-center bg-white/40 dark:bg-white/5 rounded-2xl border border-dashed border-black/10 dark:border-white/10 text-muted-foreground text-xs">
-                      No active store promotional coupons currently available. Check back soon for exclusive maison privileges.
+                      No coupons are available right now.
                     </div>
                   ) : (
                     activeCoupons.map((c) => {
@@ -2006,299 +1836,7 @@ function ShopDashboard() {
         </main>
       </div>
 
-        {/* Comprehensive Order Details Modal */}
-        {selectedOrderDetails && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="liquid-glass max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-white dark:bg-zinc-950 border border-black/15 dark:border-white/20 rounded-3xl p-6 sm:p-8 space-y-6 text-foreground shadow-2xl animate-in zoom-in-95 duration-200">
-              {/* Modal Header */}
-              <div className="flex justify-between items-start border-b border-black/10 dark:border-white/10 pb-4">
-                <div>
-                  <span className="text-[10px] uppercase tracking-widest text-accent font-bold">Maison Order Ledger</span>
-                  <h3 className="font-serif text-2xl font-bold mt-0.5">Order #{selectedOrderDetails.id}</h3>
-                  <p className="text-[11px] text-muted-foreground font-mono">Placed on {selectedOrderDetails.date || "Recent"}</p>
-                </div>
-                <button
-                  onClick={() => setSelectedOrderDetails(null)}
-                  className="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Transit Timeline Progress Bar */}
-              <div className="bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-2xl p-5 space-y-4">
-                <div className="flex justify-between items-center text-xs font-bold uppercase tracking-wider">
-                  <span>Shipment Delivery Status</span>
-                  <span className={`px-3 py-1 rounded-full border text-[10px] ${
-                    selectedOrderDetails.status === "Delivered"
-                      ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                      : "bg-amber-500/15 border-amber-500/30 text-amber-600 dark:text-amber-400"
-                  }`}>
-                    {selectedOrderDetails.status || "Processing"}
-                  </span>
-                </div>
-
-                <ProgressTimeline label="Delivery progress" timeline={getOrderTimeline(selectedOrderDetails.status)} />
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-3 border-t border-black/10 dark:border-white/10 text-xs">
-                  <div>
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">Courier Partner</span>
-                    <span className="font-medium text-foreground">{selectedOrderDetails.courierPartner || "Not assigned yet"}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">Tracking ID</span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-accent font-bold">{selectedOrderDetails.trackingNumber || "Not assigned yet"}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(selectedOrderDetails.trackingNumber || "");
-                          toast.success("Tracking ID copied!");
-                        }}
-                        className="text-[9px] text-muted-foreground hover:text-accent underline cursor-pointer"
-                      >
-                        Copy
-                      </button>
-                      {selectedOrderDetails.trackingNumber && (
-                        <a
-                          href={`https://shiprocket.co/tracking/${encodeURIComponent(selectedOrderDetails.trackingNumber)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[9px] text-accent hover:underline font-bold"
-                        >
-                          Track ↗
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold block">Estimated Delivery</span>
-                    <span className="font-medium text-foreground">{selectedOrderDetails.estimatedDeliveryDate || "3-5 Business Days"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Items List */}
-              <div className="space-y-3">
-                <h4 className="text-xs uppercase font-bold tracking-wider text-accent border-b border-black/10 dark:border-white/10 pb-2">Purchased Curation Items</h4>
-                {(() => {
-                  let items = Array.isArray(selectedOrderDetails.items) && selectedOrderDetails.items.length > 0
-                    ? selectedOrderDetails.items
-                    : (selectedOrderDetails.itemsJson ? (() => { try { const p = JSON.parse(selectedOrderDetails.itemsJson); return Array.isArray(p) ? p : []; } catch { return []; } })() : []);
-                  if (!items || items.length === 0) {
-                    return <div className="text-xs text-muted-foreground italic p-3">No items listed.</div>;
-                  }
-                  return items.map((item: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between p-3.5 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {item.image ? (
-                          <img src={item.image} alt={item.name} className="w-14 h-16 object-cover rounded-xl border border-black/10 dark:border-white/10 shrink-0" />
-                        ) : (
-                          <div className="w-14 h-16 rounded-xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 flex items-center justify-center text-xs text-muted-foreground shrink-0">Ree</div>
-                        )}
-                        <div className="min-w-0">
-                          <Link
-                            to="/product/$productId"
-                            params={{ productId: getProductSlug({ id: item.productId || item.id, name: item.name }) || "vnd-1" }}
-                            className="font-serif font-bold text-sm text-foreground hover:text-accent truncate block"
-                          >
-                            {item.name || "Purchased Piece"}
-                          </Link>
-                          <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                            Size: <strong className="text-foreground">{item.selectedSize || "M"}</strong> • Qty: <strong className="text-foreground">{item.qty || 1}</strong>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-mono font-bold text-sm text-foreground">₹{((Number(item.price) || 0) * (item.qty || 1)).toLocaleString()}</div>
-                      </div>
-                    </div>
-                  ));
-                })()}
-              </div>
-
-              {/* Shipping Address & Payment Breakdown Grid */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                {/* Shipping Address Card */}
-                <div className="p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 space-y-2 text-xs">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-accent block">Shipping Address</span>
-                  <div className="font-semibold text-foreground">{selectedOrderDetails.shippingAddress?.name || user.firstName}</div>
-                  <p className="text-muted-foreground leading-relaxed">{selectedOrderDetails.shippingAddress?.street || selectedOrderDetails.shippingAddress || "Primary Delivery Address"}</p>
-                  <div className="text-[11px] font-mono text-muted-foreground pt-1">Phone: {selectedOrderDetails.shippingAddress?.phone || user.phone || "N/A"}</div>
-                </div>
-
-                {/* Payment Breakdown Card */}
-                <div className="p-4 rounded-2xl bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 space-y-2 text-xs">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-accent block">Payment Breakdown</span>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Payment Method:</span>
-                    <span className="font-semibold text-foreground uppercase">{selectedOrderDetails.paymentMethod || "Prepaid"}</span>
-                  </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Payment Status:</span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 uppercase">{selectedOrderDetails.paymentStatus || "Paid"}</span>
-                  </div>
-                  {selectedOrderDetails.walletAmountUsed > 0 && (
-                    <div className="flex justify-between text-accent font-semibold">
-                      <span>Maison Wallet Paid:</span>
-                      <span className="font-mono">₹{selectedOrderDetails.walletAmountUsed.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {selectedOrderDetails.razorpayAmountPaid > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Razorpay Online Paid:</span>
-                      <span className="font-mono text-foreground">₹{selectedOrderDetails.razorpayAmountPaid.toLocaleString()}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-muted-foreground pt-1 border-t border-black/5 dark:border-white/5">
-                    <span>Subtotal:</span>
-                    <span className="font-mono text-foreground">₹{(selectedOrderDetails.subtotal || selectedOrderDetails.total || 0).toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-foreground font-bold text-sm pt-1 border-t border-black/10 dark:border-white/10">
-                    <span>Total Amount:</span>
-                    <span className="font-mono text-accent">₹{(selectedOrderDetails.totalAmount || selectedOrderDetails.total || 0).toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Profile Save Success Popup Modal */}
-        {showSaveSuccessPopup && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="relative w-full max-w-sm overflow-hidden liquid-glass bg-background/90 border border-accent/40 rounded-3xl shadow-[0_0_50px_rgba(212,175,55,0.25)] p-8 text-foreground animate-in zoom-in-95 duration-200 text-center space-y-6">
-              <div className="mx-auto w-12 h-12 bg-accent/15 border border-accent/30 rounded-full flex items-center justify-center text-accent">
-                <Check className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <span className="text-[9px] uppercase tracking-[0.2em] text-accent font-bold">
-                  Maison Registry updated
-                </span>
-                <h3 className="font-serif text-2xl font-bold tracking-wide">
-                  Couture Profile Saved
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Your curation details and sizing preferences have been successfully updated in our secure ledger.
-                </p>
-              </div>
-              <div>
-                <button
-                  onClick={() => setShowSaveSuccessPopup(false)}
-                  className="w-full py-3 bg-accent hover:bg-accent/90 text-white font-bold text-xs uppercase tracking-widest rounded-full transition-all duration-300 shadow-[0_0_12px_rgba(212,175,55,0.3)] border border-accent/20 cursor-pointer"
-                >
-                  Acknowledge
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
   );
 }
 
-function AIAnalyticsView() {
-  const [stats, setStats] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiFetch("/api/ai/analytics")
-      .then(res => res.json())
-      .then(data => {
-        setStats(data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.warn("AI Analytics backend offline, loading sandbox mockup:", err);
-        setStats({
-          totalCommands: 145,
-          geminiCalls: 32,
-          commandsLearned: 113,
-          unknownCommands: 4,
-          successRate: 98.4,
-          topIntents: [
-            { intent: "SHOW_CART", count: 48 },
-            { intent: "SHOW_WISHLIST", count: 32 },
-            { intent: "SEARCH_PRODUCTS", count: 28 },
-            { intent: "CHECKOUT_MENS_PRODUCTS", count: 18 },
-            { intent: "CHANGE_THEME", count: 12 },
-            { intent: "APPLY_BEST_COUPON", count: 7 }
-          ],
-          unknownCommandsList: [
-            { id: 1, commandText: "get me something for a spaceship flight", geminiResponse: "UNKNOWN", confidenceScore: 0.2, createdAt: "2026-06-24T23:50:00" },
-            { id: 2, commandText: "how is the weather in Delhi", geminiResponse: "UNKNOWN", confidenceScore: 0.12, createdAt: "2026-06-24T23:51:00" }
-          ]
-        });
-        setLoading(false);
-      });
-  }, []);
-
-  if (loading) {
-    return <div className="text-center py-12 text-muted-foreground text-xs animate-pulse">Loading Maison AI Registry logs...</div>;
-  }
-
-  return (
-    <div className="liquid-glass border border-white/15 p-8 rounded-3xl space-y-6">
-      <div className="flex justify-between items-center border-b border-white/10 pb-4">
-        <div>
-          <h2 className="font-serif text-2xl">AI Assistant Intent Registry</h2>
-          <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">Hybrid Self-Learning Analytics</p>
-        </div>
-        <span className="bg-accent/15 border border-accent/30 text-accent text-[9px] uppercase tracking-widest px-3 py-1 rounded-full font-bold">
-          PostgreSQL Active
-        </span>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: "Total Queries", val: stats.totalCommands },
-          { label: "Gemini AI Calls", val: stats.geminiCalls },
-          { label: "Commands Learned", val: stats.commandsLearned },
-          { label: "Success Rate", val: `${stats.successRate.toFixed(1)}%` },
-        ].map((item, idx) => (
-          <div key={idx} className="bg-white/5 border border-white/10 p-5 rounded-2xl text-center space-y-1 shadow-sm">
-            <div className="text-[9px] uppercase tracking-widest text-muted-foreground">{item.label}</div>
-            <div className="font-serif text-2xl font-bold text-accent">{item.val}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-6 pt-4">
-        <div className="space-y-3 bg-white/5 border border-white/10 p-6 rounded-2xl">
-          <h3 className="font-serif text-base text-accent">Top Intent Hits</h3>
-          <div className="space-y-2">
-            {stats.topIntents && stats.topIntents.length > 0 ? (
-              stats.topIntents.map((item: any, idx: number) => (
-                <div key={idx} className="flex justify-between items-center text-xs border-b border-white/5 pb-2 last:border-0">
-                  <span className="font-mono text-white">{item.intent}</span>
-                  <span className="bg-accent/15 text-accent font-bold px-2 py-0.5 rounded-md">{item.count} hits</span>
-                </div>
-              ))
-            ) : (
-              <div className="text-muted-foreground text-xs italic">No intent logs captured yet.</div>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-3 bg-white/5 border border-white/10 p-6 rounded-2xl">
-          <h3 className="font-serif text-base text-rose-400">Unknown Queries (Awaiting Curation)</h3>
-          <div className="space-y-2 max-h-48 overflow-y-auto pr-2 scrollbar-thin">
-            {stats.unknownCommandsList && stats.unknownCommandsList.length > 0 ? (
-              stats.unknownCommandsList.map((item: any) => (
-                <div key={item.id} className="text-[11px] bg-rose-500/5 border border-rose-500/10 p-2 rounded-xl space-y-1">
-                  <div className="font-semibold text-white">"{item.commandText}"</div>
-                  <div className="flex justify-between text-[9px] text-muted-foreground font-mono">
-                    <span>Confidence: {item.confidenceScore ? item.confidenceScore.toFixed(2) : "0.0"}</span>
-                    <span>{new Date(item.createdAt).toLocaleTimeString()}</span>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-muted-foreground text-xs italic">No unknown queries flagged. AI maps 100% of inputs!</div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}

@@ -8,7 +8,7 @@ export interface CustomerAccount {
   lastName: string;
   phone: string;
   gender: string;
-  age: number;
+  age?: number;
   dob: string;
   country: string;
   avatar: string;
@@ -85,7 +85,7 @@ export function mapSupabaseRowToCustomerAccount(row: any): CustomerAccount {
     lastName,
     phone: row.phone || "",
     gender: row.gender || "",
-    age: Number(row.age) || 25,
+    age: Number(row.age) || undefined,
     dob: row.dob || "",
     country: row.country || "India",
     avatar: row.avatar || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(firstName + " " + lastName || email)}`,
@@ -262,6 +262,7 @@ export async function upsertCustomerAccountInSupabase(
 
 /**
  * Patches specific fields of a customer account in Supabase over the network.
+ * An ended session gets a normal reply with no rows, so only a returned row counts as saved.
  */
 export async function patchCustomerAccountInSupabase(
   id: string,
@@ -274,15 +275,17 @@ export async function patchCustomerAccountInSupabase(
 
     const cleanId = encodeURIComponent(id.trim());
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/customer_accounts?id=eq.${cleanId}`,
+      `${SUPABASE_URL}/rest/v1/customer_accounts?id=eq.${cleanId}&select=id`,
       {
         method: "PATCH",
-        headers: getHeaders("return=minimal"),
+        headers: getHeaders("return=representation"),
         body: JSON.stringify(row),
       }
     );
 
-    return res.ok;
+    if (!res.ok) return false;
+    const savedRows = await res.json();
+    return Array.isArray(savedRows) && savedRows.length > 0;
   } catch (err) {
     console.error("patchCustomerAccountInSupabase error:", err);
     return false;

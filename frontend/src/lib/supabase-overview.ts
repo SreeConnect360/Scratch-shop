@@ -1,11 +1,6 @@
 import { getOrderStage } from "@/components/admin/fulfillment/fulfillment-view";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
-import { supabaseSessionHeader } from "./auth-session";
-/**
- * Supabase Overview Metrics & Real-time Analytics Service
- * Provides live aggregation, Supabase persistence, and timeframe filtering
- * for the ReeVibes Admin Shop Overview Dashboard.
- */
+
+/** Adds up orders, returns and customers for the figures on the admin Overview page. */
 
 
 export type TimeframeFilter = "today" | "7days" | "30days" | "all_time";
@@ -239,99 +234,4 @@ export function computeOverviewMetrics(
     topProducts,
     lastCalculatedAt: new Date().toISOString()
   };
-}
-
-/**
- * Persists calculated metrics snapshot into public.shop_overview_metrics in Supabase
- */
-export async function saveOverviewMetricsToSupabase(metrics: OverviewMetrics): Promise<boolean> {
-  try {
-    const payload = {
-      id: metrics.id,
-      timeframe: metrics.timeframe,
-      new_users_count: metrics.newUsersCount,
-      total_orders_count: metrics.totalOrdersCount,
-      turnover_amount: metrics.turnoverAmount,
-      net_revenue_amount: metrics.netRevenueAmount,
-      delivered_orders_count: metrics.deliveredOrdersCount,
-      in_shipping_count: metrics.inShippingCount,
-      pending_approval_count: metrics.pendingApprovalCount,
-      declined_orders_count: metrics.declinedOrdersCount,
-      total_returns_count: metrics.totalReturnsCount,
-      pending_refund_amount: metrics.pendingRefundAmount,
-      pending_refund_count: metrics.pendingRefundCount,
-      settled_refund_amount: metrics.settledRefundAmount,
-      razorpay_payments_amount: metrics.razorpayPaymentsAmount,
-      wallet_payments_amount: metrics.walletPaymentsAmount,
-      cod_payments_amount: metrics.codPaymentsAmount,
-      top_products_json: metrics.topProducts,
-      metrics_json: {
-        lastCalculated: metrics.lastCalculatedAt
-      },
-      last_calculated_at: metrics.lastCalculatedAt
-    };
-
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/shop_overview_metrics`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-        ...supabaseSessionHeader(),
-        "Prefer": "resolution=merge-duplicates"
-      },
-      body: JSON.stringify(payload)
-    });
-
-    return res.ok;
-  } catch (err) {
-    console.warn("Failed to persist overview metrics to Supabase:", err);
-    return false;
-  }
-}
-
-/**
- * Fetches cached overview metrics snapshot from public.shop_overview_metrics
- */
-export async function fetchOverviewMetricsFromSupabase(timeframe: TimeframeFilter): Promise<OverviewMetrics | null> {
-  try {
-    const targetId = `metric_${timeframe}`;
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/shop_overview_metrics?id=eq.${targetId}&select=*`, {
-      headers: {
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-        ...supabaseSessionHeader(),
-      }
-    });
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!Array.isArray(data) || data.length === 0) return null;
-
-    const row = data[0];
-    return {
-      id: row.id,
-      timeframe: row.timeframe,
-      newUsersCount: Number(row.new_users_count) || 0,
-      totalOrdersCount: Number(row.total_orders_count) || 0,
-      turnoverAmount: Number(row.turnover_amount) || 0,
-      netRevenueAmount: Number(row.net_revenue_amount) || 0,
-      deliveredOrdersCount: Number(row.delivered_orders_count) || 0,
-      inShippingCount: Number(row.in_shipping_count) || 0,
-      pendingApprovalCount: Number(row.pending_approval_count) || 0,
-      declinedOrdersCount: Number(row.declined_orders_count) || 0,
-      totalReturnsCount: Number(row.total_returns_count) || 0,
-      pendingRefundAmount: Number(row.pending_refund_amount) || 0,
-      pendingRefundCount: Number(row.pending_refund_count) || 0,
-      settledRefundAmount: Number(row.settled_refund_amount) || 0,
-      razorpayPaymentsAmount: Number(row.razorpay_payments_amount) || 0,
-      walletPaymentsAmount: Number(row.wallet_payments_amount) || 0,
-      codPaymentsAmount: Number(row.cod_payments_amount) || 0,
-      topProducts: Array.isArray(row.top_products_json) ? row.top_products_json : [],
-      lastCalculatedAt: row.last_calculated_at || new Date().toISOString()
-    };
-  } catch (err) {
-    console.warn("Failed to fetch overview metrics from Supabase:", err);
-    return null;
-  }
 }

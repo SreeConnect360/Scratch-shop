@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useInBrowser } from "@/hooks/use-in-browser";
 
 type Props = LinkProps & {
   icon: LucideIcon;
@@ -10,12 +10,10 @@ type Props = LinkProps & {
 };
 
 const MAX_COUNT = 99;
-const subscribeToNothing = () => () => {};
-
 /** Header shortcut with an optional count that pops when it changes. */
 export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, ...link }: Props) {
   // Counts live in the browser, so the server page and the first client render both show none.
-  const isHydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const isHydrated = useInBrowser();
   const count = isHydrated ? savedCount : 0;
 
   return (

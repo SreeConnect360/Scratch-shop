@@ -311,6 +311,7 @@ public class ShopPortalController {
         }
 
         PlatformUser saved = userRepository.save(user);
+        accountService.copyProfileToStorefront(saved.getId(), body);
         syncService.bumpVersion();
         return ResponseEntity.ok(saved);
     }
