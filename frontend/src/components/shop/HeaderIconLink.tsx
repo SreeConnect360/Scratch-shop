@@ -2,16 +2,19 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { useInBrowser } from "@/hooks/use-in-browser";
+import { cn } from "@/lib/utils";
 
 type Props = LinkProps & {
   icon: LucideIcon;
   label: string;
   count?: number;
+  /** Phones show only the few shortcuts that ask for it. */
+  isOnPhone?: boolean;
 };
 
 const MAX_COUNT = 99;
 /** Header shortcut with an optional count that pops when it changes. */
-export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, ...link }: Props) {
+export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, isOnPhone = false, ...link }: Props) {
   // Counts live in the browser, so the server page and the first client render both show none.
   const isHydrated = useInBrowser();
   const count = isHydrated ? savedCount : 0;
@@ -20,7 +23,10 @@ export function HeaderIconLink({ icon: Icon, label, count: savedCount = 0, ...li
     <Link
       {...link}
       aria-label={count > 0 ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
-      className="relative hidden h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-[color,transform] duration-300 hover:scale-110 hover:text-ink active:scale-95 md:flex"
+      className={cn(
+        "relative h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-[color,transform] duration-300 hover:scale-110 hover:text-ink active:scale-95 md:flex",
+        isOnPhone ? "flex" : "hidden",
+      )}
     >
       <Icon size={18} strokeWidth={1.8} />
       <AnimatePresence>

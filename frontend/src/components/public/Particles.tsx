@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { prefersReducedMotion } from "@/lib/utils";
+import { isDesktopPointer, prefersReducedMotion } from "@/lib/utils";
 
 interface Dot {
   x: number;
@@ -24,7 +24,8 @@ export default function Particles({ count = 38 }: { count?: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    // Phones have no pointer to play with, and the dots only cover the products.
+    if (prefersReducedMotion() || !isDesktopPointer()) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");

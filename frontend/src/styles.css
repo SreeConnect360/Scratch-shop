@@ -589,17 +589,6 @@ body, button, input, select, textarea, span, p, a, h1, h2, h3, h4, h5, h6, div, 
   font-size: 0.625rem !important; /* Up to 10px */
 }
 
-/* 3. Product Media Reduction only inside the shopping portal */
-.shop-portal-layout .product-card-image-wrap {
-  aspect-ratio: 4 / 5 !important;
-  max-height: 260px !important;
-  overflow: hidden;
-}
-
-.shop-portal-layout .product-grid-compact {
-  gap: 1.25rem !important;
-}
-
 /* 4. Adaptive Light Theme Borders Overrides only inside the shopping portal */
 .light.shop-portal-layout .border-white\/10,
 .light.shop-portal-layout .border-white\/15,
@@ -972,13 +961,6 @@ html:not(.dark) .fill-gold {
   box-shadow: 0 -6px 24px -10px rgba(27, 23, 18, 0.12);
 }
 
-/* Tablet: 3-across product rhythm feels more editorial than 2 */
-@media (min-width: 640px) and (max-width: 1023px) {
-  .shop-portal-layout .product-grid-compact {
-    gap: 1rem !important;
-  }
-}
-
 /* Mobile polish — tighter, professional arrangement */
 @media (max-width: 767px) {
   /* Product grids breathe less on small screens */
@@ -990,9 +972,8 @@ html:not(.dark) .fill-gold {
   .shop-portal-layout .grid-cols-2 > a > .glass.rounded-3xl {
     border-radius: 1.125rem;
   }
-  /* Clear the floating bottom dock */
   .shop-portal-layout main {
-    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    padding-bottom: 1.5rem;
   }
   /* Section shells hug the viewport a touch closer */
   .section-shell {
@@ -1162,4 +1143,48 @@ html:not(.dark) .shop-portal-layout .text-accent {
   to {
     transform: scale(1);
   }
+}
+
+/* ---------- Page scale: one step smaller, so more fits on the screen ---------- */
+html {
+  font-size: 93.75%;
+}
+@media (min-width: 1600px) {
+  html {
+    font-size: 100%;
+  }
+}
+@media (max-width: 767px) {
+  html {
+    font-size: 90.625%;
+  }
+  /* iPhones zoom the whole page into any field with smaller text. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ---------- Homepage scenes ---------- */
+.shop-portal-layout {
+  --header-height: 4rem;
+  --dock-height: calc(62px + env(safe-area-inset-bottom));
+  --hero-height: calc(100svh - var(--header-height) - var(--dock-height));
+}
+@media (min-width: 768px) {
+  .shop-portal-layout {
+    --header-height: 5rem;
+    --dock-height: 0px;
+  }
+}
+/* Pleated cloth: soft light and shade across wide folds. */
+.cloth-folds-far {
+  background: repeating-linear-gradient(97deg, transparent 0 60px, rgba(200, 169, 106, 0.07) 130px, transparent 210px, rgba(0, 0, 0, 0.05) 260px, transparent 320px);
+}
+.cloth-folds-near {
+  background: repeating-linear-gradient(82deg, transparent 0 140px, rgba(228, 207, 163, 0.09) 230px, rgba(255, 255, 255, 0.05) 250px, transparent 380px);
+}
+.stage-glow {
+  mask-image: radial-gradient(closest-side, #000 20%, transparent);
 }

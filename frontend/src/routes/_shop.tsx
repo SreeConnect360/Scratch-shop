@@ -4,7 +4,7 @@ import { HeaderIconLink } from "@/components/shop/HeaderIconLink";
 import { rememberReturnPath } from "@/lib/return-path";
 import { getSizeStock } from "@/lib/size-stock";
 import { usePortal, useCartTotal, DEFAULT_HOMEPAGE_LAYOUT } from "@/lib/portal-state";
-import { Search, Heart, ShoppingBag, Bell, Sun, Moon, User, X, Minus, Plus, Menu, LogOut, LogIn } from "lucide-react";
+import { Search, Heart, ShoppingBag, Bell, Sun, Moon, User, X, Minus, Plus, LogOut, LogIn } from "lucide-react";
 import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { toast } from "sonner";
 import AssistantLauncher from "@/components/ai-assistant/AssistantLauncher";
@@ -12,6 +12,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import SearchOverlay from "@/components/public/SearchOverlay";
 import Particles from "@/components/public/Particles";
 import BottomNav from "@/components/public/BottomNav";
+import { MobileMenu } from "@/components/public/MobileMenu";
+import { countCategories } from "@/lib/homepage-content";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
@@ -104,7 +106,6 @@ function ShopLayout() {
   }, [reloadHomepageLayout]);
 
   const { shopCount } = useCartTotal();
-  const wishlistCount = state.user ? (state.shopWishlist[state.user.id] || []).length : 0;
   const navigate = useNavigate();
   const location = useLocation();
   const isHomepage = location.pathname === "/";
@@ -117,7 +118,6 @@ function ShopLayout() {
   const { theme, toggleTheme } = useTheme();
   const barRef = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [showNavbar, setShowNavbar] = useState(true);
 
   useEffect(() => {
@@ -241,6 +241,11 @@ function ShopLayout() {
 
   const products = (state.products || []).filter(p => !p.status || p.status === "PUBLISHED" || p.status === "published");
 
+  // Pieces that were deleted or hidden stay in saved wishlists but are not shown, so they are not counted.
+  const savedIds = state.user ? state.shopWishlist[state.user.id] || [] : [];
+  const wishlistCount = products.filter((product) => savedIds.includes(product.id)).length;
+  const menuCategories = useMemo(() => countCategories(products), [state.products]);
+
   // User notifications & wishlist count
   const user = state.user;
   const userSpecificNotifs = user ? (state.userNotifications?.[user.id] || []) : [];
@@ -315,8 +320,8 @@ function ShopLayout() {
           </div>
         )}
 
-        <Particles />
-        {!isProductPage && <BottomNav setSearchOpen={setSearchOpen} />}
+        {!isHomepage && <Particles />}
+        {!isProductPage && <BottomNav bagCount={shopCount} onSearch={() => setSearchOpen(true)} />}
         <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} products={products} />
 
         {/* Premium Full-Width Liquid Glass Header (flush top, left, right) */}
@@ -328,7 +333,7 @@ function ShopLayout() {
             ref={barRef}
             onMouseMove={onBarMove}
             className={cn(
-              "glass glass-reflect flex w-full items-center justify-between gap-2 px-4 py-2.5 transition-shadow duration-500 sm:px-6 h-16 md:h-20 !border-x-0 !border-t-0 border-b border-white/10",
+              "glass glass-strong glass-reflect flex w-full items-center justify-between gap-2 px-4 pr-2 py-2.5 transition-shadow duration-500 sm:px-6 h-16 md:h-20 !border-x-0 !border-t-0 border-b border-white/10",
               scrolled && "glass-strong shadow-[var(--glass-shadow-hover)]"
             )}
           >
@@ -336,7 +341,7 @@ function ShopLayout() {
             <div className="flex items-center gap-10 z-10">
               {layout?.navigation?.visibleItems?.includes("Logo") !== false && (
                 <Link to="/" className="flex items-center transition-transform shrink-0 hover:opacity-90 py-1">
-                  <BrandLogo className="h-[31px] sm:h-[43px] w-auto max-w-[155px] sm:max-w-[215px] object-contain" />
+                  <BrandLogo className="h-[34px] sm:h-[43px] w-auto max-w-[155px] sm:max-w-[215px] object-contain" />
                 </Link>
               )}
 
@@ -520,139 +525,19 @@ function ShopLayout() {
                 </AnimatePresence>
               </motion.button>
 
-              {/* Mobile quick actions: search + cart + menu */}
-              <motion.button
-                type="button"
-                aria-label="Search"
-                onClick={() => setSearchOpen(true)}
-                whileTap={{ scale: 0.9 }}
-                className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer md:hidden"
-              >
-                <Search size={18} strokeWidth={1.8} />
-              </motion.button>
-
-              {/* Mobile Drawer Trigger */}
-              <span className="md:hidden">
-                <motion.button
-                  type="button"
-                  aria-label={mobileOpen ? "Close menu" : "Open menu"}
-                  onClick={() => setMobileOpen((v) => !v)}
-                  whileHover={{ scale: 1.12, rotate: 4 }}
-                  whileTap={{ scale: 0.9 }}
-                  className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors duration-300 hover:text-ink cursor-pointer"
-                >
-                  {mobileOpen ? <X size={19} strokeWidth={1.8} /> : <Menu size={19} strokeWidth={1.8} />}
-                </motion.button>
+              <span className="flex items-center md:hidden">
+                <HeaderIconLink to="/wishlist" icon={Heart} label="Wishlist" count={wishlistCount} isOnPhone />
+                <MobileMenu
+                  categories={menuCategories}
+                  userName={user ? user.firstName || user.email : undefined}
+                  theme={theme}
+                  onToggleTheme={toggleTheme}
+                  onSignOut={() => setShowLogoutConfirmModal(true)}
+                />
               </span>
             </div>
           </header>
 
-          {/* mobile drawer */}
-          <AnimatePresence>
-            {mobileOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -12, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12, scale: 0.98 }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="glass glass-strong absolute left-3 right-3 top-full mt-2 rounded-2xl p-3 md:hidden border border-white/10 z-[200] shadow-2xl"
-              >
-                <ul role="list" className="flex flex-col gap-1">
-                  <li>
-                    <Link
-                      to="/categories"
-                      onClick={() => setMobileOpen(false)}
-                      className="w-full rounded-xl px-4 py-3 text-left text-base sm:text-lg tracking-wide font-bold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink block cursor-pointer"
-                    >
-                      Fashion
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/categories"
-                      search={{ tag: "New" } as any}
-                      onClick={() => setMobileOpen(false)}
-                      className="w-full rounded-xl px-4 py-3 text-left text-base sm:text-lg tracking-wide font-bold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink block cursor-pointer"
-                    >
-                      New
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/categories"
-                      search={{ tag: "Trending" } as any}
-                      onClick={() => setMobileOpen(false)}
-                      className="w-full rounded-xl px-4 py-3 text-left text-base sm:text-lg tracking-wide font-bold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink block cursor-pointer"
-                    >
-                      Trending
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/categories"
-                      search={{ view: "collections" } as any}
-                      onClick={() => setMobileOpen(false)}
-                      className="w-full rounded-xl px-4 py-3 text-left text-base sm:text-lg tracking-wide font-bold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink block cursor-pointer"
-                    >
-                      Collections
-                    </Link>
-                  </li>
-                </ul>
-
-                <div className="gold-hairline my-2" />
-
-                <ul role="list" className="flex flex-col gap-1">
-                  <li>
-                    <Link
-                      to="/account"
-                      search={{ tab: "profile" } as any}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm tracking-wide font-semibold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink cursor-pointer"
-                    >
-                      <User size={16} strokeWidth={1.8} className="text-gold" />
-                      My Account
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/account"
-                      search={{ tab: "orders" } as any}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm tracking-wide font-semibold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink cursor-pointer"
-                    >
-                      <ShoppingBag size={16} strokeWidth={1.8} className="text-gold" />
-                      My Orders
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      to="/account"
-                      search={{ tab: "wishlist" } as any}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm tracking-wide font-semibold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink cursor-pointer"
-                    >
-                      <Heart size={16} strokeWidth={1.8} className="text-gold" />
-                      Wishlist
-                    </Link>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={toggleTheme}
-                      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm tracking-wide font-semibold transition-colors text-ink-muted hover:bg-gold/5 hover:text-ink cursor-pointer"
-                    >
-                      {theme === "dark" ? (
-                        <Sun size={16} strokeWidth={1.8} className="text-gold" />
-                      ) : (
-                        <Moon size={16} strokeWidth={1.8} className="text-gold" />
-                      )}
-                      {theme === "dark" ? "Light Mode" : "Dark Mode"}
-                    </button>
-                  </li>
-                </ul>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
 
         {/* Main Outlet */}

@@ -66,7 +66,7 @@ interface StageTabsProps<T extends string> {
 
 export function StageTabs<T extends string>({ label, stages, counts, active, onSelect }: StageTabsProps<T>) {
   return (
-    <nav aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border-subtle">
+    <nav aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto border-b border-border-subtle">
       {stages.map((stage) => (
         <button
           key={stage.id}

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { AdminCard, StatusChip } from "@/components/layout/AdminCommon";
 import type { Product } from "@/lib/data";
 import {
@@ -7,7 +6,6 @@ import {
   type OfferDraft, type OfferStatus,
 } from "@/lib/offer-draft";
 import type { usePortal } from "@/lib/portal-state";
-import { ICON_BUTTON_CLASS } from "../AdminField";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ActionButton, StageTabs, useAction } from "../fulfillment/shared";
 import { OfferEditor } from "./OfferEditor";
@@ -23,6 +21,8 @@ const EMPTY_TEXT: Record<Kind, string> = {
   coupon: "No coupons yet. Shoppers enter a coupon code at checkout.",
   gift: "No gift cards yet. Shoppers enter a gift card code in their account to add money to their wallet.",
 };
+
+const STATUS_TONE: Record<OfferStatus, "success" | "warn" | "danger"> = { Active: "success", Paused: "warn", Expired: "danger", "Used up": "danger" };
 
 /** One row of either list, so both look and work the same. */
 interface Offer {
@@ -137,25 +137,23 @@ export function CouponsPanel({ coupons, giftCards, products, ...actions }: Coupo
           {list.map((offer) => (
             <li key={offer.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
               <div className="min-w-0 flex-1 basis-48">
-                <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">{offer.code} <StatusChip status={offer.status} /></p>
+                <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">{offer.code} <StatusChip status={offer.status} tone={STATUS_TONE[offer.status]} /></p>
                 <p className="mt-0.5 text-sm text-muted-foreground">{offer.worth} · {offer.scope}</p>
               </div>
               <p className="text-sm tabular-nums text-muted-foreground sm:w-64 sm:text-right">
                 Used {offer.used}{offer.limit ? ` of ${offer.limit}` : ""} · {offer.lastDay ? `until ${formatDay(offer.lastDay)}` : "never ends"}
               </p>
-              <div className="flex">
-                <button
-                  type="button"
-                  className={ICON_BUTTON_CLASS}
+              <div className="flex flex-wrap gap-1 max-sm:-ml-4 max-sm:basis-full">
+                <ActionButton
+                  variant="ghost"
+                  isBusy={busy === offer.key}
                   disabled={busy !== null}
-                  aria-label={offer.isOn ? `Pause ${offer.code}` : `Turn on ${offer.code}`}
-                  title={offer.isOn ? "Pause" : "Turn on"}
                   onClick={() => void run(offer.key, () => (kind === "coupon" ? actions.toggleCouponActive(offer.key) : actions.toggleWalletGiftCardStatus(offer.key)), () => `${offer.code} is ${offer.isOn ? "paused" : "on"}.`)}
                 >
-                  {offer.isOn ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                </button>
-                <button type="button" className={ICON_BUTTON_CLASS} aria-label={`Edit ${offer.code}`} title="Edit" onClick={() => setEditing(offer)}><Pencil className="h-4 w-4" /></button>
-                <button type="button" className={ICON_BUTTON_CLASS} aria-label={`Delete ${offer.code}`} title="Delete" onClick={() => setDeleting(offer)}><Trash2 className="h-4 w-4" /></button>
+                  {offer.isOn ? "Pause" : "Turn on"}<span className="sr-only"> {offer.code}</span>
+                </ActionButton>
+                <ActionButton variant="ghost" onClick={() => setEditing(offer)}>Edit<span className="sr-only"> {offer.code}</span></ActionButton>
+                <ActionButton variant="ghost" onClick={() => setDeleting(offer)}>Delete<span className="sr-only"> {offer.code}</span></ActionButton>
               </div>
             </li>
           ))}

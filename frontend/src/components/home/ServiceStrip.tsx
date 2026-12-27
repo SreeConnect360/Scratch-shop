@@ -10,7 +10,7 @@ const PROMISES = [
 /** The four things shoppers check before they buy. */
 export function ServiceStrip() {
   return (
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-border-subtle bg-border-subtle lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-px! overflow-hidden rounded-3xl border border-border-subtle bg-border-subtle lg:grid-cols-4">
       {PROMISES.map(({ icon: Icon, title, text }) => (
         <li key={title} className="flex items-center gap-3 bg-background px-4 py-3.5 sm:px-6 sm:py-4">
           <Icon size={20} strokeWidth={1.6} aria-hidden="true" className="shrink-0 text-accent" />

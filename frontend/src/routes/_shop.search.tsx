@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { useState, useEffect } from "react";
 import { usePortal } from "@/lib/portal-state";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { FadeUp } from "@/components/motion/Reveal";
 import { ProductCard } from "@/components/public/ProductCard";
 
@@ -118,25 +118,11 @@ function SearchResultsPage() {
   const totalFound = mainProducts.length + relatedProducts.length;
 
   return (
-    <div className="min-h-screen py-24 px-4 lg:px-8 max-w-4xl mx-auto">
-      {/* Search Header */}
-      <div className="mb-12 text-center">
-        <FadeUp>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-accent/20 bg-accent/5 text-accent text-[10px] uppercase tracking-[0.2em] mb-4">
-            <Search className="w-3.5 h-3.5" />
-            <span>Search</span>
-          </div>
-          <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl tracking-tight text-foreground">
-            Results for{" "}
-            <span className="gold-text font-semibold italic">
-              "{q || "everything"}"
-            </span>
-          </h1>
-          <p className="mt-4 text-xs md:text-sm text-muted-foreground max-w-md mx-auto uppercase tracking-widest leading-relaxed">
-            {isProductsLoading ? "Searching Catalog..." : `${totalFound} ${totalFound === 1 ? "Product" : "Products"} Found`}
-          </p>
-        </FadeUp>
-      </div>
+    <div className="min-h-[70svh] py-6 sm:py-12 px-4 lg:px-8 max-w-5xl mx-auto">
+      <FadeUp className="mb-5 sm:mb-8">
+        <h1 className="text-balance font-serif text-2xl leading-tight tracking-tight sm:text-4xl">Results for “{q || "everything"}”</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{isProductsLoading ? "Searching…" : `${totalFound} ${totalFound === 1 ? "piece" : "pieces"} found`}</p>
+      </FadeUp>
 
       {/* Product Lists */}
       <div className="space-y-12">
@@ -173,10 +159,7 @@ function SearchResultsPage() {
             {relatedProducts.length > 0 && (
               <div className="space-y-6 pt-6">
                 <div className="text-left border-t border-white/10 pt-8 pb-2">
-                  <h2 className="font-serif text-2xl text-accent italic">You may also like</h2>
-                  <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">
-                    You might also be interested in these matching styles
-                  </p>
+                  <h2 className="font-serif text-xl sm:text-2xl">Also close to your search</h2>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-1 gap-4 sm:gap-6">
                   {relatedProducts.map((product) => (
@@ -195,15 +178,15 @@ function SearchResultsPage() {
 
             {!isProductsLoading && totalFound === 0 && (
               <FadeUp>
-                <div className="liquid-glass border border-white/10 p-12 text-center space-y-6">
-                  <p className="text-sm text-muted-foreground uppercase tracking-widest">
-                    No products found matching your search.
+                <div className="liquid-glass border border-white/10 p-8 text-center space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Nothing matches that. Try a shorter word, like “shirt”.
                   </p>
                   <Link
                     to="/categories"
                     className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-accent hover:underline"
                   >
-                    <span>Browse All Collections</span>
+                    <span>Browse all fashion</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </div>

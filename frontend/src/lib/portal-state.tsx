@@ -528,7 +528,7 @@ export const DEFAULT_HOMEPAGE_LAYOUT = {
   },
   footer: {
     enabled: true,
-    aboutText: "ReeVibes is a high-fidelity luxury e-commerce experience designed for global styling curators.",
+    aboutText: "Everyday clothes for women and men: shirts, T-shirts, trousers, jeans and dresses.",
     phone: "+91 98765 43210",
     email: "concierge@reevibes.com",
     address: "UB City, Level 14, Bangalore, Karnataka - 560001",

@@ -409,7 +409,7 @@ export const ProductCard = memo(function ProductCard({
       style={{ transformStyle: "preserve-3d" }}
     >
       {/* image */}
-      <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-charcoal/5">
+      <div className="relative aspect-[3/4] shrink-0 overflow-hidden bg-charcoal/5">
         <Link to="/product/$productId" params={{ productId: getProductSlug(p) }} className="block w-full h-full">
           <img
             src={gallery[activeImgIdx]}
@@ -507,7 +507,7 @@ export const ProductCard = memo(function ProductCard({
 
       {/* details */}
       <div className="relative z-[2] flex flex-1 flex-col gap-2 p-2.5 sm:gap-3 sm:p-4 bg-white dark:bg-black/25">
-        <div className="flex flex-1 items-start justify-between gap-2 sm:gap-2.5">
+        <div className="flex flex-1 flex-col justify-between gap-1 lg:flex-row lg:items-start lg:gap-2.5">
           <div className="min-w-0">
             {(p.house || p.brand) && (
               <button
@@ -541,8 +541,8 @@ export const ProductCard = memo(function ProductCard({
               </p>
             )}
           </div>
-          <div className="shrink-0 text-right">
-            <span className="block text-[13px] text-gold sm:text-[15px] font-bold">
+          <div className="flex shrink-0 items-baseline gap-2 lg:block lg:text-right">
+            <span className="block text-[15px] text-gold font-bold">
               {price}
             </span>
             {originalPrice && (

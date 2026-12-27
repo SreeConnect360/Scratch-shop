@@ -15,7 +15,7 @@ type Props = {
 export function SectionHeading({ eyebrow, title, action, aside }: Props) {
   return (
     <div className="relative pb-4">
-      <FadeUp className="flex items-end justify-between gap-4">
+      <FadeUp className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           {eyebrow && <p className="editorial-eyebrow text-accent">{eyebrow}</p>}
           <h2 className="mt-1 text-balance font-serif text-2xl leading-tight sm:text-3xl">{title}</h2>

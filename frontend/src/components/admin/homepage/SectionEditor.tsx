@@ -82,9 +82,8 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
     hero: () => <SlideFields slides={section.banners ?? []} buckets={buckets} shape="aspect-[16/9]" hasClickArea onChange={(banners) => update({ banners })} />,
     categories: () => (
       <>
-        {text("subtitle", "Small text above the heading")}
         <CategoryTileFields tiles={section.items ?? []} buckets={buckets} onChange={(items) => update({ items })} />
-        <Note>Below the tiles, the shop lists every category that has products.</Note>
+
       </>
     ),
     trending: () => automatic("Choose automatically", "Ranked by what shoppers view, add to their bag and buy."),
@@ -108,29 +107,28 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
           {text("ctaText", "Button")}
           <LinkField value={section.redirectUrl} buckets={buckets} onChange={(redirectUrl) => update({ redirectUrl })} />
         </div>
-        <Note>Link to one of your buckets and its products appear beside the photo.</Note>
+        <Note>Link to one of your buckets and its products appear under the photo.</Note>
         <PictureField label="Photo" field="image" section={section} shape="aspect-[16/10]" onChange={update} />
       </>
     ),
     collections: () => (
       <>
         <div className="grid gap-4 sm:grid-cols-2">
-          <AdminField label="Bucket to feature" hint="Its products appear beside the photo.">
+          <AdminField label="Bucket to show first" hint="Every bucket that has products gets its own card.">
             <select
               className={FIELD_CLASS}
-              value={buckets.find((bucket) => [bucket.id, bucket.name].includes(section.bucketId || section.title))?.id ?? ""}
+              value={buckets.find((bucket) => [bucket.id, bucket.name].includes(section.bucketId || section.collectionId))?.id ?? ""}
               onChange={(event) => {
                 const bucket = buckets.find((entry) => entry.id === event.target.value);
-                update({ bucketId: event.target.value, ...(bucket && { title: bucket.name, collectionId: bucket.name }) });
+                update({ bucketId: event.target.value, collectionId: bucket?.name ?? "" });
               }}
             >
-              <option value="">None: show a mix of products</option>
+              <option value="">Keep the order from Buckets</option>
               {buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.name}{bucket.hidden ? " (hidden)" : ""}</option>)}
             </select>
           </AdminField>
-          {text("title", "Heading")}
         </div>
-        <PictureField label="Photo" field="coverImage" section={section} shape="aspect-[4/5]" onChange={update} />
+        <PictureField label="Photo for the first bucket" field="coverImage" section={section} shape="aspect-[4/5]" onChange={update} />
       </>
     ),
     bestSellers: () => automatic("Rank by real sales", "Until at least three products have sold, this shows a mix called “More to discover”."),

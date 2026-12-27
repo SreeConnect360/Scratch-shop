@@ -640,82 +640,43 @@ function ShopDashboard() {
   const isProfileTab = activeTab === "dashboard" || activeTab === "profile";
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-8 md:py-12 space-y-8 md:space-y-10">
-      <div className="flex flex-wrap justify-between items-center gap-3 border-b border-white/10 pb-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-5 md:py-12 space-y-5 md:space-y-10">
+      <div className="flex flex-wrap justify-between items-center gap-3 lg:border-b border-white/10 lg:pb-6">
         <div>
-          <p className="editorial-eyebrow text-accent">My account</p>
-          <h1 className="mt-2 font-serif text-2xl sm:text-3xl md:text-5xl">Welcome, {user.firstName}.</h1>
+          <h1 className=" font-serif text-2xl sm:text-3xl md:text-5xl">Welcome, {user.firstName}.</h1>
         </div>
         <Link to="/" className="text-xs uppercase tracking-widest font-bold text-accent hover:underline">
           Continue shopping
         </Link>
       </div>
 
-      {/* Mobile User Information Header (Above all navigation options) */}
-      <div className="lg:hidden liquid-glass border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/5 p-4 rounded-3xl space-y-3 shadow-sm dark:shadow-none text-foreground">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-full bg-accent/20 border-2 border-accent flex items-center justify-center font-serif text-lg font-bold text-accent shrink-0 uppercase shadow-md">
-            {user.firstName ? user.firstName.charAt(0) : "U"}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[9px] uppercase tracking-[0.2em] text-accent font-bold">Member</p>
-            <h2 className="font-serif text-lg text-foreground font-bold truncate">
-              {user.firstName} {user.lastName || ""}
-            </h2>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="font-mono text-[11px] text-muted-foreground truncate">{user.email}</span>
-              <span title="Email Verified via OTP"><ShieldCheck className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" /></span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile 2x2 Dashboard Navigation Grid */}
-      <div className="lg:hidden grid grid-cols-2 gap-3">
+      {/* Phone tabs: always in reach under the header, so the page below starts straight away. */}
+      <nav aria-label="Account sections" className="sticky top-[var(--header-height)] z-30 -mx-4 grid grid-cols-4 border-b border-border bg-background/95 px-2 backdrop-blur sm:-mx-6 lg:hidden">
         {[
-          { id: "profile", label: "Profile", icon: User, subtitle: "Your details" },
-          { id: "orders", label: "My Orders", icon: ListOrdered, count: userOrders.length, subtitle: "Track and return" },
-          { id: "addresses", label: "Address", icon: MapPin, count: userAddresses.length, subtitle: "Delivery addresses" },
-          { id: "coupons", label: "Coupons and wallet", icon: Tag, count: activeCoupons.length, subtitle: "Balance and offers" },
+          { id: "profile", label: "Details", icon: User },
+          { id: "orders", label: "Orders", icon: ListOrdered, count: userOrders.length },
+          { id: "addresses", label: "Addresses", icon: MapPin, count: userAddresses.length },
+          { id: "coupons", label: "Wallet", icon: Tag, count: activeCoupons.length },
         ].map((t) => {
-          const isActive = t.id === "profile" ? (activeTab === "profile" || activeTab === "dashboard") : activeTab === t.id;
+          const isActive = t.id === "profile" ? isProfileTab : activeTab === t.id;
           return (
             <button
               key={t.id}
               type="button"
-              onClick={() => {
-                navigate({ to: "/account", search: { tab: t.id as any } });
-              }}
-              className={`flex flex-col justify-between p-4 rounded-2xl transition-all duration-300 cursor-pointer text-left border ${
-                isActive
-                  ? "bg-accent/15 border-accent text-accent shadow-[0_0_15px_rgba(212,175,55,0.25)]"
-                  : "bg-white/60 dark:bg-white/5 border-black/10 dark:border-white/10 text-muted-foreground hover:text-foreground hover:border-black/20 dark:hover:border-white/20 shadow-sm dark:shadow-none"
-              }`}
+              aria-current={isActive ? "page" : undefined}
+              onClick={() => navigate({ to: "/account", search: { tab: t.id as any } })}
+              className={`relative flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 text-[13px] transition-colors ${isActive ? "font-bold text-gold" : "text-muted-foreground"}`}
             >
-              <div className="flex items-center justify-between w-full">
-                <div className={`p-2.5 rounded-xl border transition-colors ${
-                  isActive ? "bg-accent text-white border-accent" : "bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10 text-accent"
-                }`}>
-                  <t.icon className="w-4.5 h-4.5" />
-                </div>
-                {t.count !== undefined && t.count > 0 && (
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
-                    isActive ? "bg-accent text-white" : "bg-black/10 dark:bg-white/10 text-muted-foreground"
-                  }`}>
-                    {t.count}
-                  </span>
-                )}
-              </div>
-              <div className="mt-3">
-                <h3 className={`text-xs uppercase tracking-wider font-bold ${isActive ? 'text-accent' : 'text-foreground'}`}>
-                  {t.label}
-                </h3>
-                <p className="text-[10px] text-muted-foreground mt-0.5 font-medium">{t.subtitle}</p>
-              </div>
+              <span className="relative">
+                <t.icon className="h-5 w-5" />
+                {Boolean(t.count) && <span className="absolute -right-4 -top-1 text-[11px] font-bold tabular-nums text-gold">{t.count}</span>}
+              </span>
+              {t.label}
+              {isActive && <span aria-hidden="true" className="absolute inset-x-3 bottom-0 border-b-[3px] border-dashed border-gold" />}
             </button>
           );
         })}
-      </div>
+      </nav>
 
       <div className="flex flex-col lg:flex-row gap-8 items-stretch">
         {/* Desktop Left Sidebar (hidden on mobile) */}

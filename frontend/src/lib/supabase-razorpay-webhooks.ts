@@ -2,7 +2,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
 import { apiFetch, supabaseSessionHeader } from "./auth-session";
 /**
  * Supabase Razorpay Webhooks Client & Helper Service
- * Manages fetching, filtering, and simulating Razorpay webhook action events.
+ * Loads the Razorpay webhook action events.
  */
 
 
@@ -21,31 +21,6 @@ export interface RazorpayWebhookEvent {
   payload_json?: any;
   signature_valid?: boolean;
   created_at: string;
-}
-
-export type EventCategory = 
-  | "ALL" 
-  | "PAYMENTS" 
-  | "REFUNDS" 
-  | "DISPUTES" 
-  | "DOWNTIMES" 
-  | "ORDERS" 
-  | "SETTLEMENTS" 
-  | "INVOICES" 
-  | "SUBSCRIPTIONS" 
-  | "LINKS_ENGAGE";
-
-export function getEventCategory(eventType: string): EventCategory {
-  const t = eventType.toLowerCase();
-  if (t.includes("dispute")) return "DISPUTES";
-  if (t.includes("downtime")) return "DOWNTIMES";
-  if (t.startsWith("payment.")) return "PAYMENTS";
-  if (t.startsWith("refund.")) return "REFUNDS";
-  if (t.startsWith("order.")) return "ORDERS";
-  if (t.startsWith("settlement.")) return "SETTLEMENTS";
-  if (t.startsWith("invoice.")) return "INVOICES";
-  if (t.startsWith("subscription.")) return "SUBSCRIPTIONS";
-  return "LINKS_ENGAGE";
 }
 
 /**

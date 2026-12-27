@@ -1,10 +1,10 @@
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { FadeUp } from "@/components/motion/Reveal";
+import { useRef } from "react";
 import { ShopLink } from "@/components/shop/ShopLink";
 import type { Product } from "@/lib/data";
-import { cn } from "@/lib/utils";
 import { FocalImage } from "./FocalImage";
-import { ProductLine } from "./ProductLine";
+import { LookCard } from "./LookCard";
 
 interface Campaign {
   image: string;
@@ -13,44 +13,48 @@ interface Campaign {
   redirectUrl?: string;
   focalX?: number;
   focalY?: number;
-  scale?: number;
 }
 
 type Props = {
   campaign: Campaign;
   /** Pieces from the collection the campaign links to. */
   products: Product[];
-  collectionName?: string;
 };
 
-const SHOWN = 3;
+const SHOWN = 4;
 
-/** Campaign photo with the pieces it sells listed next to it. */
-export function CampaignSection({ campaign, products, collectionName }: Props) {
+/** The photo starts as a narrow gap between two curtains and opens to full width. */
+export function CampaignSection({ campaign, products }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const isStill = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.95", "start 0.2"] });
+  const clipPath = useTransform(scrollYProgress, (value) => `inset(0 ${(1 - value) * 34}% 0 ${(1 - value) * 34}% round 24px)`);
+  const y = useTransform(scrollYProgress, [0.4, 1], [40, 0]);
+  const opacity = useTransform(scrollYProgress, [0.4, 0.9], [0, 1]);
   const pieces = products.slice(0, SHOWN);
-  const hasPieces = pieces.length > 0;
   return (
-    <FadeUp className={cn("grid overflow-hidden rounded-3xl border border-border-subtle", hasPieces && "lg:grid-cols-[1.5fr_1fr]")}>
-      <ShopLink href={campaign.redirectUrl || "/categories"} className="group relative block min-h-[320px] overflow-hidden bg-zinc-950 lg:min-h-[440px]">
-        <span className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-105">
-          <FocalImage src={campaign.image} fallbackSrc={products[0]?.image} alt="" framing={campaign} />
-        </span>
-        <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-        <span className="absolute inset-x-0 bottom-0 block p-6 sm:p-10">
-          <span className="block max-w-lg text-balance font-serif text-3xl leading-[1.05] tracking-tight text-white sm:text-5xl">{campaign.heading}</span>
-          <span className="gold-btn mt-5">
-            {campaign.ctaText || "Shop now"} <ArrowRight size={16} aria-hidden="true" />
-          </span>
-        </span>
-      </ShopLink>
-      {hasPieces && (
-        <div className="flex flex-col justify-center gap-1 p-4 sm:p-6">
-          <h3 className="px-2 pb-2 font-serif text-xl">{collectionName ? `In ${collectionName}` : "In this edit"}</h3>
+    <div>
+      <motion.div ref={ref} style={isStill ? undefined : { clipPath }} className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-zinc-950 sm:aspect-[16/9] lg:aspect-[2/1]">
+        <ShopLink href={campaign.redirectUrl || "/categories"} className="absolute inset-0 block">
+          <FocalImage src={campaign.image} fallbackSrc={products[0]?.image} framing={{ focalX: campaign.focalX, focalY: campaign.focalY }} />
+          <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+          <motion.span style={isStill ? undefined : { y, opacity }} className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-9">
+            <span className="max-w-[18ch] text-balance font-serif text-3xl leading-[1.05] tracking-tight text-white sm:text-5xl">{campaign.heading}</span>
+            <span className="gold-btn">
+              {campaign.ctaText || "Shop now"} <ArrowRight size={16} aria-hidden="true" />
+            </span>
+          </motion.span>
+        </ShopLink>
+      </motion.div>
+      {pieces.length > 0 && (
+        <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
           {pieces.map((product) => (
-            <ProductLine key={product.id} product={product} />
+            <li key={product.id}>
+              <LookCard product={product} />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </FadeUp>
+    </div>
   );
 }

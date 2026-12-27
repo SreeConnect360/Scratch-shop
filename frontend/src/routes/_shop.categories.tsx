@@ -659,12 +659,12 @@ function CategoriesPage() {
           )}
         />
       ) : (
-      <header className="mt-4 px-6 lg:px-12 py-8 lg:py-10 border border-white/10 bg-white/5 rounded-3xl mx-4 lg:mx-8 relative overflow-hidden grain shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
+      <header className="mt-3 px-4 lg:px-12 py-4 lg:py-10 border border-white/10 bg-white/5 rounded-3xl mx-4 lg:mx-8 relative overflow-hidden grain shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
         <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-transparent opacity-60 pointer-events-none" />
-        <FadeUp><p className="editorial-eyebrow text-accent flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-accent" /> {pageEyebrow}</p></FadeUp>
-        <FadeUp delay={0.1}><h1 className="mt-3 text-balance font-serif text-4xl lg:text-6xl text-foreground font-bold leading-[1.05]">{pageTitle}</h1></FadeUp>
+        <FadeUp className="hidden sm:block"><p className="editorial-eyebrow text-accent flex items-center gap-1.5"><Crown className="w-3.5 h-3.5 text-accent" /> {pageEyebrow}</p></FadeUp>
+        <FadeUp delay={0.1}><h1 className="text-balance font-serif text-2xl sm:mt-3 sm:text-4xl lg:text-5xl text-foreground font-bold leading-[1.05]">{pageTitle}</h1></FadeUp>
         <FadeUp delay={0.2}>
-          <p className="mt-4 max-w-xl text-muted-foreground text-sm">
+          <p className="mt-1.5 hidden max-w-xl text-sm text-muted-foreground sm:block lg:mt-4">
             {showCollectionsGrid
               ? "Pick a collection to see its pieces."
               : "Describe what you want in your own words, or pick a category below."}
@@ -673,14 +673,14 @@ function CategoriesPage() {
         
         {/* Style Your Fashion Search Bar */}
         {!showCollectionsGrid && (
-          <div className="relative w-full max-w-2xl mt-6">
+          <div className="relative w-full max-w-2xl mt-3 sm:mt-6">
             <input
               type="search"
               aria-label="Describe what you are looking for"
-              placeholder="Men's shirts under 20000"
+              placeholder="Try “men's shirts under 1500”"
               value={styleInput}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full bg-white/10 border border-white/20 focus:border-accent pl-12 pr-6 py-4 rounded-full text-xs outline-none transition-all placeholder:text-muted-foreground/60 text-foreground shadow-lg"
+              className="w-full bg-white/10 border border-white/20 focus:border-accent pl-11 pr-6 py-2.5 sm:py-4 rounded-full text-xs outline-none transition-all placeholder:text-muted-foreground/60 text-foreground shadow-lg"
             />
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-accent" />
             {styleInput && (

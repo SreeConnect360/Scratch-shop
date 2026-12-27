@@ -1,22 +1,27 @@
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { useRef } from "react";
+import { ProductCard } from "@/components/public/ProductCard";
+import { SectionHeading } from "@/components/shop/SectionHeading";
 import type { Product } from "@/lib/data";
-import { Rail } from "./Rail";
-import { RailProduct } from "./RailProduct";
+import { usePortal } from "@/lib/portal-state";
 
-/** Countdown-style line: every piece carries its place in the ranking. */
+/** Neighbouring columns drift past each other as the page moves. */
 export function TrendingSection({ title, products }: { title: string; products: Product[] }) {
+  const { state, toggleShopWishlist, addToShopCart } = usePortal();
+  const ref = useRef<HTMLUListElement>(null);
+  const isStill = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  const drift = useTransform(scrollYProgress, [0, 1], [56, -24]);
   return (
-    <Rail eyebrow="Right now" title={title} action={{ label: "View all", href: "/trending" }}>
-      {products.map((product, index) => (
-        <RailProduct key={product.id} product={product} className="pl-9 w-[70vw] max-w-[296px] sm:w-[286px] sm:pl-12 lg:w-[312px]">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-1 z-0 font-serif text-7xl leading-none tracking-tighter text-transparent sm:text-8xl"
-            style={{ WebkitTextStroke: "1.5px var(--accent)" }}
-          >
-            {index + 1}
-          </span>
-        </RailProduct>
-      ))}
-    </Rail>
+    <div>
+      <SectionHeading title={title} action={{ label: "View all", href: "/trending" }} />
+      <ul ref={ref} className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+        {products.map((product, index) => (
+          <motion.li key={product.id} style={isStill || index % 2 === 0 ? undefined : { y: drift }}>
+            <ProductCard p={product} toggleShopWishlist={toggleShopWishlist} addToShopCart={addToShopCart} wishlist={state.shopWishlist[state.user?.id || ""]} />
+          </motion.li>
+        ))}
+      </ul>
+    </div>
   );
 }
