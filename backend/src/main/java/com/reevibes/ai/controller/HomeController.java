@@ -202,7 +202,7 @@ public class HomeController {
 
                     <div class="btn-group">
                         <a href="https://reevibes.com" class="btn btn-primary" target="_blank">Visit Storefront</a>
-                        <a href="https://reevibes.com/admin" class="btn btn-secondary" target="_blank">Admin Dashboard</a>
+                        <a href="https://adminsree.reevibes.com/admin" class="btn btn-secondary" target="_blank">Admin Dashboard</a>
                         <a href="/api/sync/version" class="btn btn-secondary" target="_blank">API Health Check</a>
                     </div>
 

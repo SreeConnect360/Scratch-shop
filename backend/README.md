@@ -31,8 +31,7 @@ Add the following environment variables in your Render Web Service settings (**E
 | `GMAIL_CLIENT_ID` | Your Google OAuth Client ID |
 | `GMAIL_CLIENT_SECRET` | Your Google OAuth Client Secret |
 | `GMAIL_REFRESH_TOKEN` | Your Google OAuth Refresh Token |
-| `APP_CORS_ORIGINS` | Optional. Websites that may call this API, separated by commas. The default is reevibes.com and this computer |
-| `TURNSTILE_SECRET` | Optional. Turns on the captcha for the forms that send a code. Publish the website with `VITE_TURNSTILE_SITE_KEY` first |
+| `APP_CORS_ORIGINS` | Optional. Websites that may call this API, separated by commas. The default is reevibes.com, adminsree.reevibes.com and this computer |
 
 ## Security
 
@@ -52,4 +51,4 @@ Every migration that adds a table must also add a `server_all` rule for this use
 select created_at, admin_email, action, target, status, address from private.admin_log order by id desc limit 100;
 ```
 
-**Keep-awake job.** The scheduled job must call `/health`. That address has no request limit.
+**Keep-awake job.** The scheduled job must call `/health`. That address has no request limit. Use `https://api.reevibes.com/health`: Cloudflare stops automatic requests to the onrender.com address.

@@ -7,7 +7,6 @@ import com.reevibes.ai.security.ApiAuthInterceptor;
 import com.reevibes.ai.security.ApiException;
 import com.reevibes.ai.security.AttemptLimiter;
 import com.reevibes.ai.security.AuthTokenService;
-import com.reevibes.ai.security.CaptchaCheck;
 import com.reevibes.ai.security.ClientAddress;
 import com.reevibes.ai.security.SessionPrincipal;
 import com.reevibes.ai.service.AccountService;
@@ -53,12 +52,11 @@ public class AuthController {
     private final GoogleIdentityService google;
     private final EmailService emails;
     private final AttemptLimiter limiter;
-    private final CaptchaCheck captcha;
     private final AdminAuditLog auditLog;
 
     public AuthController(UserRepository users, AccountService accounts, OtpService otps, AuthTokenService tokens,
                           GoogleIdentityService google, EmailService emails, AttemptLimiter limiter,
-                          CaptchaCheck captcha, AdminAuditLog auditLog) {
+                          AdminAuditLog auditLog) {
         this.users = users;
         this.accounts = accounts;
         this.otps = otps;
@@ -66,14 +64,12 @@ public class AuthController {
         this.google = google;
         this.emails = emails;
         this.limiter = limiter;
-        this.captcha = captcha;
         this.auditLog = auditLog;
     }
 
     @PostMapping("/send-otp")
     public Map<String, Object> sendOtp(@RequestBody Map<String, String> request) {
         String email = AccountService.normalizeEmail(request.get("email"));
-        captcha.require(request.get("captchaToken"));
         boolean isReset = "FORGOT_PASSWORD".equalsIgnoreCase(request.get("type"));
         otps.send(email, isReset ? resetRecipient(email) : signUpRecipient(email));
         return Map.of("message", CODE_SENT);
@@ -82,7 +78,6 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public Map<String, Object> forgotPassword(@RequestBody Map<String, String> request) {
         String email = AccountService.normalizeEmail(request.get("email"));
-        captcha.require(request.get("captchaToken"));
         otps.send(email, resetRecipient(email));
         return Map.of("message", CODE_SENT);
     }

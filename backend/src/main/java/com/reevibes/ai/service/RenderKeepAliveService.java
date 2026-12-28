@@ -14,7 +14,7 @@ public class RenderKeepAliveService {
     private static final Logger log = LoggerFactory.getLogger(RenderKeepAliveService.class);
     private final RestTemplate restTemplate = new RestTemplate();
 
-    @Value("${app.render.health.url:https://scratch-render-sj9n.onrender.com/health}")
+    @Value("${app.render.health.url:https://api.reevibes.com/health}")
     private String renderHealthUrl;
 
     /**

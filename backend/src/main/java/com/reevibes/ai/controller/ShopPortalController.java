@@ -932,7 +932,7 @@ public class ShopPortalController {
         return ResponseEntity.ok(Map.of(
             "status", "online",
             "service", "ReeVibes Razorpay Webhook Receiver",
-            "webhook_endpoint", "https://scratch-render-sj9n.onrender.com/api/webhooks/razorpay",
+            "webhook_endpoint", "https://api.reevibes.com/api/webhooks/razorpay",
             "active_categories", java.util.List.of(
                 "payment (authorized, failed, captured, dispute, downtime)",
                 "refund (created, processed, failed, speed_changed)",

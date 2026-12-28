@@ -91,6 +91,8 @@ class SecurityHardeningTest extends ApiTestBase {
     @Test
     void onlyTheShopMayCallFromABrowser() throws Exception {
         assertThat(preflight("https://reevibes.com").getHeader("Access-Control-Allow-Origin")).isEqualTo("https://reevibes.com");
+        String admin = "https://adminsree.reevibes.com";
+        assertThat(preflight(admin).getHeader("Access-Control-Allow-Origin")).isEqualTo(admin);
         assertThat(preflight("https://evil.example").getStatus()).isEqualTo(403);
         assertThat(preflight("https://reevibes.com.evil.example").getStatus()).isEqualTo(403);
     }
