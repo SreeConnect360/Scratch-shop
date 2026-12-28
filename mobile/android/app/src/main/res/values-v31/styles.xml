@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">@color/brand_dark</item>
-        <item name="android:windowSplashScreenBackground">@color/brand_dark</item>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/brand_light</item>
+        <item name="android:windowSplashScreenBackground">@color/brand_light</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_logo</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

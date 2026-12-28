@@ -45,7 +45,7 @@ class _ShopScreenState extends State<ShopScreen> {
   bool _isFirstFrameHeld = true;
   bool _hasStarted = false;
   bool _isOffline = false;
-  bool _isDark = true;
+  bool _isDark = false;
 
   @override
   void initState() {
@@ -92,7 +92,7 @@ class _ShopScreenState extends State<ShopScreen> {
   WebViewController _createPage() {
     final page = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(AppConfig.dark)
+      ..setBackgroundColor(AppConfig.light)
       ..enableZoom(false)
       ..addJavaScriptChannel(ShopBridge.channel, onMessageReceived: (message) => _bridge.receive(message.message))
       ..setNavigationDelegate(NavigationDelegate(
@@ -216,7 +216,7 @@ class _ShopScreenState extends State<ShopScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final edge = _isDark || !_hasStarted || _isOffline ? AppConfig.dark : AppConfig.light;
+    final edge = _hasStarted && (_isDark || _isOffline) ? AppConfig.dark : AppConfig.light;
     final icons = edge == AppConfig.dark ? Brightness.light : Brightness.dark;
     return PopScope(
       canPop: false,
@@ -263,7 +263,7 @@ class _StartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const ColoredBox(
-        color: AppConfig.dark,
+        color: AppConfig.light,
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -272,7 +272,7 @@ class _StartScreen extends StatelessWidget {
               alignment: Alignment(0, 0.4),
               child: SizedBox(
                 width: _lineWidth,
-                child: LinearProgressIndicator(minHeight: 2, color: AppConfig.gold, backgroundColor: Colors.white12),
+                child: LinearProgressIndicator(minHeight: 2, color: AppConfig.gold, backgroundColor: Colors.black12),
               ),
             ),
           ],

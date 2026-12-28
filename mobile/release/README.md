@@ -2,8 +2,8 @@
 
 | File | Use |
 | --- | --- |
-| `reevibes-1.1.1.apk` | Install directly on a phone to test |
-| `reevibes-1.1.1.aab` | Upload to Google Play |
+| `reevibes-1.1.2.apk` | Install directly on a phone to test |
+| `reevibes-1.1.2.aab` | Upload to Google Play |
 | `store-listing/` | Icon, feature graphic and texts for the Play page |
 
 The app files are not in git. Build them again with `flutter build apk --release` and
@@ -93,5 +93,5 @@ Data is encrypted in transit: yes. Customers can ask for deletion: yes.
 
 ## 7. The next version
 
-Raise `version` in `mobile/pubspec.yaml` (for example `1.1.2+10`; the number after `+` must always go up), build again
+Raise `version` in `mobile/pubspec.yaml` (for example `1.1.3+11`; the number after `+` must always go up), build again
 and upload. Website and admin changes need no new app version.
