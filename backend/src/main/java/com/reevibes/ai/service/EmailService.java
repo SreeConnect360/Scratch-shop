@@ -6,7 +6,12 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.http.*;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.activation.DataHandler;
+import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.util.ByteArrayDataSource;
+import org.springframework.core.io.ClassPathResource;
+import java.io.IOException;
 import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.internet.MimeBodyPart;
 import java.io.ByteArrayOutputStream;
@@ -20,6 +25,7 @@ import org.slf4j.LoggerFactory;
 @Service
 public class EmailService {
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final String LOGO_ID = "reevibes-logo";
     private final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${gmail.client.id}")
@@ -77,6 +83,32 @@ public class EmailService {
         return null;
     }
 
+    /** The logo travels inside the email, so it shows even where a mail app blocks pictures from other sites. */
+    MimeMessage buildMessage(String fromEmail, String toEmail, String subject, String htmlContent)
+            throws MessagingException, IOException {
+        MimeMessage email = new MimeMessage(Session.getDefaultInstance(new Properties(), null));
+        email.setFrom(new InternetAddress(fromEmail, fromName));
+        email.addRecipient(jakarta.mail.Message.RecipientType.TO, new InternetAddress(toEmail));
+        email.setSubject(subject);
+        email.setHeader("Reply-To", replyToEmail);
+
+        MimeBodyPart text = new MimeBodyPart();
+        text.setContent(htmlContent, "text/html; charset=utf-8");
+
+        MimeBodyPart logo = new MimeBodyPart();
+        byte[] picture = new ClassPathResource("email-logo.png").getContentAsByteArray();
+        logo.setDataHandler(new DataHandler(new ByteArrayDataSource(picture, "image/png")));
+        logo.setContentID("<" + LOGO_ID + ">");
+        logo.setDisposition(MimeBodyPart.INLINE);
+        logo.setFileName("reevibes.png");
+
+        MimeMultipart parts = new MimeMultipart("related");
+        parts.addBodyPart(text);
+        parts.addBodyPart(logo);
+        email.setContent(parts);
+        return email;
+    }
+
     private void sendGmailApi(String fromEmail, String toEmail, String subject, String htmlContent) {
         String accessToken = getAccessToken();
         if (accessToken == null) {
@@ -90,19 +122,7 @@ public class EmailService {
         }
 
         try {
-            Session session = Session.getDefaultInstance(new Properties(), null);
-            MimeMessage email = new MimeMessage(session);
-            
-            email.setFrom(new InternetAddress(fromEmail, fromName));
-            email.addRecipient(jakarta.mail.Message.RecipientType.TO, new InternetAddress(toEmail));
-            email.setSubject(subject);
-            email.setHeader("Reply-To", replyToEmail);
-
-            MimeMultipart multipart = new MimeMultipart();
-            MimeBodyPart bodyPart = new MimeBodyPart();
-            bodyPart.setContent(htmlContent, "text/html; charset=utf-8");
-            multipart.addBodyPart(bodyPart);
-            email.setContent(multipart);
+            MimeMessage email = buildMessage(fromEmail, toEmail, subject, htmlContent);
 
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             email.writeTo(buffer);
@@ -141,7 +161,7 @@ public class EmailService {
         sendGmailApi(welcomeFromEmail, toEmail, subject, htmlContent);
     }
 
-    private String getOtpEmailTemplate(String otp) {
+    String getOtpEmailTemplate(String otp) {
         return "<!DOCTYPE html>" +
                 "<html>" +
                 "<head>" +
@@ -149,7 +169,7 @@ public class EmailService {
                 "    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #f4f4f5; margin: 0; padding: 0; }" +
                 "    .container { max-width: 600px; margin: 40px auto; background-color: #ffffff; padding: 40px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); border: 1px solid #e4e4e7; }" +
                 "    .logo { text-align: center; margin-bottom: 30px; }" +
-                "    .logo img { height: 40px; }" +
+                "    .logo img { width: 180px; height: auto; }" +
                 "    .title { font-size: 24px; font-weight: bold; color: #18181b; text-align: center; margin-bottom: 20px; }" +
                 "    .body-text { font-size: 16px; color: #71717a; line-height: 1.6; margin-bottom: 30px; }" +
                 "    .otp-container { text-align: center; margin: 30px 0; padding: 20px; background-color: #fafafa; border-radius: 12px; border: 1px dashed #e4e4e7; }" +
@@ -161,7 +181,7 @@ public class EmailService {
                 "<body>" +
                 "  <div class='container'>" +
                 "    <div class='logo'>" +
-                "      <img src='https://res.cloudinary.com/ihbgxvyo/image/upload/f_auto,q_auto/favicon_turcbu' alt='ReeVibes Logo'>" +
+                "      <img src='cid:" + LOGO_ID + "' width='180' alt='ReeVibes'>" +
                 "    </div>" +
                 "    <div class='title'>Email Verification</div>" +
                 "    <div class='body-text'>" +
@@ -183,7 +203,7 @@ public class EmailService {
                 "</html>";
     }
 
-    private String getWelcomeEmailTemplate(String name) {
+    String getWelcomeEmailTemplate(String name) {
         return "<!DOCTYPE html>" +
                 "<html>" +
                 "<head>" +
@@ -192,7 +212,7 @@ public class EmailService {
                 "    .container { max-width: 600px; margin: 40px auto; background-color: #ffffff; padding: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05); border: 1px solid #f4f4f5; }" +
                 "    .header { background: linear-gradient(135deg, #18181b, #27272a); padding: 40px; text-align: center; color: #ffffff; }" +
                 "    .logo { margin-bottom: 20px; }" +
-                "    .logo img { height: 35px; filter: brightness(0) invert(1); }" +
+                "    .logo img { width: 180px; height: auto; }" +
                 "    .header h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }" +
                 "    .content { padding: 40px; }" +
                 "    .greeting { font-size: 20px; font-weight: 700; color: #18181b; margin-bottom: 16px; }" +
@@ -212,7 +232,7 @@ public class EmailService {
                 "  <div class='container'>" +
                 "    <div class='header'>" +
                 "      <div class='logo'>\n" +
-                "        <img src='https://res.cloudinary.com/ihbgxvyo/image/upload/f_auto,q_auto/favicon_turcbu' alt='ReeVibes Logo'>\n" +
+                "        <img src='cid:" + LOGO_ID + "' width='180' alt='ReeVibes'>\n" +
                 "      </div>" +
                 "      <h1>Welcome to ReeVibes!</h1>" +
                 "    </div>" +
