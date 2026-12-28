@@ -1,3 +1,4 @@
+import { getCaptchaToken } from "./captcha";
 import { BACKEND_URL } from "./config";
 
 /** Fired on `window` when the server rejects a stored session. */
@@ -37,8 +38,7 @@ export function setCustomerToken(token: string): void {
 }
 
 /** Identifies the caller to the database's row level rules. */
-export function supabaseSessionHeader(): Record<string, string> {
-  const token = getActiveToken();
+export function supabaseSessionHeader(token: string | null = getActiveToken()): Record<string, string> {
   return token ? { [SESSION_HEADER]: token } : {};
 }
 
@@ -95,8 +95,12 @@ export function signInWithGoogleProof(idToken: string): Promise<AuthSession> {
   return apiPost("/api/auth/google", { idToken });
 }
 
-export function sendEmailCode(email: string, type: EmailCodePurpose): Promise<unknown> {
-  return apiPost("/api/auth/send-otp", { email, type });
+export async function sendEmailCode(email: string, type: EmailCodePurpose): Promise<unknown> {
+  return apiPost("/api/auth/send-otp", { email, type, captchaToken: await getCaptchaToken() });
+}
+
+export async function requestPasswordReset(email: string): Promise<unknown> {
+  return apiPost("/api/auth/forgot-password", { email, captchaToken: await getCaptchaToken() });
 }
 
 /** Returns the one-time proof that signup, password reset and email change require. */

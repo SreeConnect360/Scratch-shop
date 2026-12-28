@@ -9,43 +9,38 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ShopRouteImport } from './routes/_shop'
-import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ShopIndexRouteImport } from './routes/_shop.index'
-import { Route as ShopWishlistRouteImport } from './routes/_shop.wishlist'
-import { Route as ShopTermsRouteImport } from './routes/_shop.terms'
-import { Route as ShopShopRouteImport } from './routes/_shop.shop'
-import { Route as ShopShippingRouteImport } from './routes/_shop.shipping'
-import { Route as ShopSearchRouteImport } from './routes/_shop.search'
-import { Route as ShopReturnsRouteImport } from './routes/_shop.returns'
-import { Route as ShopRegisterRouteImport } from './routes/_shop.register'
-import { Route as ShopPrivacyRouteImport } from './routes/_shop.privacy'
-import { Route as ShopOrdersRouteImport } from './routes/_shop.orders'
-import { Route as ShopLoginRouteImport } from './routes/_shop.login'
-import { Route as ShopForgotPasswordRouteImport } from './routes/_shop.forgot-password'
-import { Route as ShopContactRouteImport } from './routes/_shop.contact'
-import { Route as ShopCheckoutRouteImport } from './routes/_shop.checkout'
-import { Route as ShopCategoriesRouteImport } from './routes/_shop.categories'
-import { Route as ShopCartRouteImport } from './routes/_shop.cart'
-import { Route as ShopAccountRouteImport } from './routes/_shop.account'
 import { Route as ShopAboutRouteImport } from './routes/_shop.about'
-import { Route as ShopProductProductIdRouteImport } from './routes/_shop.product.$productId'
-import { Route as ShopCategoryCategorySlugRouteImport } from './routes/_shop.category.$categorySlug'
+import { Route as ShopAccountRouteImport } from './routes/_shop.account'
+import { Route as ShopCartRouteImport } from './routes/_shop.cart'
+import { Route as ShopCategoriesRouteImport } from './routes/_shop.categories'
+import { Route as ShopCheckoutRouteImport } from './routes/_shop.checkout'
+import { Route as ShopContactRouteImport } from './routes/_shop.contact'
+import { Route as ShopForgotPasswordRouteImport } from './routes/_shop.forgot-password'
+import { Route as ShopLoginRouteImport } from './routes/_shop.login'
+import { Route as ShopOrdersRouteImport } from './routes/_shop.orders'
+import { Route as ShopPrivacyRouteImport } from './routes/_shop.privacy'
+import { Route as ShopRegisterRouteImport } from './routes/_shop.register'
+import { Route as ShopReturnsRouteImport } from './routes/_shop.returns'
+import { Route as ShopSearchRouteImport } from './routes/_shop.search'
+import { Route as ShopShippingRouteImport } from './routes/_shop.shipping'
+import { Route as ShopShopRouteImport } from './routes/_shop.shop'
+import { Route as ShopTermsRouteImport } from './routes/_shop.terms'
+import { Route as ShopWishlistRouteImport } from './routes/_shop.wishlist'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as ShopBrandBrandSlugRouteImport } from './routes/_shop.brand.$brandSlug'
+import { Route as ShopCategoryCategorySlugRouteImport } from './routes/_shop.category.$categorySlug'
+import { Route as ShopProductProductIdRouteImport } from './routes/_shop.product.$productId'
 
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ShopRoute = ShopRouteImport.update({
   id: '/_shop',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/admin/',
-  path: '/admin/',
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
@@ -53,79 +48,9 @@ const ShopIndexRoute = ShopIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ShopRoute,
 } as any)
-const ShopWishlistRoute = ShopWishlistRouteImport.update({
-  id: '/wishlist',
-  path: '/wishlist',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopTermsRoute = ShopTermsRouteImport.update({
-  id: '/terms',
-  path: '/terms',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopShopRoute = ShopShopRouteImport.update({
-  id: '/shop',
-  path: '/shop',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopShippingRoute = ShopShippingRouteImport.update({
-  id: '/shipping',
-  path: '/shipping',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopSearchRoute = ShopSearchRouteImport.update({
-  id: '/search',
-  path: '/search',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopReturnsRoute = ShopReturnsRouteImport.update({
-  id: '/returns',
-  path: '/returns',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopRegisterRoute = ShopRegisterRouteImport.update({
-  id: '/register',
-  path: '/register',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopPrivacyRoute = ShopPrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopOrdersRoute = ShopOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopLoginRoute = ShopLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopForgotPasswordRoute = ShopForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopContactRoute = ShopContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopCheckoutRoute = ShopCheckoutRouteImport.update({
-  id: '/checkout',
-  path: '/checkout',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopCategoriesRoute = ShopCategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopCartRoute = ShopCartRouteImport.update({
-  id: '/cart',
-  path: '/cart',
+const ShopAboutRoute = ShopAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopAccountRoute = ShopAccountRouteImport.update({
@@ -133,14 +58,89 @@ const ShopAccountRoute = ShopAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => ShopRoute,
 } as any)
-const ShopAboutRoute = ShopAboutRouteImport.update({
-  id: '/about',
-  path: '/about',
+const ShopCartRoute = ShopCartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
   getParentRoute: () => ShopRoute,
 } as any)
-const ShopProductProductIdRoute = ShopProductProductIdRouteImport.update({
-  id: '/product/$productId',
-  path: '/product/$productId',
+const ShopCategoriesRoute = ShopCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopCheckoutRoute = ShopCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopContactRoute = ShopContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopForgotPasswordRoute = ShopForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopLoginRoute = ShopLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopOrdersRoute = ShopOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopPrivacyRoute = ShopPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopRegisterRoute = ShopRegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopReturnsRoute = ShopReturnsRouteImport.update({
+  id: '/returns',
+  path: '/returns',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopSearchRoute = ShopSearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopShippingRoute = ShopShippingRouteImport.update({
+  id: '/shipping',
+  path: '/shipping',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopShopRoute = ShopShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopTermsRoute = ShopTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopWishlistRoute = ShopWishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
+  getParentRoute: () => ShopRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShopBrandBrandSlugRoute = ShopBrandBrandSlugRouteImport.update({
+  id: '/brand/$brandSlug',
+  path: '/brand/$brandSlug',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopCategoryCategorySlugRoute =
@@ -149,9 +149,9 @@ const ShopCategoryCategorySlugRoute =
     path: '/category/$categorySlug',
     getParentRoute: () => ShopRoute,
   } as any)
-const ShopBrandBrandSlugRoute = ShopBrandBrandSlugRouteImport.update({
-  id: '/brand/$brandSlug',
-  path: '/brand/$brandSlug',
+const ShopProductProductIdRoute = ShopProductProductIdRouteImport.update({
+  id: '/product/$productId',
+  path: '/product/$productId',
   getParentRoute: () => ShopRoute,
 } as any)
 
@@ -319,13 +319,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_shop': {
       id: '/_shop'
       path: ''
@@ -333,11 +326,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/admin'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_shop/': {
@@ -347,109 +340,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopIndexRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/_shop/wishlist': {
-      id: '/_shop/wishlist'
-      path: '/wishlist'
-      fullPath: '/wishlist'
-      preLoaderRoute: typeof ShopWishlistRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/terms': {
-      id: '/_shop/terms'
-      path: '/terms'
-      fullPath: '/terms'
-      preLoaderRoute: typeof ShopTermsRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/shop': {
-      id: '/_shop/shop'
-      path: '/shop'
-      fullPath: '/shop'
-      preLoaderRoute: typeof ShopShopRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/shipping': {
-      id: '/_shop/shipping'
-      path: '/shipping'
-      fullPath: '/shipping'
-      preLoaderRoute: typeof ShopShippingRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/search': {
-      id: '/_shop/search'
-      path: '/search'
-      fullPath: '/search'
-      preLoaderRoute: typeof ShopSearchRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/returns': {
-      id: '/_shop/returns'
-      path: '/returns'
-      fullPath: '/returns'
-      preLoaderRoute: typeof ShopReturnsRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/register': {
-      id: '/_shop/register'
-      path: '/register'
-      fullPath: '/register'
-      preLoaderRoute: typeof ShopRegisterRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/privacy': {
-      id: '/_shop/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof ShopPrivacyRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/orders': {
-      id: '/_shop/orders'
-      path: '/orders'
-      fullPath: '/orders'
-      preLoaderRoute: typeof ShopOrdersRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/login': {
-      id: '/_shop/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof ShopLoginRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/forgot-password': {
-      id: '/_shop/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof ShopForgotPasswordRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/contact': {
-      id: '/_shop/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ShopContactRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/checkout': {
-      id: '/_shop/checkout'
-      path: '/checkout'
-      fullPath: '/checkout'
-      preLoaderRoute: typeof ShopCheckoutRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/categories': {
-      id: '/_shop/categories'
-      path: '/categories'
-      fullPath: '/categories'
-      preLoaderRoute: typeof ShopCategoriesRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/cart': {
-      id: '/_shop/cart'
-      path: '/cart'
-      fullPath: '/cart'
-      preLoaderRoute: typeof ShopCartRouteImport
+    '/_shop/about': {
+      id: '/_shop/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof ShopAboutRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/account': {
@@ -459,18 +354,123 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopAccountRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/_shop/about': {
-      id: '/_shop/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof ShopAboutRouteImport
+    '/_shop/cart': {
+      id: '/_shop/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof ShopCartRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/_shop/product/$productId': {
-      id: '/_shop/product/$productId'
-      path: '/product/$productId'
-      fullPath: '/product/$productId'
-      preLoaderRoute: typeof ShopProductProductIdRouteImport
+    '/_shop/categories': {
+      id: '/_shop/categories'
+      path: '/categories'
+      fullPath: '/categories'
+      preLoaderRoute: typeof ShopCategoriesRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/checkout': {
+      id: '/_shop/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof ShopCheckoutRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/contact': {
+      id: '/_shop/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ShopContactRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/forgot-password': {
+      id: '/_shop/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ShopForgotPasswordRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/login': {
+      id: '/_shop/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof ShopLoginRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/orders': {
+      id: '/_shop/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof ShopOrdersRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/privacy': {
+      id: '/_shop/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof ShopPrivacyRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/register': {
+      id: '/_shop/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof ShopRegisterRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/returns': {
+      id: '/_shop/returns'
+      path: '/returns'
+      fullPath: '/returns'
+      preLoaderRoute: typeof ShopReturnsRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/search': {
+      id: '/_shop/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof ShopSearchRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/shipping': {
+      id: '/_shop/shipping'
+      path: '/shipping'
+      fullPath: '/shipping'
+      preLoaderRoute: typeof ShopShippingRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/shop': {
+      id: '/_shop/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopShopRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/terms': {
+      id: '/_shop/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof ShopTermsRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/wishlist': {
+      id: '/_shop/wishlist'
+      path: '/wishlist'
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof ShopWishlistRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_shop/brand/$brandSlug': {
+      id: '/_shop/brand/$brandSlug'
+      path: '/brand/$brandSlug'
+      fullPath: '/brand/$brandSlug'
+      preLoaderRoute: typeof ShopBrandBrandSlugRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/category/$categorySlug': {
@@ -480,11 +480,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopCategoryCategorySlugRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/_shop/brand/$brandSlug': {
-      id: '/_shop/brand/$brandSlug'
-      path: '/brand/$brandSlug'
-      fullPath: '/brand/$brandSlug'
-      preLoaderRoute: typeof ShopBrandBrandSlugRouteImport
+    '/_shop/product/$productId': {
+      id: '/_shop/product/$productId'
+      path: '/product/$productId'
+      fullPath: '/product/$productId'
+      preLoaderRoute: typeof ShopProductProductIdRouteImport
       parentRoute: typeof ShopRoute
     }
   }

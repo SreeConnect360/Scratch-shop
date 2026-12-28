@@ -8,6 +8,16 @@
 [functions]
   directory = ".netlify/functions-internal"
 
+# Files served straight from disk. Pages drawn by the server get theirs from src/lib/security-headers.ts.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Strict-Transport-Security = "max-age=31536000"
+
 # Built files carry a fingerprint in their name, so a browser never has to ask for one twice.
 [[headers]]
   for = "/assets/*"

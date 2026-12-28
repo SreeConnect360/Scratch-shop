@@ -1,3 +1,4 @@
+import { CustomerPhoto } from "@/components/shop/CustomerPhoto";
 import { useState } from "react";
 import { Star } from "lucide-react";
 import { AdminCard, StatusChip } from "@/components/layout/AdminCommon";
@@ -75,7 +76,7 @@ export function ReviewsPanel({ productReviews, products, moderateReview, deleteR
                   </div>
                   <p className="max-w-prose text-pretty text-foreground">{review.comment}</p>
                   {(review.images ?? []).length > 0 && (
-                    <div className="flex gap-2">{review.images?.map((photo) => <img key={photo} src={photo} alt="Photo from the customer" loading="lazy" className="h-14 w-14 rounded object-cover" />)}</div>
+                    <div className="flex gap-2">{review.images?.map((photo) => <CustomerPhoto key={photo} photo={photo} alt="Photo from the customer" loading="lazy" className="h-14 w-14 rounded object-cover" />)}</div>
                   )}
                   <p className="text-xs text-muted-foreground">
                     {review.userId ? <button type="button" className="cursor-pointer text-foreground hover:text-accent" onClick={() => onOpenCustomer(String(review.userId))}>{review.userName}</button> : review.userName}

@@ -1,3 +1,4 @@
+import { CustomerPhoto } from "@/components/shop/CustomerPhoto";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusChip } from "@/components/layout/AdminCommon";
@@ -70,9 +71,7 @@ export function ReturnDetailsDialog({ request, order, onClose, onSaved }: Return
             <h3 className="mb-2 text-sm font-medium">Photos and videos from the customer</h3>
             <div className="flex flex-wrap gap-2">
               {request.images.map((url, index) => (
-                <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                  <img src={url} alt={`Customer photo ${index + 1}`} width={96} height={96} loading="lazy" className="h-24 w-24 rounded-lg object-cover" />
-                </a>
+                <CustomerPhoto key={url} photo={url} isLinked alt={`Customer photo ${index + 1}`} width={96} height={96} loading="lazy" className="h-24 w-24 rounded-lg object-cover" />
               ))}
               {request.videos.map((url) => <video key={url} src={url} controls preload="metadata" className="h-24 rounded-lg" />)}
             </div>

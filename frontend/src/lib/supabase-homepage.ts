@@ -1,11 +1,12 @@
-import { supabaseSessionHeader } from "./auth-session";
+import { getActiveToken, getAdminToken, supabaseSessionHeader } from "./auth-session";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-catalog";
 
 function getHeaders(prefer?: string) {
   const headers: Record<string, string> = {
     apikey: SUPABASE_ANON_KEY,
     Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-    ...supabaseSessionHeader(),
+    // The preview opens outside the admin pages, and only an admin may read the draft.
+    ...supabaseSessionHeader(getAdminToken() ?? getActiveToken()),
     "Content-Type": "application/json",
     Accept: "application/json",
   };

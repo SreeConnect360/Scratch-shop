@@ -8,7 +8,7 @@ import { AuthField, FormProblem, PasswordField } from "@/components/auth/AuthFie
 import { AuthShell } from "@/components/auth/AuthShell";
 import { EmailCodeDialog } from "@/components/auth/EmailCodeDialog";
 import { PasswordChecklist } from "@/components/auth/PasswordChecklist";
-import { apiPost, verifyEmailCode } from "@/lib/auth-session";
+import { apiPost, requestPasswordReset, verifyEmailCode } from "@/lib/auth-session";
 import { getPasswordError, PASSWORD_MAX_LENGTH } from "@/lib/password-rules";
 
 const forgotPasswordSearchSchema = z.object({
@@ -73,13 +73,13 @@ function ShopForgotPasswordPage() {
     setError(null);
     setIsSendingOtp(true);
     try {
-      await apiPost("/api/auth/forgot-password", { email });
+      await requestPasswordReset(email);
       setOtp("");
       setOtpStatus("idle");
       setOtpMessage("");
       setShowOtpModal(true);
       setResendCountdown(30);
-      toast.success("Code sent to your email.");
+      toast.success("If this email has an account, a code is on its way.");
     } catch (err: any) {
       setError(err.message);
       toast.error(err.message);
@@ -94,9 +94,9 @@ function ShopForgotPasswordPage() {
     setOtpStatus("idle");
     setOtpMessage("");
     try {
-      await apiPost("/api/auth/forgot-password", { email });
+      await requestPasswordReset(email);
       setResendCountdown(30);
-      toast.success("New code sent.");
+      toast.success("If this email has an account, a new code is on its way.");
     } catch (err: any) {
       setOtpStatus("invalid");
       setOtpMessage(err.message);

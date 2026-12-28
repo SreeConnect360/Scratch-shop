@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { usePortal, useCartTotal } from "@/lib/portal-state";
 import { Send, X, ShoppingBag, MapPin, Wallet, ArrowRight, ShieldAlert, Award, Tag } from "@/components/icons";
 import { answerShopperQuestion, type AssistantResponse } from "./AssistantService";
+import { getConfirmation, isYes } from "@/lib/assistant-confirm";
 import { toast } from "sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { useTheme } from "@/hooks/use-theme";
@@ -35,6 +36,8 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** A change the assistant understood but has not made, because the shopper has not agreed yet. */
+  const waitingForYes = useRef<AssistantResponse | null>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -415,7 +418,20 @@ export default function AssistantWindow({ isOpen, onClose }: { isOpen: boolean; 
     };
 
     try {
+      const waiting = waitingForYes.current;
+      waitingForYes.current = null;
+      if (waiting && isYes(textToSend)) {
+        const cardData = handleIntentExecution(waiting);
+        setMessages(prev => [...prev, { id: `msg-${Date.now()}`, role: "model", content: "Done.", intent: waiting.intent, cardData }]);
+        return;
+      }
       const response = await answerShopperQuestion(textToSend, ctxPayload);
+      const question = user || response.intent === "CLEAR_CART" ? getConfirmation(response) : null;
+      if (question) {
+        waitingForYes.current = response;
+        setMessages(prev => [...prev, { id: `msg-${Date.now()}`, role: "model", content: question }]);
+        return;
+      }
       const cardData = handleIntentExecution(response);
       
       const assistantMsg: Message = {

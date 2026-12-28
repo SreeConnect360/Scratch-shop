@@ -1,3 +1,4 @@
+import { CustomerPhoto } from "@/components/shop/CustomerPhoto";
 import { useId, useState } from "react";
 import { Loader2, Plus, X } from "@/components/icons";
 import { MAX_PHOTOS, shrinkPhoto } from "@/lib/photo-upload";
@@ -32,7 +33,7 @@ export function PhotoPicker({ photos, onChange }: PhotoPickerProps) {
       <div className="flex flex-wrap gap-3">
         {photos.map((photo, index) => (
           <div key={photo} className="relative">
-            <img src={photo} alt={`Photo ${index + 1} you added`} className="h-20 w-20 rounded-xl border border-foreground/10 object-cover" />
+            <CustomerPhoto photo={photo} alt={`Photo ${index + 1} you added`} className="h-20 w-20 rounded-xl border border-foreground/10 object-cover" />
             <button
               type="button"
               aria-label={`Remove photo ${index + 1}`}

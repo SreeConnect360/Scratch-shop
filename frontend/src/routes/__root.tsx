@@ -35,7 +35,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   return (
@@ -43,7 +43,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       <div className="max-w-md text-center">
         <p className="editorial-label text-accent">Something Interrupted</p>
         <h1 className="mt-6 font-serif text-5xl">The frame didn't load.</h1>
-        <p className="mt-4 text-sm text-muted-foreground">{error.message}</p>
+        <p className="mt-4 text-sm text-muted-foreground">Please try again in a moment.</p>
         <button
           onClick={() => {
             router.invalidate();

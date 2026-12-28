@@ -1,3 +1,4 @@
+import { CustomerPhoto } from "@/components/shop/CustomerPhoto";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
@@ -65,7 +66,7 @@ export function ReturnCard({ entry, image, onReturn }: ReturnCardProps) {
       {entry.events.length > 1 && <TrackingList events={entry.events} />}
       {entry.photos.length > 0 && (
         <div className="flex gap-3">
-          {entry.photos.map((photo, index) => <img key={photo} src={photo} alt={`Your photo ${index + 1}`} loading="lazy" className="h-16 w-16 rounded-xl object-cover" />)}
+          {entry.photos.map((photo, index) => <CustomerPhoto key={photo} photo={photo} alt={`Your photo ${index + 1}`} loading="lazy" className="h-16 w-16 rounded-xl object-cover" />)}
         </div>
       )}
     </li>
