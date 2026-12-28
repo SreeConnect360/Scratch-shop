@@ -1,3 +1,4 @@
+import { isListed } from "@/lib/bag";
 import { ImageGuard } from "@/components/shop/ImageGuard";
 import { ImageWarmup } from "@/components/shop/ImageWarmup";
 import { PageFade } from "@/components/motion/PageFade";
@@ -149,7 +150,7 @@ function ShopLayout() {
     setQuickAddProduct(product);
   };
 
-  const products = (state.products || []).filter(p => !p.status || p.status === "PUBLISHED" || p.status === "published");
+  const products = (state.products || []).filter(isListed);
 
   // Pieces that were deleted or hidden stay in saved wishlists but are not shown, so they are not counted.
   const savedIds = state.user ? state.shopWishlist[state.user.id] || [] : [];

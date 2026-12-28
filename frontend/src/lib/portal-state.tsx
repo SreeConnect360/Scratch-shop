@@ -12,6 +12,7 @@ import type { SavedStock } from "./supabase-size-stock";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import { useInBrowser } from "@/hooks/use-in-browser";
 import { BACKEND_URL } from "./config";
+import { atMostEvery, isChangeNotice, LAST_CHANGE_KEY } from "./shop-sync";
 import {
   apiFetch,
   apiPost,
@@ -768,7 +769,6 @@ function save(s: PortalState) {
     const serialized = JSON.stringify(s);
     if (window.localStorage.getItem(KEY) !== serialized) {
       window.localStorage.setItem(KEY, serialized);
-      window.dispatchEvent(new CustomEvent("reevibes-sync-event"));
     }
     if (s.homepageLayout && typeof s.homepageLayout === "object" && Object.keys(s.homepageLayout).length >= 2) {
       window.localStorage.setItem("reevibes_live_homepage_layout", JSON.stringify(s.homepageLayout));
@@ -857,6 +857,7 @@ function ensureOrderItems(updated: any, existingItems?: any[]): any[] {
 
 const ADMIN_REFRESH_MS = 15_000;
 const SHOP_REFRESH_MS = 3 * 60_000;
+const CHANGE_RELOAD_MS = 3_000;
 
 const PortalContext = createContext<Ctx | null>(null);
 
@@ -899,7 +900,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
   const notifyBroadcastSync = useCallback(() => {
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("reevibes_last_sync", Date.now().toString());
+        localStorage.setItem(LAST_CHANGE_KEY, Date.now().toString());
         window.dispatchEvent(new CustomEvent("reevibes-sync-event"));
         const bc = new BroadcastChannel("reevibes_channel");
         bc.postMessage("sync");
@@ -1554,13 +1555,9 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
 
     fetchBackendState();
 
-    const handleSync = () => {
-      fetchBackendState(true);
-    };
+    const handleSync = atMostEvery(CHANGE_RELOAD_MS, () => void fetchBackendState(true));
     const handleStorage = (e: StorageEvent) => {
-      if (e.key && (e.key.startsWith("reevibes:") || e.key === "reevibes_store_v2" || e.key === "reevibes_last_sync")) {
-        fetchBackendState(true);
-      }
+      if (isChangeNotice(e.key)) handleSync();
     };
 
     let bc: BroadcastChannel | null = null;
@@ -1568,7 +1565,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       bc = new BroadcastChannel("reevibes_channel");
       bc.onmessage = (msg) => {
         if (msg.data === "sync") {
-          fetchBackendState(true);
+          handleSync();
         } else if (msg.data && typeof msg.data === "object") {
           if (msg.data.type === "ACCOUNT_SUSPENDED") {
             setState(s => {

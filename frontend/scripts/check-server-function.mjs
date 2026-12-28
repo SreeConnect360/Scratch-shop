@@ -4,7 +4,7 @@
  * packer turns into a failing `require()`, which takes every page down.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -28,9 +28,23 @@ async function requestPages(entry) {
   process.exit(failures ? 1 : 0);
 }
 
-async function findFunctionFile(folder) {
+/** The page function must be the only one, answer every address itself, and not be hidden by a redirect. */
+async function findPageFunction(root) {
+  const folder = path.join(root, ".netlify/v1/functions");
+  const files = (await readdir(folder)).filter((file) => file.endsWith(".mjs"));
+  if (files.length !== 1) throw new Error(`Expected one page function, found: ${files.join(", ") || "none"}`);
+  const source = await readFile(path.join(folder, files[0]), "utf8");
+  if (!/"?path"?:\s*"\/\*"/.test(source)) throw new Error(`${files[0]} does not answer every address.`);
+  for (const file of ["netlify.toml", "dist/_redirects"]) {
+    const rules = await readFile(path.join(root, file), "utf8").catch(() => "");
+    if (/^[^#\n]*\/\.netlify\/functions\//m.test(rules)) throw new Error(`${file} still sends visitors to a function by name.`);
+  }
+  return path.join(folder, files[0]);
+}
+
+async function findFunctionFile(folder, name) {
   const files = await readdir(folder, { recursive: true });
-  const own = files.filter((f) => !f.includes("node_modules") && /(^|[\\/])server\.(mjs|cjs|js)$/.test(f));
+  const own = files.filter((f) => !f.includes("node_modules") && path.parse(f).name === name);
   if (own.length !== 1) throw new Error(`Expected one server file, found: ${own.join(", ") || "none"}`);
   return path.join(folder, own[0]);
 }
@@ -38,15 +52,16 @@ async function findFunctionFile(folder) {
 async function packAndCheck() {
   const { zipFunction } = await import("@netlify/zip-it-and-ship-it");
   const root = process.cwd();
+  const pageFunction = await findPageFunction(root);
   const output = await mkdtemp(path.join(tmpdir(), "reevibes-function-"));
   try {
-    const packed = await zipFunction(path.join(root, ".netlify/v1/functions/server.mjs"), output, {
+    const packed = await zipFunction(pageFunction, output, {
       archiveFormat: "none",
       basePath: root,
       config: { "*": { nodeVersion: "22" } },
     });
     // Netlify's own entry file needs its cloud runtime, so the site's function is loaded directly.
-    const own = await findFunctionFile(packed.path);
+    const own = await findFunctionFile(packed.path, path.parse(pageFunction).name);
     console.log(`packed with ${packed.bundler}: ${path.relative(packed.path, own)}`);
     const run = spawnSync(
       process.execPath,

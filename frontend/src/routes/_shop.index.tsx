@@ -1,3 +1,4 @@
+import { isListed } from "@/lib/bag";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, type ReactNode } from "react";
 import { BrandStorySection } from "@/components/home/BrandStorySection";
@@ -46,7 +47,7 @@ function ShopHome() {
   const recentIds = useRecentlyViewed(state.user?.id);
 
   const products = useMemo(
-    () => (state.products || []).filter((p) => !p.status || p.status.toUpperCase() === "PUBLISHED"),
+    () => (state.products || []).filter(isListed),
     [state.products],
   );
   const isPreview = typeof window !== "undefined" && window.location.search.includes("preview=true");

@@ -1,3 +1,4 @@
+import { isListed } from "@/lib/bag";
 import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
@@ -28,7 +29,7 @@ function SearchResultsPage() {
 
   // Display all live published products from database catalog
   const products = (state.products || []).filter(
-    p => (!p.status || p.status === "PUBLISHED" || p.status === "published") &&
+    p => isListed(p) &&
     p.visibility !== "HIDDEN"
   );
   const user = state.user;

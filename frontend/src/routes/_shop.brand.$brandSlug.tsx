@@ -1,3 +1,4 @@
+import { isListed } from "@/lib/bag";
 import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { usePortal } from "@/lib/portal-state";
@@ -25,7 +26,7 @@ function BrandProductsPage() {
 
   // Filter products by brand slug
   const filteredProducts = allProducts.filter(
-    (p) => getProductBrand(p).toLowerCase().replace(/[^a-z0-9]+/g, "-") === brandSlug && (!p.status || p.status === "PUBLISHED" || p.status === "published")
+    (p) => getProductBrand(p).toLowerCase().replace(/[^a-z0-9]+/g, "-") === brandSlug && isListed(p)
   );
 
   const wishlist = state.user ? (state.shopWishlist[state.user.id] || []) : [];

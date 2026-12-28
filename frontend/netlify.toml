@@ -24,9 +24,7 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-[[redirects]]
-  from = "/*"
-  to = "/.netlify/functions/server"
-  status = 200
+# No "/*" redirect here: the page function that Netlify's plugin writes already answers every address itself.
+# A redirect to a function by name takes the whole site down when the plugin renames that function.
 
 

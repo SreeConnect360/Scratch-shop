@@ -37,6 +37,7 @@ import { ReviewDialog } from "@/components/account/ReviewDialog";
 import { StarPicker } from "@/components/account/StarPicker";
 import { DeliveryCheck } from "@/components/shop/DeliveryCheck";
 import { ProductGallery } from "@/components/shop/ProductGallery";
+import { ProductUnavailable } from "@/components/shop/ProductUnavailable";
 import { ProductRow } from "@/components/shop/ProductRow";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { useEscape } from "@/hooks/use-escape";
@@ -46,6 +47,7 @@ import { askApp, isInApp } from "@/lib/native-app";
 import { readAddress } from "@/lib/saved-address";
 import { getProductRating } from "@/lib/product-rating";
 import { getSizeStock } from "@/lib/size-stock";
+import { isListed } from "@/lib/bag";
 import { parseProductInfoMarkup, type ProductSection } from "@/lib/data";
 import { getEligibleCouponsForProduct } from "@/lib/supabase-coupons";
 import { fetchSingleProductFromSupabase } from "@/lib/supabase-catalog";
@@ -208,11 +210,15 @@ function ProductDetail() {
   }, [productId, contextProduct]);
 
   const product = contextProduct || directProduct;
-  const isPublished = product && (!product.status || product.status === "PUBLISHED" || product.status === "published");
+  const isOnSale = Boolean(product) && isListed(product);
   const isStillLoading = !product && (isProductsLoading || isDirectFetching || !directFetchAttempted);
 
   useEffect(() => {
-    if (product) {
+    if (!isStillLoading && !isOnSale) document.title = "Not available — ReeVibes";
+  }, [isStillLoading, isOnSale]);
+
+  useEffect(() => {
+    if (product && isOnSale) {
       document.title = `${product.name} — ReeVibes`;
       recordProductView(product.id);
 
@@ -250,7 +256,7 @@ function ProductDetail() {
         }
       }
     }
-  }, [product?.id, state.user?.id]);
+  }, [product?.id, isOnSale, state.user?.id]);
 
   // Gallery of photos
   const mediaGallery = useMemo(() => {
@@ -356,7 +362,7 @@ function ProductDetail() {
     // 1. Same category, type, gender, or house/brand matches
     let matches = catalogSource.filter((p) =>
       p.id !== product?.id &&
-      (!p.status || p.status === "PUBLISHED" || p.status === "published") &&
+      isListed(p) &&
       (
         (p.category && product?.category && p.category.toLowerCase() === product?.category.toLowerCase()) ||
         (p.type && product?.type && p.type.toLowerCase() === product?.type.toLowerCase()) ||
@@ -369,7 +375,7 @@ function ProductDetail() {
     if (matches.length < 4) {
       const remaining = catalogSource.filter((p) =>
         p.id !== product?.id &&
-        (!p.status || p.status === "PUBLISHED" || p.status === "published") &&
+        isListed(p) &&
         !matches.some((m) => m.id === p.id)
       );
       matches = [...matches, ...remaining];
@@ -380,21 +386,8 @@ function ProductDetail() {
 
   if (isStillLoading) return <ProductSkeleton />;
 
-  if (!product || !isPublished) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
-        <h2 className="font-serif text-3xl font-bold">Statement Piece Not Found</h2>
-        <p className="text-muted-foreground mt-2 max-w-md">
-          This piece is no longer in the shop.
-        </p>
-        <Link
-          to="/"
-          className="mt-6 border border-accent text-accent px-6 py-2.5 text-xs font-bold uppercase tracking-widest hover:bg-accent hover:text-black transition-all rounded-full"
-        >
-          Return to Shop
-        </Link>
-      </div>
-    );
+  if (!product || !isOnSale) {
+    return <ProductUnavailable hiddenName={product?.name} suggestions={relatedProducts} />;
   }
 
   // Price calculations

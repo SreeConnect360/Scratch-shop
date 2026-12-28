@@ -13,24 +13,27 @@ import { DEFAULT_THEME, THEME_CHOICE_KEY, ThemeProvider } from "@/hooks/use-them
 import { PortalProvider } from "@/lib/portal-state";
 import { loadStorefront } from "@/lib/storefront";
 import { SUPABASE_URL } from "@/lib/supabase-catalog";
+import { NoticePage } from "@/components/shop/NoticePage";
+import { BrandLogo } from "@/components/theme/ThemeToggle";
 import { PressEffects } from "@/components/motion/PressEffects";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6">
-      <div className="max-w-md text-center">
-        <p className="editorial-label text-accent">Error 404</p>
-        <h1 className="mt-6 font-serif text-7xl">Lost in transit.</h1>
-        <p className="mt-4 text-sm text-muted-foreground">
-          The page you're searching for has stepped off the runway.
-        </p>
-        <Link
-          to="/"
-          className="mt-10 inline-flex items-center justify-center border border-foreground/40 px-8 py-3 editorial-label hover:bg-foreground hover:text-background transition-colors"
-        >
-          Return Home
-        </Link>
-      </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background">
+      <Link to="/" aria-label="ReeVibes homepage"><BrandLogo className="h-auto w-32" /></Link>
+      <NoticePage
+        label="Page not found"
+        title="This page doesn't exist"
+        links={
+          <>
+            Looking for something else? <Link to="/orders" className="underline hover:text-accent">Your orders</Link>,{" "}
+            <Link to="/search" className="underline hover:text-accent">search</Link> or{" "}
+            <Link to="/contact" className="underline hover:text-accent">contact us</Link>.
+          </>
+        }
+      >
+        The address may have a typing mistake, or the page has been moved or removed. Please check it, or carry on from here.
+      </NoticePage>
     </div>
   );
 }
@@ -129,6 +132,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: ADMIN_ADDRESS_SCRIPT }} />
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
@@ -154,6 +158,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 import { useEffect } from "react";
+import { ADMIN_ADDRESS_SCRIPT } from "@/lib/admin-script";
 import { startRenderKeepAlive } from "@/lib/render-keep-alive";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";

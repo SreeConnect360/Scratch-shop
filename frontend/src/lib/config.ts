@@ -1,4 +1,4 @@
-export const PRODUCTION_BACKEND_URL = "https://scratch-render-sj9n.onrender.com";
+export const PRODUCTION_BACKEND_URL = "https://api.reevibes.com";
 
 const getBackendUrl = () => {
   if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;

@@ -7,7 +7,7 @@ import { fetchRazorpayWebhookEvents, type RazorpayWebhookEvent } from "@/lib/sup
 import { describePayment, formatRupees, formatWhen, getOnlineRefundDue, isCashOnDelivery, summarizeItems } from "../fulfillment/fulfillment-view";
 import { ActionButton, SearchBox, StageTabs, useAction } from "../fulfillment/shared";
 
-const RAZORPAY_WEBHOOK_URL = "https://scratch-render-sj9n.onrender.com/api/webhooks/razorpay";
+const RAZORPAY_WEBHOOK_URL = "https://api.reevibes.com/api/webhooks/razorpay";
 
 const VIEWS = [
   { id: "all", label: "All orders" },
