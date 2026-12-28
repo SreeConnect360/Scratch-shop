@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /** Creates accounts and keeps the login, backend and storefront account rows in step. */
 @Service
@@ -21,6 +22,8 @@ public class AccountService {
 
     private static final String SUSPENDED_MESSAGE =
             "This account has been suspended. For any queries, please email us at reevibes05@gmail.com";
+    private static final int MAX_EMAIL_LENGTH = 100;
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@<>\"',;]+@[^\\s@<>\"',;]+");
     private static final int MIN_PASSWORD_LENGTH = 8;
     private static final int MAX_PASSWORD_LENGTH = 15;
 
@@ -39,7 +42,7 @@ public class AccountService {
     }
 
     public static String normalizeEmail(String email) {
-        if (email == null || email.isBlank() || !email.contains("@")) {
+        if (email == null || email.length() > MAX_EMAIL_LENGTH || !EMAIL.matcher(email.trim()).matches()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "A valid email is required");
         }
         return email.trim().toLowerCase(Locale.ROOT);
@@ -65,15 +68,19 @@ public class AccountService {
     }
 
     public void requireNotSuspended(String email) {
+        if (isSuspended(email)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, SUSPENDED_MESSAGE);
+        }
+    }
+
+    public boolean isSuspended(String email) {
         Integer suspended = jdbc.queryForObject("""
                 SELECT (SELECT count(*) FROM public.customer_accounts
                         WHERE lower(email) = ? AND lower(status) = 'suspended')
                      + (SELECT count(*) FROM public.platform_users
                         WHERE lower(email) = ? AND lower(status) = 'suspended')
                 """, Integer.class, email, email);
-        if (suspended != null && suspended > 0) {
-            throw new ApiException(HttpStatus.FORBIDDEN, SUSPENDED_MESSAGE);
-        }
+        return suspended != null && suspended > 0;
     }
 
     @Transactional

@@ -21,4 +21,15 @@ public interface EmailOtpRepository extends JpaRepository<EmailOtp, Long> {
     @Transactional
     @Modifying
     void deleteByEmail(String email);
+
+    /** Returns 1 while the code may still be tried. */
+    @Transactional
+    @Modifying
+    @Query("UPDATE EmailOtp e SET e.attempts = e.attempts + 1 WHERE e.id = :id AND e.attempts < :limit")
+    int countAttempt(Long id, int limit);
+
+    @Transactional
+    @Modifying
+    @Query("DELETE FROM EmailOtp e WHERE e.id = :id")
+    int useUp(Long id);
 }

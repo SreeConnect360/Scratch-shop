@@ -55,8 +55,17 @@ public class CustomerPhotos {
         }
     }
 
-    public Optional<byte[]> find(UUID id) {
-        return jdbc.query("SELECT bytes FROM private.customer_photos WHERE id = ?", (row, i) -> row.getBytes(1), id)
+    /** A photo and whether everyone may see it. Photos in a return, or in a review not yet approved, are private. */
+    public record Photo(byte[] bytes, String ownerId, boolean isPublic) {
+    }
+
+    public Optional<Photo> find(UUID id) {
+        return jdbc.query("""
+                SELECT p.bytes, p.owner_id, EXISTS (
+                    SELECT 1 FROM public.product_reviews r
+                    WHERE r.user_id = p.owner_id AND lower(r.status) = 'approved' AND strpos(r.images, p.id::text) > 0)
+                FROM private.customer_photos p WHERE p.id = ?
+                """, (row, i) -> new Photo(row.getBytes(1), row.getString(2), row.getBoolean(3)), id)
                 .stream().findFirst();
     }
 

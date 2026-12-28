@@ -10,6 +10,9 @@ RUN mvn -B -s maven-settings.xml clean package -DskipTests || (sleep 20 && mvn -
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 COPY --from=build /app/target/ai-service-0.0.1-SNAPSHOT.jar app.jar
+# A normal user: someone who breaks into the server process does not own the container.
+RUN addgroup -S app && adduser -S app -G app
+USER app
 ENV PORT=8081
 EXPOSE ${PORT}
 ENTRYPOINT ["java", "-Djava.net.preferIPv4Stack=true", "-jar", "app.jar"]

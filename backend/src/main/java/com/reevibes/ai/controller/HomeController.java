@@ -8,7 +8,6 @@ import java.time.Instant;
 import java.util.Map;
 
 @RestController
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 public class HomeController {
 
     @GetMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
@@ -225,7 +224,6 @@ public class HomeController {
         return ResponseEntity.ok(Map.of(
             "status", "UP",
             "service", "ReeVibes Production Backend",
-            "database", "Supabase PostgreSQL",
             "timestamp", Instant.now().toString()
         ));
     }

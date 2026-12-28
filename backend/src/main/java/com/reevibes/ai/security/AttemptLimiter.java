@@ -13,12 +13,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AttemptLimiter {
 
     private static final int MAX_TRACKED_KEYS = 10_000;
+    private static final long CLEAN_UP_EVERY = Duration.ofMinutes(1).toMillis();
 
     private record Window(long startedAt, int count) {
     }
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final Clock clock;
+    private volatile long cleanedUpAt;
 
     public AttemptLimiter() {
         this(Clock.systemUTC());
@@ -31,7 +33,8 @@ public class AttemptLimiter {
     /** Counts one attempt and rejects it when the key is over its limit for the period. */
     public void check(String key, int limit, Duration period) {
         long now = clock.millis();
-        if (windows.size() > MAX_TRACKED_KEYS) {
+        if (windows.size() > MAX_TRACKED_KEYS && now - cleanedUpAt > CLEAN_UP_EVERY) {
+            cleanedUpAt = now;
             windows.values().removeIf(w -> now - w.startedAt() > Duration.ofHours(1).toMillis());
         }
         Window window = windows.compute(key, (k, old) ->

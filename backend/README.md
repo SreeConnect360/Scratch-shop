@@ -19,7 +19,7 @@ Add the following environment variables in your Render Web Service settings (**E
 | Key | Value / Description |
 |---|---|
 | `DB_URL` | `jdbc:postgresql://aws-1-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0` |
-| `DB_USERNAME` | `postgres.rofhcjedmviwzysipmav` |
+| `DB_USERNAME` | `reevibes_server.rofhcjedmviwzysipmav`, once it has a password (see Security below) |
 | `DB_PASSWORD` | Supabase database password (required, no default) |
 | `RAZORPAY_KEY_ID` | Razorpay key id (required, no default) |
 | `RAZORPAY_KEY_SECRET` | Razorpay key secret (required, no default) |
@@ -31,3 +31,25 @@ Add the following environment variables in your Render Web Service settings (**E
 | `GMAIL_CLIENT_ID` | Your Google OAuth Client ID |
 | `GMAIL_CLIENT_SECRET` | Your Google OAuth Client Secret |
 | `GMAIL_REFRESH_TOKEN` | Your Google OAuth Refresh Token |
+| `APP_CORS_ORIGINS` | Optional. Websites that may call this API, separated by commas. The default is reevibes.com and this computer |
+| `TURNSTILE_SECRET` | Optional. Turns on the captcha for the forms that send a code. Publish the website with `VITE_TURNSTILE_SITE_KEY` first |
+
+## Security
+
+**Database user.** The server should not sign in as `postgres`, which can delete everything. The migration
+`20261228120000_security_hardening.sql` creates `reevibes_server`, which can only read and write the shop's rows.
+Give it a long random password in the Supabase SQL editor, then set `DB_USERNAME` and `DB_PASSWORD` in Render:
+
+```sql
+alter role reevibes_server login password 'a-long-random-password';
+```
+
+Every migration that adds a table must also add a `server_all` rule for this user, as that file does.
+
+**Admin log.** Sign-ins and changes by admins are kept for a year. Read them in the Supabase SQL editor:
+
+```sql
+select created_at, admin_email, action, target, status, address from private.admin_log order by id desc limit 100;
+```
+
+**Keep-awake job.** The scheduled job must call `/health`. That address has no request limit.

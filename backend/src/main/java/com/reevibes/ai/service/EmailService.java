@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class EmailService {
@@ -112,12 +113,8 @@ public class EmailService {
     private void sendGmailApi(String fromEmail, String toEmail, String subject, String htmlContent) {
         String accessToken = getAccessToken();
         if (accessToken == null) {
-            log.info("=== SIMULATED EMAIL ===");
-            log.info("From: {} <{}>", fromName, fromEmail);
-            log.info("To: {}", toEmail);
-            log.info("Subject: {}", subject);
-            log.info("Content: {}", htmlContent);
-            log.info("========================");
+            // Never the address or the content: one-time codes must not end up in the server's log.
+            log.warn("An email was not sent, because the Gmail settings are missing: {}", subject);
             return;
         }
 
@@ -140,12 +137,12 @@ public class EmailService {
             HttpEntity<Map<String, String>> request = new HttpEntity<>(requestBody, headers);
             ResponseEntity<String> response = restTemplate.postForEntity(sendUrl, request, String.class);
             if (response.getStatusCode() == HttpStatus.OK) {
-                log.info("Email sent successfully to {} via Gmail API", toEmail);
+                log.info("Email sent: {}", subject);
             } else {
                 log.error("Gmail API returned non-OK status: {}", response.getStatusCode());
             }
         } catch (Exception e) {
-            log.error("Failed to send email to {} via Gmail API", toEmail, e);
+            log.error("Could not send an email: {}", subject, e);
         }
     }
 
@@ -153,6 +150,17 @@ public class EmailService {
         String subject = "Email Verification - ReeVibes";
         String htmlContent = getOtpEmailTemplate(otp);
         sendGmailApi(otpFromEmail, toEmail, subject, htmlContent);
+    }
+
+    /** Sent instead of a code when someone signs up with an address that already has an account. */
+    public void sendAlreadyRegisteredEmail(String toEmail) {
+        String content = getOtpEmailTemplate("")
+                .replaceFirst("(?s)<div class='otp-container'>.*?</div>\\s*<div class='expiry'>.*?</div>\\s*</div>", "")
+                .replace("Email Verification</div>", "You already have an account</div>")
+                .replace("Your verification code is:", "Someone asked for a sign-up code for this email address, but it already has "
+                        + "a ReeVibes account. Please sign in, or choose Forgot Password if you no longer know the password.")
+                .replace("If you did not request this code", "If this was not you");
+        sendGmailApi(otpFromEmail, toEmail, "Your ReeVibes account", content);
     }
 
     public void sendWelcomeEmail(String toEmail, String name) {
@@ -237,7 +245,7 @@ public class EmailService {
                 "      <h1>Welcome to ReeVibes!</h1>" +
                 "    </div>" +
                 "    <div class='content'>" +
-                "      <div class='greeting'>Hello " + name + ",</div>" +
+                "      <div class='greeting'>Hello " + HtmlUtils.htmlEscape(name) + ",</div>" +
                 "      <div class='message'>" +
                 "        Thank you for joining ReeVibes, your premier destination for curated fashion collections. We are thrilled to welcome you to our exclusive community of design enthusiasts and curators." +
                 "      </div>" +

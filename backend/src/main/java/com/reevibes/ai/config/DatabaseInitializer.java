@@ -3,9 +3,12 @@ package com.reevibes.ai.config;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+/** Only for an empty or old database: the live one is changed by db/migrations. */
 @Component
+@ConditionalOnProperty(name = "spring.jpa.hibernate.ddl-auto", havingValue = "update")
 public class DatabaseInitializer {
 
     private final JdbcTemplate jdbcTemplate;

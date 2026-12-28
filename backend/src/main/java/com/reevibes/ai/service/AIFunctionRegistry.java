@@ -135,7 +135,7 @@ public class AIFunctionRegistry {
             }
         } catch (Exception e) {
             result.put("status", "FAILED");
-            result.put("message", "Action execution error: " + e.getMessage());
+            result.put("message", "This could not be done.");
         }
 
         return result;

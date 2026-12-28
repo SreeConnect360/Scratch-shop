@@ -8,7 +8,6 @@ import com.reevibes.ai.service.SyncService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,7 +23,6 @@ import java.util.UUID;
 /** Reviews by people who received the piece, and the photos customers send. */
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 public class ReviewController {
 
     public record Draft(String productId, Integer rating, String comment, List<String> photos) {
@@ -53,12 +51,17 @@ public class ReviewController {
         return saved;
     }
 
-    /** The random id is only known from a review or a return that shows the photo. */
+    /** Photos in approved reviews are for everyone; the others only for the customer who added them and the store. */
     @GetMapping("/photos/{photoId}")
-    public ResponseEntity<byte[]> photo(@PathVariable UUID photoId) {
-        return photos.find(photoId).map(bytes -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
-                        .header("X-Content-Type-Options", "nosniff")
-                        .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic().immutable()).body(bytes))
+    public ResponseEntity<byte[]> photo(@PathVariable UUID photoId,
+            @RequestAttribute(name = SessionPrincipal.REQUEST_ATTRIBUTE, required = false) SessionPrincipal principal) {
+        return photos.find(photoId)
+                .filter(photo -> photo.isPublic() || principal != null
+                        && (principal.admin() || principal.userId().equals(photo.ownerId())))
+                .map(photo -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+                        .cacheControl(photo.isPublic() ? CacheControl.maxAge(Duration.ofDays(1)).cachePublic()
+                                : CacheControl.noStore())
+                        .body(photo.bytes()))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

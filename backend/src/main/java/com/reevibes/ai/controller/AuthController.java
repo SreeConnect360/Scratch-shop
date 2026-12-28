@@ -2,10 +2,13 @@ package com.reevibes.ai.controller;
 
 import com.reevibes.ai.model.User;
 import com.reevibes.ai.repository.UserRepository;
+import com.reevibes.ai.security.AdminAuditLog;
 import com.reevibes.ai.security.ApiAuthInterceptor;
 import com.reevibes.ai.security.ApiException;
 import com.reevibes.ai.security.AttemptLimiter;
 import com.reevibes.ai.security.AuthTokenService;
+import com.reevibes.ai.security.CaptchaCheck;
+import com.reevibes.ai.security.ClientAddress;
 import com.reevibes.ai.security.SessionPrincipal;
 import com.reevibes.ai.service.AccountService;
 import com.reevibes.ai.service.AccountService.Account;
@@ -18,7 +21,6 @@ import org.mindrot.jbcrypt.BCrypt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -31,11 +33,15 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
     private static final int MAX_SIGNIN_ATTEMPTS = 10;
+    /** From all addresses together. Higher, so a stranger's wrong guesses do not quickly lock the owner out. */
+    private static final int MAX_SIGNIN_ATTEMPTS_ANYWHERE = 50;
+    private static final int MAX_NAME_LENGTH = 90;
+    /** The same whether the email has an account or not. */
+    private static final String CODE_SENT = "If this email can be used, a code is on its way.";
     private static final Duration SIGNIN_WINDOW = Duration.ofMinutes(15);
     /** Compared against when the email is unknown, so both cases take the same time. */
     private static final String UNKNOWN_USER_HASH = BCrypt.hashpw("unknown-user", BCrypt.gensalt());
@@ -47,9 +53,12 @@ public class AuthController {
     private final GoogleIdentityService google;
     private final EmailService emails;
     private final AttemptLimiter limiter;
+    private final CaptchaCheck captcha;
+    private final AdminAuditLog auditLog;
 
     public AuthController(UserRepository users, AccountService accounts, OtpService otps, AuthTokenService tokens,
-                          GoogleIdentityService google, EmailService emails, AttemptLimiter limiter) {
+                          GoogleIdentityService google, EmailService emails, AttemptLimiter limiter,
+                          CaptchaCheck captcha, AdminAuditLog auditLog) {
         this.users = users;
         this.accounts = accounts;
         this.otps = otps;
@@ -57,29 +66,37 @@ public class AuthController {
         this.google = google;
         this.emails = emails;
         this.limiter = limiter;
+        this.captcha = captcha;
+        this.auditLog = auditLog;
     }
 
     @PostMapping("/send-otp")
     public Map<String, Object> sendOtp(@RequestBody Map<String, String> request) {
         String email = AccountService.normalizeEmail(request.get("email"));
-        accounts.requireNotSuspended(email);
-        boolean registered = users.existsByEmail(email);
-        if ("FORGOT_PASSWORD".equalsIgnoreCase(request.get("type"))) {
-            requireRegistered(registered);
-        } else if (registered) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Email is already registered");
-        }
-        otps.send(email);
-        return Map.of("message", "OTP sent successfully");
+        captcha.require(request.get("captchaToken"));
+        boolean isReset = "FORGOT_PASSWORD".equalsIgnoreCase(request.get("type"));
+        otps.send(email, isReset ? resetRecipient(email) : signUpRecipient(email));
+        return Map.of("message", CODE_SENT);
     }
 
     @PostMapping("/forgot-password")
     public Map<String, Object> forgotPassword(@RequestBody Map<String, String> request) {
         String email = AccountService.normalizeEmail(request.get("email"));
-        accounts.requireNotSuspended(email);
-        requireRegistered(users.existsByEmail(email));
-        otps.send(email);
-        return Map.of("message", "Reset OTP sent successfully");
+        captcha.require(request.get("captchaToken"));
+        otps.send(email, resetRecipient(email));
+        return Map.of("message", CODE_SENT);
+    }
+
+    private OtpService.Recipient resetRecipient(String email) {
+        return users.existsByEmail(email) && !accounts.isSuspended(email)
+                ? OtpService.Recipient.GETS_CODE : OtpService.Recipient.NOBODY;
+    }
+
+    private OtpService.Recipient signUpRecipient(String email) {
+        if (accounts.isSuspended(email)) {
+            return OtpService.Recipient.NOBODY;
+        }
+        return users.existsByEmail(email) ? OtpService.Recipient.ALREADY_REGISTERED : OtpService.Recipient.GETS_CODE;
     }
 
     @PostMapping("/verify-otp")
@@ -97,9 +114,12 @@ public class AuthController {
         if (name == null || name.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "All fields are required");
         }
-        accounts.requireNotSuspended(email);
+        if (name.length() > MAX_NAME_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Please use a shorter name");
+        }
         AccountService.requireStrongPassword(request.get("password"));
         requireEmailProof(email, request.get("verificationToken"));
+        accounts.requireNotSuspended(email);
         Account account = accounts.register(email, name, request.get("password"));
         try {
             emails.sendWelcomeEmail(email, name);
@@ -110,18 +130,27 @@ public class AuthController {
     }
 
     @PostMapping("/signin")
-    public Map<String, Object> signIn(@RequestBody Map<String, String> request) {
-        return session("Sign in successful", authenticate(request), false);
+    public Map<String, Object> signIn(@RequestBody Map<String, String> request, HttpServletRequest call) {
+        return session("Sign in successful", authenticate(request, call), false);
     }
 
     @PostMapping("/admin/signin")
-    public Map<String, Object> adminSignIn(@RequestBody Map<String, String> request) {
-        Account account = authenticate(request);
+    public Map<String, Object> adminSignIn(@RequestBody Map<String, String> request, HttpServletRequest call) {
+        String address = ClientAddress.of(call);
+        Account account;
+        try {
+            account = authenticate(request, call);
+        } catch (ApiException e) {
+            auditLog.note(request.get("email"), "SIGN-IN REFUSED", null, e.getStatus().value(), address);
+            throw e;
+        }
         if (!accounts.isEnabledAdmin(account.email())) {
+            auditLog.note(account.email(), "SIGN-IN REFUSED", "not an admin", HttpStatus.FORBIDDEN.value(), address);
             throw new ApiException(HttpStatus.FORBIDDEN,
                     "This account has no admin access yet. An administrator must first set a new password "
                             + "with Forgot Password on the shop sign-in page.");
         }
+        auditLog.note(account.email(), "SIGN-IN", null, HttpStatus.OK.value(), address);
         return session("Sign in successful", account, true);
     }
 
@@ -141,12 +170,12 @@ public class AuthController {
     public Map<String, Object> resetPassword(@RequestBody Map<String, String> request) {
         String email = AccountService.normalizeEmail(request.get("email"));
         String password = request.get("password");
-        accounts.requireNotSuspended(email);
         AccountService.requireStrongPassword(password);
         if (!password.equals(request.get("confirmPassword"))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Passwords do not match");
         }
         requireEmailProof(email, request.get("verificationToken"));
+        accounts.requireNotSuspended(email);
         accounts.changePassword(email, password);
         tokens.revokeAllFor(email);
         return Map.of("message", "Password updated successfully");
@@ -163,14 +192,15 @@ public class AuthController {
         return Map.of("message", "Signed out");
     }
 
-    private Account authenticate(Map<String, String> request) {
+    private Account authenticate(Map<String, String> request, HttpServletRequest call) {
         String email = AccountService.normalizeEmail(request.get("email"));
         String password = request.get("password");
         if (password == null || password.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Email and password are required");
         }
-        String limitKey = "signin:" + email;
+        String limitKey = "signin:" + email + ":" + ClientAddress.of(call);
         limiter.check(limitKey, MAX_SIGNIN_ATTEMPTS, SIGNIN_WINDOW);
+        limiter.check("signin:" + email, MAX_SIGNIN_ATTEMPTS_ANYWHERE, SIGNIN_WINDOW);
         User user = users.findByEmail(email).orElse(null);
         boolean matches = BCrypt.checkpw(password, user == null ? UNKNOWN_USER_HASH : user.getPasswordHash());
         if (user == null || !matches) {
@@ -203,12 +233,6 @@ public class AuthController {
         if (!tokens.consumeEmailProof(email, verificationToken)) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     "Please verify the code sent to your email, then try again.");
-        }
-    }
-
-    private static void requireRegistered(boolean registered) {
-        if (!registered) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Email address is not registered");
         }
     }
 }

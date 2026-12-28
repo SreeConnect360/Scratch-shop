@@ -30,7 +30,6 @@ import java.util.regex.Matcher;
 
 @RestController
 @RequestMapping("/api")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 @SuppressWarnings({"null", "unchecked", "rawtypes"})
 public class ShopPortalController {
 
@@ -349,7 +348,8 @@ public class ShopPortalController {
 
     // --- HOMEPAGE LAYOUT ---
     @GetMapping("/homepage-layout")
-    public ResponseEntity<List<HomepageLayout>> getHomepageLayouts() {
+    public ResponseEntity<List<HomepageLayout>> getHomepageLayouts(
+            @RequestAttribute(name = SessionPrincipal.REQUEST_ATTRIBUTE, required = false) SessionPrincipal principal) {
         List<HomepageLayout> list = new ArrayList<>();
         try {
             list = homepageLayoutRepository.findAll();
@@ -364,6 +364,9 @@ public class ShopPortalController {
                     list.add(hl);
                 }
             } catch (Exception sqlEx) {}
+        }
+        if (principal == null || !principal.admin()) {
+            list = list.stream().filter(layout -> "published".equals(layout.getId())).toList();
         }
         return ResponseEntity.ok(list);
     }
@@ -538,8 +541,11 @@ public class ShopPortalController {
 
     // --- COUPONS ---
     @GetMapping("/coupons")
-    public ResponseEntity<List<ShopCoupon>> getCoupons() {
-        return ResponseEntity.ok(couponRepository.findAll());
+    public ResponseEntity<List<ShopCoupon>> getCoupons(
+            @RequestAttribute(name = SessionPrincipal.REQUEST_ATTRIBUTE, required = false) SessionPrincipal principal) {
+        boolean admin = principal != null && principal.admin();
+        return ResponseEntity.ok(couponRepository.findAll().stream()
+                .filter(coupon -> admin || Boolean.TRUE.equals(coupon.getActive())).toList());
     }
 
     @PostMapping("/coupons")
@@ -1085,7 +1091,7 @@ public class ShopPortalController {
             return ResponseEntity.ok(Map.of("status", "ok", "event", event, "received", true));
         } catch (Exception e) {
             System.err.println("Exception parsing Razorpay webhook payload: " + e.getMessage());
-            return ResponseEntity.ok(Map.of("status", "error", "message", e.getMessage()));
+            return ResponseEntity.ok(Map.of("status", "error", "message", "The event could not be processed."));
         }
     }
 

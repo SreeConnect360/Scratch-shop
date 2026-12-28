@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.4</version>
+        <version>3.5.16</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.reevibes</groupId>
@@ -15,6 +15,11 @@
     <description>AI Shopping Concierge Service for ReeVibes Shopping Portal</description>
 
     <properties>
+        <!-- Newer than Spring Boot's own choice, for their security fixes -->
+        <tomcat.version>10.1.63</tomcat.version>
+        <postgresql.version>42.7.15</postgresql.version>
+        <jackson-bom.version>2.21.7</jackson-bom.version>
+        <log4j2.version>2.25.6</log4j2.version>
         <java.version>17</java.version>
     </properties>
 

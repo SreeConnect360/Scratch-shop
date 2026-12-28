@@ -14,13 +14,15 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/ai")
-@CrossOrigin(origins = "*", allowedHeaders = "*")
 @RequiredArgsConstructor
 @Slf4j
 public class AIController {
+
+    private static final int MAX_MESSAGE = 500;
 
     private final AIQueryProcessingService queryProcessingService;
     private final AIFunctionRegistry functionRegistry;
@@ -34,11 +36,16 @@ public class AIController {
             @RequestBody ChatRequest request) {
         try {
             String userId = principal != null ? principal.userId() : "GUEST";
-            String sessionId = request.getSessionId() != null ? request.getSessionId() : "session-default";
+            String message = request.getMessage() == null ? "" : request.getMessage().trim();
+            if (message.isEmpty() || message.length() > MAX_MESSAGE) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Please ask in up to " + MAX_MESSAGE + " characters."));
+            }
+            // The conversation belongs to the signed-in customer. A session named by the browser could be someone else's.
+            String sessionId = principal != null ? "session-" + userId : "guest-" + UUID.randomUUID();
             
             // Process query through Hybrid Intent Registry
             Map<String, Object> assistantResponse = queryProcessingService.processQuery(
-                request.getMessage(), 
+                message,
                 userId, 
                 sessionId
             );
@@ -92,7 +99,8 @@ public class AIController {
 
             return ResponseEntity.ok(stats);
         } catch (Exception e) {
-            return ResponseEntity.status(500).body("Error loading AI analytics: " + e.getMessage());
+            log.error("Assistant figures could not be read", e);
+            return ResponseEntity.status(500).body("The assistant's figures are unavailable right now.");
         }
     }
 

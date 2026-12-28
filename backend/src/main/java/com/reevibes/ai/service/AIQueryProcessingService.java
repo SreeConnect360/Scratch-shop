@@ -11,6 +11,8 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AIQueryProcessingService {
 
+    private static final int MAX_LEARNED_PHRASE = 80;
+
     private final AIIntentRepository intentRepository;
     private final AICommandPatternRepository commandPatternRepository;
     private final AIUnknownCommandRepository unknownCommandRepository;
@@ -100,7 +102,7 @@ public class AIQueryProcessingService {
                 reply = geminiResp.getReply();
 
                 // Learn command if confidence is high (>= 85%) and intent is valid
-                if (confidence >= 0.85 && intentCode != null) {
+                if (confidence >= 0.85 && mayBeLearned(intentCode, message, userId)) {
                     Optional<AIIntent> matchedIntent = intentRepository.findByIntentCode(intentCode);
                     if (matchedIntent.isPresent()) {
                         AICommandPattern newPattern = new AICommandPattern();
@@ -163,6 +165,15 @@ public class AIQueryProcessingService {
         clientResponse.put("confidence", confidence);
 
         return clientResponse;
+    }
+
+    /**
+     * A learned phrase answers every shopper, so only signed-in people teach, and only phrases that open a page.
+     * Otherwise one person could make a common word empty everyone's bag.
+     */
+    private static boolean mayBeLearned(String intentCode, String message, String userId) {
+        return intentCode != null && intentCode.startsWith("SHOW_") && !"GUEST".equals(userId)
+                && message.length() <= MAX_LEARNED_PHRASE;
     }
 
     private String getFallbackReply(String intentCode, String originalCommand) {

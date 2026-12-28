@@ -56,6 +56,8 @@ public class AuthTokenService {
                 WHERE t.token_hash = ? AND t.kind = 'session' AND t.expires_at > now()
                   AND NOT EXISTS (SELECT 1 FROM public.customer_accounts c
                                   WHERE c.id = t.user_id AND lower(c.status) = 'suspended')
+                  AND (t.role <> 'ADMIN' OR EXISTS (SELECT 1 FROM public.admin_accounts a
+                                                    WHERE lower(a.email) = lower(t.email) AND a.enabled))
                 """,
                 (rs, i) -> new SessionPrincipal(rs.getString("user_id"), rs.getString("email"),
                         "ADMIN".equals(rs.getString("role"))),

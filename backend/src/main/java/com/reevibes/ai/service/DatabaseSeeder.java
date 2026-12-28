@@ -5,6 +5,7 @@ import com.reevibes.ai.model.AICommandPattern;
 import com.reevibes.ai.repository.AIIntentRepository;
 import com.reevibes.ai.repository.AICommandPatternRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,9 +33,29 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final ProductReviewRepository reviewRepository;
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
+    /** The server's own database user may read and write rows, not change tables. */
+    @Value("#{'${spring.jpa.hibernate.ddl-auto}' == 'update'}")
+    private boolean mayChangeTables;
+
     @Override
     public void run(String... args) throws Exception {
-        // Execute DDL dynamically to ensure Supabase database schema is aligned safely
+        if (mayChangeTables) {
+            alignTables();
+        }
+        if (intentRepository.count() == 0) {
+            seedIntents();
+        }
+        seedBuckets();
+        // seedPlatformUsers();
+        seedHomepageLayout();
+        seedCoupons();
+        seedOrders();
+        seedReturns();
+        // seedReviews(); - Disabled: reviews are created solely by verified purchasers in the shop portal
+    }
+
+    /** Old databases missed these columns. New ones get theirs from db/migrations. */
+    private void alignTables() {
         safeExecuteDdl("ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS addresses TEXT;");
         safeExecuteDdl("ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS wishlist TEXT;");
         safeExecuteDdl("ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS cart TEXT;");
@@ -107,18 +128,6 @@ public class DatabaseSeeder implements CommandLineRunner {
         safeExecuteDdl("ALTER TABLE product_reviews ADD COLUMN IF NOT EXISTS product_image TEXT;");
         safeExecuteDdl("ALTER TABLE product_reviews ADD COLUMN IF NOT EXISTS user_email VARCHAR(100);");
         safeExecuteDdl("ALTER TABLE product_reviews ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();");
-        safeExecuteDdl("DELETE FROM product_reviews WHERE id IN ('rev1', 'rev2', 'rev3', 'rev-1786283913135');");
-
-        if (intentRepository.count() == 0) {
-            seedIntents();
-        }
-        seedBuckets();
-        // seedPlatformUsers();
-        seedHomepageLayout();
-        seedCoupons();
-        seedOrders();
-        seedReturns();
-        // seedReviews(); - Disabled: reviews are created solely by verified purchasers in the shop portal
     }
 
     @Transactional

@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** One Spring context and one embedded Postgres, shared by all integration tests. */
 @SpringBootTest
@@ -40,6 +41,8 @@ public abstract class ApiTestBase {
     protected static final String PASSWORD = "Str0ng!pass";
     private static final EmbeddedPostgres POSTGRES = startPostgres();
     private static boolean migrated;
+    private static final AtomicInteger ADDRESSES = new AtomicInteger();
+    protected String address;
 
     @Autowired protected MockMvc mvc;
     @Autowired protected JdbcTemplate jdbc;
@@ -57,6 +60,12 @@ public abstract class ApiTestBase {
         registry.add("spring.datasource.username", () -> "postgres");
     }
 
+    /** Every test calls from its own network address, because attempts are counted per address. */
+    @BeforeEach
+    void moveToOwnAddress() {
+        address = "10.0." + (ADDRESSES.incrementAndGet() / 250) + "." + (ADDRESSES.get() % 250 + 1);
+    }
+
     @BeforeEach
     void migrateOnce() throws IOException {
         if (migrated) {
@@ -66,13 +75,15 @@ public abstract class ApiTestBase {
         jdbc.execute(Files.readString(Path.of("src/test/resources/storefront-tables.sql")));
         jdbc.execute("grant usage on schema public to anon; grant all on all tables in schema public to anon");
         for (String file : new String[]{"20261225120000_auth_sessions.sql", "20261225130000_lock_down_tables.sql",
-                "20261227120000_shop_notifications.sql", "20261227200000_reviews_tracking_app.sql"}) {
+                "20261227120000_shop_notifications.sql", "20261227200000_reviews_tracking_app.sql",
+                "20261228120000_security_hardening.sql"}) {
             jdbc.execute(Files.readString(Path.of("db/migrations", file)));
         }
     }
 
     protected Response call(HttpMethod method, String path, String token, Object body) throws Exception {
-        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, path);
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, path)
+                .header("CF-Connecting-IP", address);
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }
