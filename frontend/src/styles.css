@@ -1256,3 +1256,33 @@ a:has(img) {
     letter-spacing: 0.04em;
   }
 }
+
+/* The height and weight sliders of the size advisor. The part before the handle is gold. */
+.fit-slider {
+  appearance: none;
+  height: 44px;
+  cursor: pointer;
+  background: linear-gradient(var(--accent), var(--accent)) left center / var(--filled) 3px no-repeat,
+    linear-gradient(var(--border), var(--border)) center / 100% 3px no-repeat;
+}
+.fit-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--card);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  transition: scale 160ms ease-out;
+}
+.fit-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--card);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+.fit-slider:active::-webkit-slider-thumb {
+  scale: 1.15;
+}

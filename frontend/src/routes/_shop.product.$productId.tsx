@@ -39,6 +39,7 @@ import { DeliveryCheck } from "@/components/shop/DeliveryCheck";
 import { ProductGallery } from "@/components/shop/ProductGallery";
 import { ProductUnavailable } from "@/components/shop/ProductUnavailable";
 import { ProductRow } from "@/components/shop/ProductRow";
+import { SizeHelp } from "@/components/shop/size-advisor/SizeHelp";
 import { SectionHeading } from "@/components/shop/SectionHeading";
 import { useEscape } from "@/hooks/use-escape";
 import { useMyPurchase } from "@/hooks/use-my-purchase";
@@ -518,8 +519,8 @@ function ProductDetail() {
   };
 
   // Signed-out visitors can fill a bag too; it moves into their account when they sign in.
-  const handleAddToCart = () => {
-    if (isMultiSizeMode) {
+  const handleAddToCart = (size = selectedSize, isBulk = isMultiSizeMode) => {
+    if (isBulk) {
       const cleanBreakdown = Object.fromEntries(
         Object.entries(multiSizeQuantities).filter(([_, q]) => Number(q) > 0)
       );
@@ -551,7 +552,7 @@ function ProductDetail() {
       return;
     }
 
-    if (!selectedSize) {
+    if (!size) {
       shake(document.getElementById("size-choice"));
       toast.error("Please select a size before adding to bag.");
       return;
@@ -562,8 +563,8 @@ function ProductDetail() {
       house: product.house,
       price: displayFinalPrice,
       image: product.image,
-      qty: quantity,
-      selectedSize,
+      qty: Math.min(quantity, stockPerSize[size] || quantity),
+      selectedSize: size,
     };
     if (appliedCoupon) {
       item.appliedCoupon = appliedCoupon.code;
@@ -574,6 +575,13 @@ function ProductDetail() {
     addToShopCart(item);
     showAdded();
     flyToBag(shownPhoto());
+  };
+
+  /** The size advisor always answers with one size. */
+  const chooseAdvisedSize = (size: string) => {
+    setIsMultiSizeMode(false);
+    setSelectedSize(size);
+    setQuantity((current) => Math.min(current, stockPerSize[size] || current));
   };
 
   const handleBuyNow = () => {
@@ -987,6 +995,17 @@ function ProductDetail() {
                 </button>
               </div>
 
+              <SizeHelp
+                key={product.id}
+                piece={{ name: product.name, house: product.house, price: displayFinalPrice, image: product.image, category: product.category, type: product.type, gender: product.gender }}
+                stock={stockPerSize}
+                onSelect={chooseAdvisedSize}
+                onAdd={(size) => {
+                  chooseAdvisedSize(size);
+                  handleAddToCart(size, false);
+                }}
+              />
+
               {isMultiSizeMode ? (
                 /* Multi-Size Rows Layout */
                 <div className="space-y-2.5 pt-1">
@@ -1259,7 +1278,7 @@ function ProductDetail() {
                   <button
                     type="button"
                     disabled={soldOut}
-                    onClick={handleAddToCart}
+                    onClick={() => handleAddToCart()}
                     className={cn(
                       "flex-1 py-3.5 px-4 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2 group",
                       isDark
@@ -1546,7 +1565,7 @@ function ProductDetail() {
           <button
             type="button"
             disabled={soldOut}
-            onClick={handleAddToCart}
+            onClick={() => handleAddToCart()}
             className={cn(
               "flex-1 py-3.5 sm:py-4 px-4 rounded-xl border-2 font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 flex items-center justify-center gap-2",
               isDark
