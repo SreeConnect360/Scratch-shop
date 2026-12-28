@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
-import { ThemeProvider } from "@/hooks/use-theme";
+import { DEFAULT_THEME, THEME_CHOICE_KEY, ThemeProvider } from "@/hooks/use-theme";
 import { PortalProvider } from "@/lib/portal-state";
 import { loadStorefront } from "@/lib/storefront";
 import { SUPABASE_URL } from "@/lib/supabase-catalog";
@@ -103,16 +103,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         property: "og:image",
         content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/8cd86e9d-e25a-451a-a79f-f4fbd87e82e1/id-preview-283b10d1--15bfd4a3-bd5c-4a0c-8a13-a093490e4357.lovable.app-1779169156629.png",
+          "https://reevibes.com/share-image.png",
       },
       {
         name: "twitter:image",
         content:
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/8cd86e9d-e25a-451a-a79f-f4fbd87e82e1/id-preview-283b10d1--15bfd4a3-bd5c-4a0c-8a13-a093490e4357.lovable.app-1779169156629.png",
+          "https://reevibes.com/share-image.png",
       },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "icon", type: "image/png", href: "/favicon.png?v=2" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://images.unsplash.com" },
       { rel: "preconnect", href: SUPABASE_URL, crossOrigin: "anonymous" },
@@ -134,7 +135,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
             __html: `
               (function() {
                 try {
-                  var stored = localStorage.getItem('reevibes-theme') || 'dark';
+                  var stored = localStorage.getItem('${THEME_CHOICE_KEY}') === 'dark' ? 'dark' : '${DEFAULT_THEME}';
                   document.documentElement.classList.remove('light', 'dark');
                   document.documentElement.classList.add(stored);
                   document.documentElement.setAttribute('data-theme', stored);

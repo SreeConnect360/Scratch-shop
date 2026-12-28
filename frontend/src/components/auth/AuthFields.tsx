@@ -80,14 +80,10 @@ export function FormProblem({ message }: { message: string | null }) {
   );
 }
 
-export function GoogleButton({ isLoading, onClick }: { isLoading: boolean; onClick: () => void }) {
+/** The quickest way in, so it stands above the email form. */
+export function GoogleButton({ isLoading, problem, onClick }: { isLoading: boolean; problem: string | null; onClick: () => void }) {
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
-        or
-        <span className="h-px flex-1 bg-border" />
-      </div>
       <button type="button" onClick={onClick} disabled={isLoading} className="outline-btn w-full normal-case tracking-normal">
         <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
@@ -97,6 +93,12 @@ export function GoogleButton({ isLoading, onClick }: { isLoading: boolean; onCli
         </svg>
         {isLoading ? "Signing in…" : "Continue with Google"}
       </button>
+      <FormProblem message={problem} />
+      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        or use your email
+        <span className="h-px flex-1 bg-border" />
+      </div>
     </div>
   );
 }

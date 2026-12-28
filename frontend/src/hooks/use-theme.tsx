@@ -6,18 +6,21 @@ type Theme = "light" | "dark";
 type Ctx = { theme: Theme; toggleTheme: () => void; setTheme: (t: Theme) => void };
 
 const ThemeContext = createContext<Ctx | null>(null);
-const STORAGE_KEY = "reevibes-theme";
+export type { Theme };
+/** Holds a theme only once the shopper picks one. The older "reevibes-theme" was filled in for everybody. */
+export const THEME_CHOICE_KEY = "reevibes-theme-choice";
+export const DEFAULT_THEME: Theme = "light";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const isInBrowser = useInBrowser();
   const [chosen, setThemeState] = useState<Theme>(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
+      const stored = localStorage.getItem(THEME_CHOICE_KEY) as Theme | null;
       if (stored === "light" || stored === "dark") {
         return stored;
       }
     }
-    return "dark";
+    return DEFAULT_THEME;
   });
 
   useEffect(() => {
@@ -26,7 +29,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.classList.remove("light", "dark");
     root.classList.add(chosen);
     root.dataset.theme = chosen;
-    try { localStorage.setItem(STORAGE_KEY, chosen); } catch {}
     // The app colours the phone's bars to match, and takes its start screen away.
     tellApp("theme", chosen);
   }, [chosen]);
@@ -34,16 +36,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(followTaps, []);
   useEffect(followBackButton, []);
 
-  // The server always draws the dark icon; the page colours are already right before that.
-  const theme = isInBrowser ? chosen : "dark";
-  const setTheme = (t: Theme) => setThemeState(t);
-  const toggleTheme = () => setThemeState((t) => (t === "dark" ? "light" : "dark"));
+  // The server always draws the default icon; the page colours are already right before that.
+  const theme = isInBrowser ? chosen : DEFAULT_THEME;
+  const setTheme = (t: Theme) => {
+    setThemeState(t);
+    try {
+      localStorage.setItem(THEME_CHOICE_KEY, t);
+    } catch {
+      // Storage can be switched off; the choice then lasts until the page is reloaded.
+    }
+  };
+  const toggleTheme = () => setTheme(chosen === "dark" ? "light" : "dark");
 
   return <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {
   const ctx = useContext(ThemeContext);
-  if (!ctx) return { theme: "dark" as Theme, toggleTheme: () => {}, setTheme: () => {} };
+  if (!ctx) return { theme: DEFAULT_THEME, toggleTheme: () => {}, setTheme: () => {} };
   return ctx;
 }

@@ -49,6 +49,7 @@ function ShopRegisterPage() {
   const closeOtpModal = useCallback(() => setShowOtpModal(false), []);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googleProblem, setGoogleProblem] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   // Resend Countdown Timer
   useEffect(() => {
@@ -169,7 +170,7 @@ function ShopRegisterPage() {
       router.history.push(getReturnPath());
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
-      setError(message);
+      setGoogleProblem(message);
       toast.error(message);
     } finally {
       setIsGoogleLoading(false);
@@ -184,8 +185,8 @@ function ShopRegisterPage() {
 
   const googleLogin = useGoogleLogin({
     onSuccess: ({ access_token }) => openGoogleSession(() => signInWithGoogle(access_token)),
-    onError: () => setError("Google sign-in didn't finish. Please try again."),
-    onNonOAuthError: () => setError("The Google sign-in window was closed or blocked."),
+    onError: () => setGoogleProblem("Google sign-in didn't finish. Please try again."),
+    onNonOAuthError: () => setGoogleProblem("The Google sign-in window was closed or blocked."),
   });
 
   if (success) {
@@ -222,6 +223,17 @@ function ShopRegisterPage() {
           onClose={closeOtpModal}
         />
       )}
+
+      <GoogleButton
+        isLoading={isGoogleLoading}
+        problem={googleProblem}
+        onClick={() => {
+          setError(null);
+          setGoogleProblem(null);
+          if (isInApp()) void appGoogleLogin();
+          else googleLogin();
+        }}
+      />
 
       <form method="post" onSubmit={handleRegisterSubmit} className="space-y-5">
         <AuthField
@@ -294,15 +306,6 @@ function ShopRegisterPage() {
           {isCreating ? "Creating account…" : "Create account"}
         </button>
       </form>
-
-      <GoogleButton
-        isLoading={isGoogleLoading}
-        onClick={() => {
-          setError(null);
-          if (isInApp()) void appGoogleLogin();
-          else googleLogin();
-        }}
-      />
 
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}

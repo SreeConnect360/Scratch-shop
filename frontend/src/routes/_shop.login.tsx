@@ -29,10 +29,11 @@ function ShopLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [googleProblem, setGoogleProblem] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const openSession = async (signIn: () => ReturnType<typeof signInWithPassword>) => {
+  const openSession = async (signIn: () => ReturnType<typeof signInWithPassword>, report = setError) => {
     setError(null);
     try {
       const session = await signIn();
@@ -40,7 +41,7 @@ function ShopLoginPage() {
       toast.success(`Welcome back, ${session.user.firstName}!`);
       router.history.push(getReturnPath());
     } catch (err) {
-      setError(getMessage(err));
+      report(getMessage(err));
     }
   };
 
@@ -54,20 +55,20 @@ function ShopLoginPage() {
   const googleLogin = useGoogleLogin({
     onSuccess: async ({ access_token }) => {
       setIsGoogleLoading(true);
-      await openSession(() => signInWithGoogle(access_token));
+      await openSession(() => signInWithGoogle(access_token), setGoogleProblem);
       setIsGoogleLoading(false);
     },
-    onError: () => setError("Google sign-in didn't finish. Please try again."),
-    onNonOAuthError: () => setError("The Google sign-in window was closed or blocked."),
+    onError: () => setGoogleProblem("Google sign-in didn't finish. Please try again."),
+    onNonOAuthError: () => setGoogleProblem("The Google sign-in window was closed or blocked."),
   });
 
   const appGoogleLogin = async () => {
     setIsGoogleLoading(true);
     try {
       const proof = await askApp("googleSignIn", null);
-      if (proof) await openSession(() => signInWithGoogleProof(proof));
+      if (proof) await openSession(() => signInWithGoogleProof(proof), setGoogleProblem);
     } catch (err) {
-      setError(getMessage(err));
+      setGoogleProblem(getMessage(err));
     } finally {
       setIsGoogleLoading(false);
     }
@@ -79,6 +80,17 @@ function ShopLoginPage() {
       intro="Welcome back. Pick up where you left off."
       back={{ to: "/", label: "Back to shop" }}
     >
+      <GoogleButton
+        isLoading={isGoogleLoading}
+        problem={googleProblem}
+        onClick={() => {
+          setError(null);
+          setGoogleProblem(null);
+          if (isInApp()) void appGoogleLogin();
+          else googleLogin();
+        }}
+      />
+
       <form method="post" onSubmit={handleSubmit} className="space-y-5">
         <AuthField
           label="Email"
@@ -116,15 +128,6 @@ function ShopLoginPage() {
           {isLoggingIn ? "Signing in…" : "Sign in"}
         </button>
       </form>
-
-      <GoogleButton
-        isLoading={isGoogleLoading}
-        onClick={() => {
-          setError(null);
-          if (isInApp()) void appGoogleLogin();
-          else googleLogin();
-        }}
-      />
 
       <p className="text-center text-sm text-muted-foreground">
         New to ReeVibes?{" "}
