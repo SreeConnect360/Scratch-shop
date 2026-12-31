@@ -1,0 +1,54 @@
+name: reevibes_native
+description: "ReeVibes: fashion for women and men. The native Android shop."
+publish_to: 'none'
+# Higher than the current shop app (1.1.2+10), so Google Play and phones see it as its update.
+version: 2.1.0+21
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Structure
+  flutter_riverpod: ^3.3.2
+  go_router: ^17.5.0
+
+  # Data, and what is kept on the phone
+  dio: ^5.12.0
+  connectivity_plus: ^7.3.2
+  flutter_secure_storage: ^11.2.0
+  path_provider: ^2.1.6
+  cached_network_image: ^3.4.1
+  flutter_cache_manager: ^3.5.0
+
+  # Accounts, payment and messages
+  google_sign_in: ^7.2.0
+  razorpay_flutter: ^1.4.7
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
+  flutter_local_notifications: ^22.3.3
+
+  # The phone
+  # 13 needs a build system this Flutter version does not support yet.
+  permission_handler: ">=12.0.1 <13.0.0"
+  geolocator: ^14.0.1
+  image_picker: ^1.2.3
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.2
+  video_player: ^2.11.1
+  package_info_plus: ^10.2.2
+  intl: ^0.20.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

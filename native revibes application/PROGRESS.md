@@ -1,0 +1,35 @@
+# Progress
+
+**Tests**: automatic tests against a made-up shop server. **Phone**: seen working on an Android 14 test phone with the live shop, as a guest. **Needs you**: a real account, payment or phone is needed for the last step.
+
+| Part | State | Tests | Phone | Needs you |
+| --- | --- | --- | --- | --- |
+| Audit, architecture, project | done | | | |
+| Start screen, notification question | done | | yes | |
+| Homepage from the admin's layout | done | yes | yes | |
+| Catalogue, filters, search | done | yes | yes | |
+| Collections | done | yes | yes | |
+| Product page, several sizes, coupons | done | yes | yes | |
+| Size advisor and size chart | done | yes, 500+ answers equal to the website | yes | |
+| Delivery check with saved addresses | done | yes | yes | |
+| Sharing, full-screen photos | done | opens | | try once |
+| Bag, wishlist, undo, limited stock | done | yes | bag yes | |
+| Email sign-in | done | yes | wrong password refused by the real server | sign in once |
+| Google sign-in | done | | | sign in once |
+| Sign-up, reset password, change email | done | opens | | try once (sends email) |
+| Checkout: online, wallet or cash on delivery | done | yes, also cancelled, sold out and paid-but-not-recorded | yes, with the demo customer | one small real order each way |
+| Money for the wallet, gift cards | done | money yes | yes, with the demo customer | one small real payment |
+| Refund steps, courier's tracking link | done | yes | yes, with the demo customer | with a cancelled order |
+| Quick offers | done | yes, equal to the website | | |
+| Orders, tracking, cancel, invoice | done | yes, invoice only opens | yes, with the demo customer | with that order |
+| Returns with photos, reviews | done | returns yes | | with a delivered order |
+| Profile, addresses, delete account | done | profile and addresses yes | | |
+| "Use my location" | done | | | try once |
+| Notification list | done | yes | | |
+| Push notifications | done | | permission asked | send one from the admin |
+| Same bag, wishlist, addresses and wallet as the website | done | yes, also changes made offline | | |
+| Offline: last seen shop, notice, automatic retry | done | yes | yes | |
+| Small phones, large text, tablets, dark theme | done | every page | dark yes | |
+| Release APK and Play Store bundle | done | | installs over 1.1.1 | |
+
+Last run, 28 December 2026: `flutter analyze` without findings, 202 tests passed, 1 on-device test passed. Not measured: smoothness (60 frames) and start time on a real phone, because the test phone is an emulator with slow graphics. On it the app draws its first picture after 1.4 s with the older graphics engine and about 4.5 s with Flutter's current one.
