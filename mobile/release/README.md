@@ -38,7 +38,8 @@ There is nothing to paste into the code. A new fingerprint can take a few minute
 
 1. Open <https://console.firebase.google.com>, project **sreevibes**.
 2. **Project settings → Service accounts → Generate new private key**. A JSON file downloads. Keep it private.
-   A key from another project, such as the older reevibes-app, does not work with this app.
+   If Google blocks new keys, a key from the older project reevibes-app works too, once sreevibes allows it:
+   see `native revibes application/play-store/NOTIFICATIONS.md`.
 3. In Render, open the backend → **Environment** → set `FIREBASE_SERVICE_ACCOUNT` to the whole file.
 4. Save. Render restarts by itself.
 

@@ -60,7 +60,7 @@ export function NotificationsPanel({ products, coupons, buckets, customers }: No
       )}
       {reach?.phoneProblem && (
         <p role="status" className="max-w-prose rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-relaxed">
-          Phones get no notifications right now. {reach.phoneProblem} Copy the whole key file from Firebase (Project settings, Service accounts, Generate new private key) into that setting on Render, then save.
+          Phones get no notifications right now. {reach.phoneProblem}
         </p>
       )}
 

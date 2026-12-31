@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +29,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/** Sends a message to the phone app through Firebase. Does nothing until the store adds its Firebase key. */
+/**
+ * Sends a message to the phone app through Firebase. Does nothing until the store adds its Firebase key. The key may
+ * come from another Firebase project than the app, as long as that project lets it send.
+ */
 @Component
 public class AppGateway {
 
@@ -36,12 +40,20 @@ public class AppGateway {
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
     private static final Duration RENEW_BEFORE = Duration.ofMinutes(5);
     private static final String TOKEN_URL = "https://oauth2.googleapis.com/token";
+    private static final String PROJECTS_URL = "https://fcm.googleapis.com/v1/projects/";
     private static final String SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
     /** The app creates this channel; Android shows nothing for a channel it does not know. */
     private static final String CHANNEL = "reevibes_updates";
+    /** Nobody listens to this topic, and messages to it are only checked, never delivered. */
+    private static final String CHECK_TOPIC = "server-check";
 
     private final ObjectMapper json;
-    private final String projectId;
+    /** The Firebase project of the app: messages go there. */
+    private final String appProject;
+    /** The Firebase project the key was made in. */
+    private final String keyProject;
+    private final String tokenUrl;
+    private final String projectsUrl;
     private final String account;
     private final PrivateKey key;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
@@ -50,8 +62,17 @@ public class AppGateway {
     /** The last reason a phone was not reached, in words for the owner. Null after a success. */
     private volatile String problem;
 
-    public AppGateway(ObjectMapper json, @Value("${firebase.service.account:}") String saved) {
+    @Autowired
+    public AppGateway(ObjectMapper json, @Value("${firebase.service.account:}") String saved,
+                      @Value("${firebase.project.id}") String appProject) {
+        this(json, saved, appProject, TOKEN_URL, PROJECTS_URL);
+    }
+
+    AppGateway(ObjectMapper json, String saved, String appProject, String tokenUrl, String projectsUrl) {
         this.json = json;
+        this.appProject = appProject;
+        this.tokenUrl = tokenUrl;
+        this.projectsUrl = projectsUrl;
         JsonNode credentials = read(saved);
         PrivateKey readKey = null;
         try {
@@ -62,10 +83,10 @@ public class AppGateway {
         this.key = readKey;
         if (readKey == null) {
             this.problem = saved == null || saved.isBlank()
-                    ? "The setting FIREBASE_SERVICE_ACCOUNT is missing on Render."
-                    : "The setting FIREBASE_SERVICE_ACCOUNT on Render is not a working key file from Firebase.";
+                    ? "The setting FIREBASE_SERVICE_ACCOUNT is missing on Render. Copy the whole Firebase key file into it, then save."
+                    : "The setting FIREBASE_SERVICE_ACCOUNT on Render is not a working key file from Firebase. Copy the whole file again.";
         }
-        this.projectId = credentials == null ? null : credentials.path("project_id").asText();
+        this.keyProject = credentials == null ? null : credentials.path("project_id").asText();
         this.account = credentials == null ? null : credentials.path("client_email").asText();
     }
 
@@ -77,16 +98,16 @@ public class AppGateway {
         return problem;
     }
 
-    /** Asks Google for a pass with the saved key, so a wrong key is noticed before a message is sent. */
+    /** Lets Google check a message without delivering it, so a wrong key or a missing role is noticed beforehand. */
     public String check() {
         if (isReady()) {
             try {
-                accessToken();
-                if (problem != null && problem.startsWith("Google")) {
-                    problem = null;
-                }
+                HttpResponse<String> response = http.send(requestOf(Map.of("validate_only", true, "message",
+                        Map.of("topic", CHECK_TOPIC, "notification", Map.of("title", "Check")))),
+                        HttpResponse.BodyHandlers.ofString());
+                problem = response.statusCode() == 200 ? null : explain(response);
             } catch (IOException | GeneralSecurityException e) {
-                problem = e.getMessage();
+                problem = reasonOf(e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -97,12 +118,9 @@ public class AppGateway {
     CompletableFuture<PushGateway.Result> send(String device, PushMessage message) {
         HttpRequest request;
         try {
-            request = HttpRequest.newBuilder(URI.create("https://fcm.googleapis.com/v1/projects/" + projectId + "/messages:send"))
-                    .timeout(TIMEOUT).header("Authorization", "Bearer " + accessToken())
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(bodyOf(device, message)))).build();
+            request = requestOf(bodyOf(device, message));
         } catch (IOException | GeneralSecurityException e) {
-            problem = e.getMessage();
+            problem = reasonOf(e);
             log.warn("Firebase could not be used: {}", e.getMessage());
             return CompletableFuture.completedFuture(PushGateway.Result.FAILED);
         } catch (InterruptedException e) {
@@ -114,6 +132,17 @@ public class AppGateway {
                     log.warn("Firebase could not be reached: {}", error.getMessage());
                     return PushGateway.Result.FAILED;
                 });
+    }
+
+    private HttpRequest requestOf(Map<String, Object> body) throws IOException, InterruptedException, GeneralSecurityException {
+        return HttpRequest.newBuilder(URI.create(projectsUrl + appProject + "/messages:send"))
+                .timeout(TIMEOUT).header("Authorization", "Bearer " + accessToken())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body))).build();
+    }
+
+    private static String reasonOf(Exception e) {
+        return e.getMessage() == null ? "Google could not be reached." : e.getMessage();
     }
 
     static Map<String, Object> bodyOf(String device, PushMessage message) {
@@ -133,14 +162,28 @@ public class AppGateway {
             problem = null;
             return PushGateway.Result.SENT;
         }
-        if (response.statusCode() == 404 || response.body().contains("UNREGISTERED")) {
+        if (response.body().contains("UNREGISTERED")) {
             return PushGateway.Result.GONE;
         }
-        problem = response.body().contains("SENDER_ID_MISMATCH")
-                ? "The Firebase key on Render belongs to another Firebase project than the app."
-                : "Firebase answered with status " + response.statusCode() + ".";
+        problem = explain(response);
         log.warn("{} {}", problem, response.body().replaceAll("\\s+", " "));
         return PushGateway.Result.FAILED;
+    }
+
+    /** What the owner has to do when Firebase refuses a message. */
+    private String explain(HttpResponse<String> response) {
+        String body = response.body();
+        if (body.contains("SENDER_ID_MISMATCH")) {
+            return "A phone is registered with another Firebase project than " + appProject + ".";
+        }
+        if (body.contains("SERVICE_DISABLED")) {
+            return "The Firebase Cloud Messaging API is switched off in the Google project " + keyProject + ".";
+        }
+        if (response.statusCode() == 403) {
+            return "The Firebase key may not send to " + appProject + " yet. In Google Cloud, open IAM of the project "
+                    + appProject + " and give " + account + " the role Firebase Cloud Messaging API Admin.";
+        }
+        return "Firebase answered with status " + response.statusCode() + ".";
     }
 
     private synchronized String accessToken() throws IOException, InterruptedException, GeneralSecurityException {
@@ -155,7 +198,7 @@ public class AppGateway {
         signer.update(content.getBytes(StandardCharsets.US_ASCII));
         String form = "grant_type=" + URLEncoder.encode("urn:ietf:params:oauth:grant-type:jwt-bearer", StandardCharsets.UTF_8)
                 + "&assertion=" + content + "." + part(signer.sign());
-        HttpResponse<String> answer = http.send(HttpRequest.newBuilder(URI.create(TOKEN_URL)).timeout(TIMEOUT)
+        HttpResponse<String> answer = http.send(HttpRequest.newBuilder(URI.create(tokenUrl)).timeout(TIMEOUT)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
         JsonNode reply = json.readTree(answer.body());
