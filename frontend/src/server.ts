@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { getSamePlace } from "./lib/same-place";
 import { withSecurityHeaders } from "./lib/security-headers";
 
 type ServerEntry = {
@@ -71,7 +72,9 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const first = await handler.fetch(request, env, ctx);
+      const samePlace = getSamePlace(request.url, first);
+      const response = samePlace ? await handler.fetch(new Request(samePlace, request), env, ctx) : first;
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request.url);
     } catch (error) {
       console.error(error);
