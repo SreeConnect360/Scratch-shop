@@ -2,17 +2,19 @@ import { createBlankDraft, fillFromText, matchCategory, parseMoney, type Product
 
 const COLUMNS = [
   "Product Name", "Description", "Category", "Gender", "Colour", "Fabric Material", "Product Information", "Brand",
-  "Product Type", "Sizes", "Quantities", "Price", "Discounted Price", "Images URLs", "Cash on Delivery",
+  "Product Type", "Sizes", "Quantities", "Price", "Discounted Price", "Images URLs", "Cash on Delivery", "Discount on Card",
 ] as const;
 type Column = (typeof COLUMNS)[number];
 
 const EXAMPLE: readonly string[] = [
   "Classic Cotton Tee", "Everyday cotton t-shirt with a soft finish.", "T-Shirts", "Unisex", "Sage Green", "100% Cotton", "",
-  "ReeVibes", "Casual T-Shirt", "S,M,L", "12,5,10", "1299", "999", "https://example.com/front.jpg,https://example.com/back.jpg", "No",
+  "ReeVibes", "Casual T-Shirt", "S,M,L", "12,5,10", "1299", "999", "https://example.com/front.jpg,https://example.com/back.jpg", "No", "Yes",
 ];
 
 /** An empty cell means no, as for every new product. */
 const YES = /^(y|yes|true|1|on|enabled?|allowed)$/i;
+/** The percentage on the card is shown unless the sheet says no. */
+const NO = /^(n|no|false|0|off|disabled?|hidden?)$/i;
 
 const splitList = (text: string): string[] => text.split(",").map((part) => part.trim()).filter(Boolean);
 
@@ -53,6 +55,7 @@ export function readProductRows(rows: readonly (readonly unknown[])[], categorie
       type: read(row, "Product Type"),
       details: read(row, "Product Information"),
       codEnabled: YES.test(read(row, "Cash on Delivery")),
+      showCardDiscount: !NO.test(read(row, "Discount on Card")),
     }, categories);
   });
 }

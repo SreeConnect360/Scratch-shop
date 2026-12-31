@@ -119,6 +119,8 @@ export type Product = {
   isRecommended?: boolean;
   /** Shoppers may pay the courier in cash. Off unless the admin allows it. */
   codEnabled?: boolean;
+  /** Whether cards show "↓20%" beside the price. The product page always does. */
+  showCardDiscount?: boolean;
   offer?: QuickOffer;
   usual?: UsualPrice;
 };

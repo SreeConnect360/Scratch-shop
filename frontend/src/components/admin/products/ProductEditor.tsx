@@ -159,6 +159,13 @@ export function ProductEditor({ initialDrafts, categories, onSave, onClose }: Pr
               <AdminField label="Old price (₹)" hint="Only for a discount." error={problems.oldPrice}><input inputMode="decimal" className={`${FIELD_CLASS} tabular-nums`} aria-invalid={Boolean(problems.oldPrice)} {...bind("oldPrice")} /></AdminField>
             </div>
             {price > 0 && oldPrice > price && <p className="text-sm text-muted-foreground">Shoppers see {Math.round(((oldPrice - price) / oldPrice) * 100)}% off.</p>}
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+              <input type="checkbox" checked={draft.showCardDiscount} onChange={(event) => update({ showCardDiscount: event.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-accent" />
+              <span>
+                Show the discount on product cards
+                <span className="block text-xs text-muted-foreground">The ↓% beside the price in lists. The product page always shows the discount.</span>
+              </span>
+            </label>
           </Group>
           <Group title="Sizes and stock"><SizeFields sizes={draft.sizes} error={problems.sizes} onChange={(sizes) => update({ sizes })} /></Group>
           <Group title="Material and colour">

@@ -175,6 +175,7 @@ export const ProductCard = memo(function ProductCard({
   };
 
   const { price, originalPrice, percentOff } = getProductPricing(p, discountPercent);
+  const showsDrop = percentOff > 0 && p.showCardDiscount !== false;
   const rating = getProductRating(p, state.productReviews?.[p.id]);
   const soldOut = isSoldOut(p);
   const sizeNames = getSizeStock(p).filter(({ units }) => units > 0).map(({ size }) => size);
@@ -340,7 +341,7 @@ export const ProductCard = memo(function ProductCard({
                   {originalPrice}
                 </span>
               )}
-              {percentOff > 0 && (
+              {showsDrop && (
                 <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"><span aria-hidden="true">↓</span>{percentOff}%<span className="sr-only"> off</span></span>
               )}
             </div>
@@ -542,7 +543,7 @@ export const ProductCard = memo(function ProductCard({
           <p className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
             <span className="text-[13px] font-bold text-gold md:text-[15px]">{price}</span>
             {originalPrice && <s className="text-[11px] text-ink-muted md:text-xs">{originalPrice}</s>}
-            {percentOff > 0 && <span className="text-[11px] font-semibold text-emerald-600 md:text-xs dark:text-emerald-400"><span aria-hidden="true">↓</span>{percentOff}%<span className="sr-only"> off</span></span>}
+            {showsDrop && <span className="text-[11px] font-semibold text-emerald-600 md:text-xs dark:text-emerald-400"><span aria-hidden="true">↓</span>{percentOff}%<span className="sr-only"> off</span></span>}
           </p>
         </div>
 

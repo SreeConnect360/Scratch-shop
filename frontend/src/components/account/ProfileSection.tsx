@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { LogOut } from "@/components/icons";
 import type { PlatformUser } from "@/lib/data";
+import { confirmSignOut } from "@/lib/confirm";
 import { onlyLetters } from "@/lib/names";
 import { splitPhone } from "@/lib/phone";
 import { COUNTRIES, DIALING_CODES } from "@/lib/places";
@@ -33,6 +34,12 @@ export function ProfileSection({ user }: { user: PortalUser }) {
 
   /** Letters of any language, spaces, and the marks real names have. */
   const changeName = (key: "firstName" | "lastName") => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: onlyLetters(event.target.value) });
+
+  const leave = async () => {
+    if (!(await confirmSignOut())) return;
+    signOut();
+    void navigate({ to: "/" });
+  };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -105,7 +112,7 @@ export function ProfileSection({ user }: { user: PortalUser }) {
         <button type="submit" disabled={!isChanged || isSaving} className={PRIMARY}>{isSaving ? "Saving" : "Save changes"}</button>
       </form>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => { signOut(); void navigate({ to: "/" }); }} className={SECONDARY}><LogOut className="h-4 w-4" /> Sign out</button>
+        <button type="button" onClick={() => void leave()} className={SECONDARY}><LogOut className="h-4 w-4" /> Sign out</button>
         <button type="button" onClick={() => { setTyped(""); setOpen("delete"); }} className="min-h-11 cursor-pointer px-3 text-sm text-muted-foreground underline-offset-4 hover:text-rose-500 hover:underline">Delete account</button>
       </div>
       {open === "email" && <EmailDialog current={user.email} onChanged={(email) => updateUser(user.id, { email }).catch((error) => console.error("The new email could not be shown:", error))} onClose={() => setOpen(null)} />}

@@ -1,4 +1,4 @@
-import type { Product } from "@/lib/data";
+import type { Suggestions } from "@/lib/related-products";
 import { NoticePage } from "./NoticePage";
 import { ProductRow } from "./ProductRow";
 import { SectionHeading } from "./SectionHeading";
@@ -6,7 +6,7 @@ import { SectionHeading } from "./SectionHeading";
 interface ProductUnavailableProps {
   /** Set when the piece still exists but is hidden from the shop. */
   hiddenName?: string;
-  suggestions: Product[];
+  suggestions: Suggestions[];
 }
 
 export function ProductUnavailable({ hiddenName, suggestions }: ProductUnavailableProps) {
@@ -21,12 +21,12 @@ export function ProductUnavailable({ hiddenName, suggestions }: ProductUnavailab
           We don't sell this product any more, or the link has a typing mistake. The rest of the collection is still here for you.
         </NoticePage>
       )}
-      {suggestions.length > 0 && (
-        <section className="mx-auto max-w-7xl px-3 pb-20 sm:px-5">
-          <SectionHeading title="You may like these instead" />
-          <ProductRow products={suggestions} />
+      {suggestions.map(({ title, products }) => (
+        <section key={title} className="mx-auto max-w-7xl px-3 pb-16 sm:px-5">
+          <SectionHeading title={title} />
+          <ProductRow products={products} />
         </section>
-      )}
+      ))}
     </div>
   );
 }

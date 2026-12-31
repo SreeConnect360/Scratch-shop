@@ -22,5 +22,5 @@ export function ConfirmHost() {
     asked.answer(isYes);
     setAsked(null);
   };
-  return <ConfirmDialog title={asked.title} text={asked.text} confirm={asked.confirm} onConfirm={() => close(true)} onClose={() => close(false)} />;
+  return <ConfirmDialog title={asked.title} text={asked.text} confirm={asked.confirm} cancel={asked.cancel} onConfirm={() => close(true)} onClose={() => close(false)} />;
 }

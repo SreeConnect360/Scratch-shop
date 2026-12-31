@@ -5,6 +5,7 @@ import { Bell, X } from "@/components/icons";
 import { useShopNotifications } from "@/hooks/use-shop-notifications";
 import { getPushStatus, turnOffPush, turnOnPush, type PushStatus } from "@/lib/browser-push";
 import { isInApp } from "@/lib/native-app";
+import { confirmClearNotifications } from "@/lib/confirm";
 import { formatAge, type FeedItem } from "@/lib/notification-feed";
 import type { Notif } from "@/lib/portal-state";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,11 @@ export function NotificationBell({ userId, accountMessages }: NotificationBellPr
     setIsOpen(open);
     // Marked on closing, so new ones still stand out while the list is being read.
     if (!open && unreadCount > 0) markRead();
+  };
+
+  const clear = async () => {
+    const ids = items.map(({ id }) => id);
+    if (await confirmClearNotifications()) dismiss(ids);
   };
 
   return (
@@ -53,7 +59,7 @@ export function NotificationBell({ userId, accountMessages }: NotificationBellPr
           <div className="flex items-center justify-between gap-3 border-b border-border py-3 pl-5 pr-3">
             <h2 className="font-serif text-lg">Notifications</h2>
             {items.length > 0 && (
-              <button type="button" onClick={() => dismiss(items.map(({ id }) => id))} className="min-h-10 cursor-pointer rounded-full px-3 text-xs font-semibold text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => void clear()} className="min-h-10 cursor-pointer rounded-full px-3 text-xs font-semibold text-muted-foreground hover:text-foreground">
                 Clear all
               </button>
             )}

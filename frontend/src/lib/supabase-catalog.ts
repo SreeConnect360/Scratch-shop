@@ -161,6 +161,7 @@ export function mapSupabaseRowToProduct(row: any): Product {
     discountExpiryDate: row.discount_expiry_date || undefined,
     discountBuyersCount: row.discount_buyers_count || 0,
     codEnabled: Boolean(row.cod_enabled),
+    showCardDiscount: row.show_card_discount !== false,
     createdAt: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || new Date().toISOString(),
   } as Product;
@@ -315,6 +316,7 @@ export async function patchCatalogProductInSupabase(
     if (patch.inStock !== undefined) fieldsToUpdate.in_stock = Boolean(patch.inStock);
 
     if (patch.codEnabled !== undefined) fieldsToUpdate.cod_enabled = Boolean(patch.codEnabled);
+    if (patch.showCardDiscount !== undefined) fieldsToUpdate.show_card_discount = Boolean(patch.showCardDiscount);
     if (patch.isFeatured !== undefined) fieldsToUpdate.is_featured = Boolean(patch.isFeatured);
     if (patch.isNew !== undefined) fieldsToUpdate.is_new = Boolean(patch.isNew);
     if (patch.isNewArrival !== undefined) fieldsToUpdate.is_new_arrival = Boolean(patch.isNewArrival);
@@ -447,6 +449,7 @@ export async function upsertCatalogProductToSupabase(edited: any): Promise<{ ok:
       seo_description: p.seoDescription || "",
       seo_keywords: p.seoKeywords || "",
       cod_enabled: Boolean(p.codEnabled),
+      show_card_discount: p.showCardDiscount !== false,
       raw_json: JSON.stringify({ ...p, id }),
       updated_at: new Date().toISOString(),
     };

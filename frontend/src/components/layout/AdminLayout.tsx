@@ -10,6 +10,8 @@ import {
   LayoutGrid, Users, Menu, X, ShoppingBag, Truck,
   RefreshCw, Ticket, Star, Contact, Layers, CreditCard, Palette, Boxes, ArrowUpRight, Bell
 } from "lucide-react";
+import { ConfirmHost } from "@/components/shop/ConfirmHost";
+import { confirmAction } from "@/lib/confirm";
 import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ShopAdminPortal } from "./ShopAdminPortal";
 
@@ -78,7 +80,8 @@ export function AdminLayout() {
   const activeTab = search.tab || "overview";
   const pageTitle = SHOP_NAV.find((item) => item.search?.tab === search.tab)?.label ?? "Overview";
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    if (!(await confirmAction({ title: "Sign out of the admin?", text: "You need your password to come back.", confirm: "Sign out", cancel: "Stay" }))) return;
     endAdminSession();
     window.location.reload();
   };
@@ -178,6 +181,7 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <ConfirmHost />
       <aside className="hidden lg:flex fixed inset-y-0 left-0 w-60 flex-col border-r border-border-subtle liquid-glass rounded-none z-40">
         <Link to="/admin" className="px-6 pt-8 pb-4 block">
           <BrandLogo className="w-32 h-auto" />
@@ -185,7 +189,7 @@ export function AdminLayout() {
 
         <nav aria-label="Admin" className="flex-1 overflow-y-auto"><NavList id="admin-side" /></nav>
         <div className="flex items-center justify-between border-t border-border-subtle px-6 py-4">
-          <button type="button" onClick={handleSignOut} className="min-h-10 cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground">Sign out</button>
+          <button type="button" onClick={() => void handleSignOut()} className="min-h-10 cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground">Sign out</button>
           <ThemeToggle />
         </div>
       </aside>
@@ -227,7 +231,7 @@ export function AdminLayout() {
               <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="flex h-11 w-11 items-center justify-center"><X className="w-5 h-5" /></button>
             </div>
             <NavList id="admin-menu" onClick={() => setOpen(false)} />
-            <button type="button" onClick={handleSignOut} className="mt-4 min-h-11 cursor-pointer px-6 text-sm text-muted-foreground">Sign out</button>
+            <button type="button" onClick={() => void handleSignOut()} className="mt-4 min-h-11 cursor-pointer px-6 text-sm text-muted-foreground">Sign out</button>
           </motion.div>
         )}
       </AnimatePresence>

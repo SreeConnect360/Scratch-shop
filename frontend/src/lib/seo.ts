@@ -1,3 +1,4 @@
+import { PRODUCTION_BACKEND_URL } from "./config";
 import { isListed } from "./bag";
 import { toPublicAddress } from "./clean-urls";
 import type { Product } from "./data";
@@ -98,6 +99,9 @@ const script = (data: Meta) => ({ type: "application/ld+json", children: JSON.st
 
 export const productTitle = (product: Product): string => `${product.seoTitle?.trim() || writeSearchTitle(describe(product))} — ${STORE}`;
 
+/** What other apps show for a shared link: the photo beside the store's name, drawn by the server. */
+const sharePicture = (product: Product): string => `${PRODUCTION_BACKEND_URL}/api/products/${encodeURIComponent(product.id)}/share.jpg`;
+
 export function productHead(product: Product | undefined): { meta: Meta[]; scripts: ReturnType<typeof script>[] } {
   if (!product || !isListed(product)) return { meta: [{ title: `Not available — ${STORE}` }, { name: "robots", content: "noindex" }], scripts: [] };
   const about = describe(product);
@@ -116,7 +120,14 @@ export function productHead(product: Product | undefined): { meta: Meta[]; scrip
       { property: "product:price:currency", content: "INR" },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
-      ...(photo ? [{ property: "og:image", content: photo }, { property: "og:image:alt", content: describePhoto(product) }, { name: "twitter:image", content: photo }] : []),
+      ...(photo ? [
+        { property: "og:image", content: sharePicture(product) },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: describePhoto(product) },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:image", content: sharePicture(product) },
+      ] : []),
     ],
     scripts: [script(productData(product)), script(breadcrumbs(product))],
   };

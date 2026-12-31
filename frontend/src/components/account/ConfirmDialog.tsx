@@ -7,6 +7,7 @@ interface ConfirmDialogProps {
   title: string;
   text: string;
   confirm: string;
+  cancel?: string;
   isBusy?: boolean;
   isBlocked?: boolean;
   onConfirm: () => void;
@@ -14,7 +15,7 @@ interface ConfirmDialogProps {
   children?: ReactNode;
 }
 
-export function ConfirmDialog({ title, text, confirm, isBusy, isBlocked, onConfirm, onClose, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, text, confirm, cancel = "Keep it", isBusy, isBlocked, onConfirm, onClose, children }: ConfirmDialogProps) {
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !isBusy && onClose()}>
       <DialogContent className={DIALOG}>
@@ -24,7 +25,7 @@ export function ConfirmDialog({ title, text, confirm, isBusy, isBlocked, onConfi
         </div>
         {children}
         <div className="flex flex-wrap justify-end gap-3">
-          <button type="button" onClick={onClose} disabled={isBusy} className={SECONDARY}>Keep it</button>
+          <button type="button" onClick={onClose} disabled={isBusy} className={SECONDARY}>{cancel}</button>
           <button type="button" onClick={onConfirm} disabled={isBusy || isBlocked} className={cn(PRIMARY, "bg-rose-600 text-white")}>{confirm}</button>
         </div>
       </DialogContent>

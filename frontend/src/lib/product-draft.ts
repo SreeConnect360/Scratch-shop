@@ -40,6 +40,8 @@ export interface ProductDraft {
   seoDescription: string;
   /** Shoppers may pay for it in cash when it arrives. */
   codEnabled: boolean;
+  /** Cards show the percentage beside the price. */
+  showCardDiscount: boolean;
 }
 
 export type DraftField = "name" | "price" | "oldPrice" | "category" | "photos" | "sizes";
@@ -65,6 +67,7 @@ export function createBlankDraft(): ProductDraft {
     photos: [], sizes: ["S", "M", "L", "XL"].map((size) => ({ size, units: "" })), color: "", fabric: "", type: "", badge: "",
     sku: newSku(), storyTitle: "", story: "", details: "", seoTitle: "", seoDescription: "",
     codEnabled: false,
+    showCardDiscount: true,
   };
 }
 
@@ -97,6 +100,7 @@ export function toDraft(shown: Product): ProductDraft {
     seoTitle: product.seoTitle ?? "",
     seoDescription: product.seoDescription ?? "",
     codEnabled: Boolean(product.codEnabled),
+    showCardDiscount: product.showCardDiscount !== false,
   };
 }
 
@@ -194,6 +198,7 @@ export function finalizeDraft(draft: ProductDraft, isLive: boolean): Omit<Produc
     seoDescription: draft.seoDescription.trim(),
     seoKeywords: writeKeywords(draft),
     codEnabled: draft.codEnabled,
+    showCardDiscount: draft.showCardDiscount,
     status: isLive ? "PUBLISHED" : "UNPUBLISHED",
     visibility: isLive ? "VISIBLE" : "HIDDEN",
   } as Omit<Product, "id">;

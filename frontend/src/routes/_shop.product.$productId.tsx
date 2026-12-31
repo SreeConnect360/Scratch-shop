@@ -38,6 +38,7 @@ import { StarPicker } from "@/components/account/StarPicker";
 import { DeliveryCheck } from "@/components/shop/DeliveryCheck";
 import { ProductGallery } from "@/components/shop/ProductGallery";
 import { ProductUnavailable } from "@/components/shop/ProductUnavailable";
+import { suggestFor } from "@/lib/related-products";
 import { ProductRow } from "@/components/shop/ProductRow";
 import { SizeHelp } from "@/components/shop/size-advisor/SizeHelp";
 import { SectionHeading } from "@/components/shop/SectionHeading";
@@ -367,40 +368,13 @@ function ProductDetail() {
   };
   const [reviewing, setReviewing] = useState<{ purchase: MyPurchase; stars: number } | null>(null);
 
-  // Related products calculation with robust multi-layer fallback (Hook must be called before early returns)
-  const relatedProducts = useMemo(() => {
-    const catalogSource = products || [];
-    if (!catalogSource || catalogSource.length === 0) return [];
-    
-    // 1. Same category, type, gender, or house/brand matches
-    let matches = catalogSource.filter((p) =>
-      p.id !== product?.id &&
-      isListed(p) &&
-      (
-        (p.category && product?.category && p.category.toLowerCase() === product?.category.toLowerCase()) ||
-        (p.type && product?.type && p.type.toLowerCase() === product?.type.toLowerCase()) ||
-        (p.gender && product?.gender && p.gender.toLowerCase() === product?.gender.toLowerCase()) ||
-        (p.house && product?.house && p.house.toLowerCase() === product?.house.toLowerCase())
-      )
-    );
-
-    // 2. If fewer than 4 matches, fill with other published products from catalogSource
-    if (matches.length < 4) {
-      const remaining = catalogSource.filter((p) =>
-        p.id !== product?.id &&
-        isListed(p) &&
-        !matches.some((m) => m.id === p.id)
-      );
-      matches = [...matches, ...remaining];
-    }
-
-    return matches.slice(0, 4);
-  }, [products, product?.id, product?.category, product?.type, product?.gender, product?.house]);
+  // Before the early returns below: hooks have to run every time.
+  const suggestions = useMemo(() => suggestFor(product, (products ?? []).filter(isListed)), [products, product]);
 
   if (isStillLoading) return <ProductSkeleton />;
 
   if (!product || !isOnSale) {
-    return <ProductUnavailable hiddenName={product?.name} suggestions={relatedProducts} />;
+    return <ProductUnavailable hiddenName={product?.name} suggestions={suggestions} />;
   }
 
   // Price calculations
@@ -1429,13 +1403,12 @@ function ProductDetail() {
           </div>
         </div>
 
-        {/* ─── RELATED PRODUCTS / YOU MAY ALSO LIKE SECTION ──────────────────── */}
-        {relatedProducts.length > 0 && (
-          <div className="mt-16 pt-10 border-t border-border/40 space-y-6">
-            <SectionHeading title="You may also like" />
-            <ProductRow products={relatedProducts} />
-          </div>
-        )}
+        {suggestions.map(({ title, products: pieces }) => (
+          <section key={title} className="mt-16 space-y-6 border-t border-border/40 pt-10">
+            <SectionHeading title={title} />
+            <ProductRow products={pieces} />
+          </section>
+        ))}
       </div>
 
       {/* ─── ELEGANT SHARE APPS MODAL ─────────────────────────────────────── */}

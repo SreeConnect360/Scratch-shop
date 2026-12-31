@@ -139,7 +139,7 @@ export async function fetchDocumentUrl(url: string): Promise<string> {
   if (!url.startsWith("/")) return url;
   const response = await apiFetch(url);
   if (!response.ok) throw new Error("The document could not be loaded.");
-  return URL.createObjectURL(new Blob([await response.text()], { type: "text/html" }));
+  return URL.createObjectURL(await response.blob());
 }
 
 function endSession(token: string | null, forget: () => void): void {

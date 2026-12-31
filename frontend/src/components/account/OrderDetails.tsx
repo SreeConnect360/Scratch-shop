@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { ArrowLeft, Copy, ExternalLink, FileText, MapPin, Star, Truck } from "@/components/icons";
 import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
 import { getOrderTimeline } from "@/lib/customer-timeline";
-import { openDocument } from "@/lib/documents";
 import {
   canCancel, formatDay, formatMoney, headlineOf, isDelivered, isOnItsWay, lineTotal, placeOf, refreshOrder, returnableUnits, returnDaysLeft,
   sizesOf, todayInIndia, unitsOf, type MyOrder, type MyPurchase, type MyReturn, type OrderLine,
@@ -12,6 +11,7 @@ import {
 import { getProductSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { CancelDialog } from "./CancelDialog";
+import { InvoiceDialog } from "./InvoiceDialog";
 import { RefundCard } from "./RefundCard";
 import { ReturnDialog } from "./ReturnDialog";
 import { TrackingList } from "./TrackingList";
@@ -31,6 +31,7 @@ interface OrderDetailsProps {
 export function OrderDetails({ order, returns, purchases, onReview, onOrder, onChanged }: OrderDetailsProps) {
   const [returning, setReturning] = useState<OrderLine | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [hasInvoice, setHasInvoice] = useState(false);
   const moving = isOnItsWay(order);
 
   useEffect(() => {
@@ -48,14 +49,6 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
   const listed = order.lines.reduce((sum, line) => sum + lineTotal(line), 0);
   const { deliverTo } = order;
   const place = placeOf(order);
-
-  const openInvoice = async () => {
-    try {
-      await openDocument(`/api/orders/${encodeURIComponent(order.id)}/print-invoice`, `Invoice ${order.id}`);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The invoice could not be opened.");
-    }
-  };
 
   const copyNumber = () =>
     navigator.clipboard.writeText(order.trackingNumber ?? "").then(
@@ -165,12 +158,13 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={() => void openInvoice()} className={SECONDARY}><FileText className="h-4 w-4" /> Invoice</button>
+        <button type="button" onClick={() => setHasInvoice(true)} className={SECONDARY}><FileText className="h-4 w-4" /> Invoice</button>
         <Link to="/contact" className={SECONDARY}>Get help</Link>
         {canCancel(order) && <button type="button" onClick={() => setIsCancelling(true)} className={cn(SECONDARY, "hover:border-rose-500 hover:text-rose-500")}>Cancel order</button>}
       </div>
 
       {returning && <ReturnDialog order={order} line={returning} maxUnits={returnableUnits(returning, order, returns)} onClose={() => setReturning(null)} onRequested={onChanged} />}
+      {hasInvoice && <InvoiceDialog orderId={order.id} onClose={() => setHasInvoice(false)} />}
       {isCancelling && <CancelDialog order={order} onClose={() => setIsCancelling(false)} onCancelled={(cancelled) => { onOrder(cancelled); onChanged(); }} />}
     </div>
   );
