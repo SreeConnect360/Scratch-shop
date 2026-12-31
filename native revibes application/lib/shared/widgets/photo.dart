@@ -185,18 +185,21 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    return AnimatedBuilder(
-      animation: _band,
-      builder: (_, _) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.radius),
-          gradient: LinearGradient(
-            begin: Alignment(-3 + _band.value * 4, 0),
-            end: Alignment(-1 + _band.value * 4, 0),
-            colors: [brand.surface2, brand.surface, brand.surface2],
+    // On its own layer, or the whole list would be drawn again with every step of the light.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _band,
+        builder: (_, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(-3 + _band.value * 4, 0),
+              end: Alignment(-1 + _band.value * 4, 0),
+              colors: [brand.surface2, brand.surface, brand.surface2],
+            ),
           ),
+          child: const SizedBox.expand(),
         ),
-        child: const SizedBox.expand(),
       ),
     );
   }

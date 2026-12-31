@@ -54,6 +54,9 @@ class FakeShop implements HttpClientAdapter {
 
   bool isOffline = false;
 
+  /// Parts of addresses that do not answer, and how often.
+  final Map<String, int> hiccups = {};
+
   /// How many of the next attempts to record an order fail.
   int refusedOrders = 0;
   final List<({String method, String path, Object? body})> requests = [];
@@ -67,8 +70,18 @@ class FakeShop implements HttpClientAdapter {
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     if (isOffline) throw DioException.connectionError(requestOptions: options, reason: 'No network');
     final path = options.uri.path;
+    for (final MapEntry(:key, value: left) in hiccups.entries.toList()) {
+      if (left == 0 || !path.endsWith(key)) continue;
+      hiccups[key] = left - 1;
+      throw DioException.connectionError(requestOptions: options, reason: 'A hiccup');
+    }
     final body = options.data is String ? jsonDecode(options.data as String) : null;
     requests.add((method: options.method, path: path, body: body));
+    if (path.endsWith('/invoice.pdf')) {
+      // The real server refuses to send a PDF to someone who asks for something else.
+      final isFine = options.headers['Accept'] == 'application/pdf';
+      return ResponseBody.fromBytes(isFine ? [37, 80, 68, 70] : const [], isFine ? 200 : 406);
+    }
     final (status, answer) = path.contains('/rest/v1/') ? (200, _table(options.method, path.split('/').last, body)) : _server(options.method, path, body);
     return ResponseBody.fromString(jsonEncode(answer), status, headers: {
       Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -141,6 +154,36 @@ class FakePayment extends Payment {
   }
 }
 
+/// One white dot for a page, and a list of what was saved.
+class FakeDocuments extends Documents {
+  final List<String> saved = [];
+
+  @override
+  Future<List<Uint8List>> pages(Uint8List file, {required int width}) async => [
+        base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+      ];
+
+  @override
+  Future<String?> save(Uint8List file, {required String name}) async {
+    saved.add(name);
+    return 'content://downloads/1';
+  }
+
+  @override
+  Future<void> open(String place) async {}
+}
+
+class FakeScreen extends PhoneScreen {
+  bool? keys;
+  final List<bool> calls = [];
+
+  @override
+  Future<bool?> hasKeys() async => keys;
+
+  @override
+  Future<void> protect({required bool isOn}) async => calls.add(isOn);
+}
+
 class FakePush extends PushMessages {
   @override
   Future<void> listen({required void Function(String link) onOpen, required void Function() onArrive}) async {}
@@ -176,6 +219,8 @@ class TestPhone {
   final LocalStore store;
   final MemorySecureStore secure = MemorySecureStore();
   final FakePayment payment = FakePayment();
+  final FakeDocuments documents = FakeDocuments();
+  final FakeScreen screen = FakeScreen();
 
   List<Override> get overrides => [
         localStoreProvider.overrideWithValue(store),
@@ -188,6 +233,8 @@ class TestPhone {
             )),
         onlineProvider.overrideWith(FakeOnline.new),
         paymentProvider.overrideWithValue(payment),
+        documentsProvider.overrideWithValue(documents),
+        phoneScreenProvider.overrideWithValue(screen),
         pushMessagesProvider.overrideWithValue(FakePush()),
         openedLinksProvider.overrideWithValue(FakeLinks()),
       ];

@@ -64,7 +64,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     final product = widget.product;
     final pricing = product.pricing;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + context.coveredBelow),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

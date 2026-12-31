@@ -142,7 +142,9 @@ class CatalogNotifier extends Notifier<Catalog> {
     // Best sellers come from the server, which can be slow to wake up. The shop doesn't wait for them.
     unawaited(_attempt(_loadSold));
     final problems = await Future.wait([_loadProducts, _loadCollections, _loadLayout, _loadCoupons, _loadReviews, _loadContact].map(_attempt));
-    state = state.copyWith(isLoading: false, problem: () => problems.nonNulls.firstOrNull);
+    // One part that failed is no reason to call the phone offline: the others got through, and it is asked for again.
+    final hasFailed = state.products.isEmpty || problems.every((problem) => problem != null);
+    state = state.copyWith(isLoading: false, problem: () => hasFailed ? problems.nonNulls.firstOrNull : null);
   }
 
   Future<AppProblem?> _attempt(Future<void> Function() load) async {

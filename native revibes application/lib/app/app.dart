@@ -21,6 +21,7 @@ import '../features/splash/splash_overlay.dart';
 import '../shared/widgets/messages.dart';
 import '../shared/widgets/photo.dart';
 import 'navigation.dart';
+import 'navigation_keys.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
@@ -189,7 +190,7 @@ class _ShopAppState extends ConsumerState<ShopApp> {
       builder: (context, page) {
         final framed = AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayFor(Theme.of(context).brightness),
-          child: MediaQuery.withClampedTextScaling(maxScaleFactor: _largestText, child: page!),
+          child: NavigationKeys(child: MediaQuery.withClampedTextScaling(maxScaleFactor: _largestText, child: page!)),
         );
         return widget.hasSplash ? SplashOverlay(onDone: _start, child: framed) : framed;
       },

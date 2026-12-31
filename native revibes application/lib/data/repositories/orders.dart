@@ -141,7 +141,7 @@ class OrdersNotifier extends Notifier<MyOrders> {
     unawaited(refresh());
   }
 
-  Future<String> invoice(String id) => ref.read(apiProvider).page('$_orders/${Uri.encodeComponent(id)}/print-invoice');
+  Future<Uint8List> invoice(String id) => ref.read(apiProvider).pdf('$_orders/${Uri.encodeComponent(id)}/invoice.pdf');
 }
 
 /// What Razorpay hands over after a payment. Only the server can tell whether it is genuine.

@@ -1,33 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/brand.dart';
+import '../../core/services/phone.dart';
+import '../../data/repositories/services.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/photo.dart';
 
-/// Opens photos full screen. Answers the one that was looked at last.
-Future<int?> openPhotos(BuildContext context, List<String> photos, {int start = 0, String name = '', Map<String, String> headers = const {}}) =>
+/// Opens photos full screen. Answers the one that was looked at last. [isProtected] keeps them out of screenshots and
+/// screen recordings while they are open.
+Future<int?> openPhotos(BuildContext context, List<String> photos, {int start = 0, String name = '', Map<String, String> headers = const {}, bool isProtected = false}) =>
     Navigator.of(context, rootNavigator: true).push<int>(PageRouteBuilder(
       opaque: false,
       transitionDuration: Motion.base,
       reverseTransitionDuration: Motion.fast,
-      pageBuilder: (_, _, _) => PhotoViewer(photos: photos, start: start, name: name, headers: headers),
+      pageBuilder: (_, _, _) => PhotoViewer(photos: photos, start: start, name: name, headers: headers, isProtected: isProtected),
       transitionsBuilder: (_, shown, _, child) => FadeTransition(opacity: shown, child: child),
     ));
 
 /// Pinch or double tap to zoom, swipe for the next photo, pull down to close.
-class PhotoViewer extends StatefulWidget {
-  const PhotoViewer({super.key, required this.photos, this.start = 0, this.name = '', this.headers = const {}});
+class PhotoViewer extends ConsumerStatefulWidget {
+  const PhotoViewer({super.key, required this.photos, this.start = 0, this.name = '', this.headers = const {}, this.isProtected = false});
 
   final List<String> photos;
   final int start;
   final String name;
   final Map<String, String> headers;
+  final bool isProtected;
 
   @override
-  State<PhotoViewer> createState() => _PhotoViewerState();
+  ConsumerState<PhotoViewer> createState() => _PhotoViewerState();
 }
 
-class _PhotoViewerState extends State<PhotoViewer> {
+class _PhotoViewerState extends ConsumerState<PhotoViewer> {
   static const double _closeAfter = 120;
   static const double _closeSpeed = 900;
 
@@ -36,9 +43,17 @@ class _PhotoViewerState extends State<PhotoViewer> {
   bool _isZoomed = false;
   bool _isPulling = false;
   double _pulled = 0;
+  late final PhoneScreen _screen = ref.read(phoneScreenProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isProtected) unawaited(_screen.protect(isOn: true));
+  }
 
   @override
   void dispose() {
+    if (widget.isProtected) unawaited(_screen.protect(isOn: false));
     _pages.dispose();
     super.dispose();
   }
@@ -136,7 +151,7 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> with SingleTickerProvide
   static const double _largest = 4;
 
   final TransformationController _view = TransformationController();
-  late final AnimationController _glide = AnimationController(vsync: this, duration: Motion.base)..addListener(() => _view.value = _path!.value);
+  late final AnimationController _glide;
   Animation<Matrix4>? _path;
   Offset _tappedAt = Offset.zero;
   bool _isZoomed = false;
@@ -144,6 +159,8 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> with SingleTickerProvide
   @override
   void initState() {
     super.initState();
+    // Made here and not at the first double tap: without one it would be made while the page is being taken down.
+    _glide = AnimationController(vsync: this, duration: Motion.base)..addListener(() => _view.value = _path!.value);
     _view.addListener(_check);
   }
 

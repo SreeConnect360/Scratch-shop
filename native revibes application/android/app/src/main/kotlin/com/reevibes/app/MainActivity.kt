@@ -1,21 +1,23 @@
 package com.reevibes.app
 
-import android.content.Context
 import android.content.Intent
-import android.print.PrintAttributes
-import android.print.PrintManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowInsets
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-/** Hands tapped shop links to the app, and invoices to Android's own "print or save as PDF" screen. */
+/** What the app needs from Android itself: tapped shop links, invoices, screen protection and a smooth screen. */
 class MainActivity : FlutterActivity() {
     private var links: MethodChannel? = null
+    private var documents: Documents? = null
 
-    /** Android drops the document if nothing holds on to it while the print screen is open. */
-    private var printing: WebView? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        useFastestScreen()
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,12 +27,24 @@ class MainActivity : FlutterActivity() {
                 if (call.method == "first") result.success(linkOf(intent)) else result.notImplemented()
             }
         }
-        MethodChannel(messenger, "com.reevibes.app/documents").setMethodCallHandler { call, result ->
-            val html = call.argument<String>("html")
-            if (call.method != "print" || html == null) return@setMethodCallHandler result.notImplemented()
-            print(html, call.argument<String>("name") ?: "ReeVibes")
-            result.success(null)
+        documents = Documents(this).also {
+            MethodChannel(messenger, "com.reevibes.app/documents").setMethodCallHandler(it)
         }
+        MethodChannel(messenger, "com.reevibes.app/screen").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "protect" -> {
+                    protect(call.arguments == true)
+                    result.success(null)
+                }
+                "hasKeys" -> result.success(hasKeys())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        documents?.close()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -38,20 +52,33 @@ class MainActivity : FlutterActivity() {
         linkOf(intent)?.let { links?.invokeMethod("open", it) }
     }
 
-    /** Lays the page out off screen, with scripts off, only to hand it to the printer. */
-    private fun print(html: String, name: String) {
-        printing = WebView(this).apply {
-            settings.javaScriptEnabled = false
-            settings.allowFileAccess = false
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String?) {
-                    val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-                    manager.print(name, view.createPrintDocumentAdapter(name), PrintAttributes.Builder().build())
-                    printing = null
-                }
-            }
-            loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+    /** Android then shows nothing of the app in screenshots, recordings and shared screens. */
+    private fun protect(isOn: Boolean) {
+        if (isOn) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    /** Whether something can be tapped at the bottom: Back, Home and Recents, and not only the line for gestures. */
+    private fun hasKeys(): Boolean {
+        val insets = window.decorView.rootWindowInsets ?: return false
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> @Suppress("DEPRECATION") (insets.tappableElementInsets.bottom > 0)
+            // There were no gestures before Android 10.
+            else -> true
         }
+    }
+
+    /** Many phones draw apps at 60 pictures a second unless the app asks for the 90 or 120 their screen can do. */
+    private fun useFastestScreen() {
+        @Suppress("DEPRECATION")
+        val screen = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
+        val now = screen.mode
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        if (fastest.modeId == now.modeId) return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 
     private fun linkOf(intent: Intent): String? =

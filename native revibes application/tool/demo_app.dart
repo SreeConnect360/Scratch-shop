@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reevibes_native/app/app.dart';
@@ -27,6 +28,7 @@ import 'package:reevibes_native/data/repositories/session.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  if (const bool.fromEnvironment('FRAMES')) SchedulerBinding.instance.addTimingsCallback(_countFrames);
   final shop = DemoShop();
   await shop.prepare();
   const session = Session(token: 'demo', userId: 'demo', firstName: 'Asha', lastName: 'Rao', email: 'asha@example.com');
@@ -46,6 +48,19 @@ Future<void> main() async {
   ));
 }
 
+final List<FrameTiming> _frames = [];
+
+/// With --dart-define=FRAMES=true in a profile build: how long pictures take while scrolling. 16 ms is 60 a second.
+void _countFrames(List<FrameTiming> timings) {
+  _frames.addAll(timings);
+  if (_frames.length < 100) return;
+  int at(List<Duration> times, double share) => (times..sort())[(times.length * share).floor()].inMicroseconds;
+  final (build, raster) = ([for (final frame in _frames) frame.buildDuration], [for (final frame in _frames) frame.rasterDuration]);
+  final late = _frames.where((frame) => frame.buildDuration.inMilliseconds > 16 || frame.rasterDuration.inMilliseconds > 16).length;
+  debugPrint('FRAMES ${_frames.length}: build half ${at(build, .5)} µs, 90% ${at(build, .9)} µs, 99% ${at(build, .99)} µs; raster half ${at(raster, .5)} µs, 90% ${at(raster, .9)} µs; late $late');
+  _frames.clear();
+}
+
 class _DemoPayment extends Payment {
   @override
   Future<PaymentProof?> collect({required ({String id, int amount, String currency}) order, required String description, required String name, required String email, required String phone}) async =>
@@ -55,6 +70,9 @@ class _DemoPayment extends Payment {
 class DemoShop implements HttpClientAdapter {
   /// Read from the live shop. Everything else is answered here.
   static const Set<String> _live = {'admin_product_catalog', 'homepage_layout', 'product_buckets', 'product_reviews', 'shop_coupons', 'shop_settings', 'best-sellers', 'delivery-estimate'};
+
+  /// An example invoice, for instance one a backend test wrote: --dart-define=DEMO_INVOICE=http://127.0.0.1:9000/invoice-check.pdf
+  static const String _invoice = String.fromEnvironment('DEMO_INVOICE');
 
   final IOHttpClientAdapter _internet = IOHttpClientAdapter();
   List<Json> _orders = [];
@@ -113,6 +131,7 @@ class DemoShop implements HttpClientAdapter {
     if (options.method == 'GET' && _live.contains(options.uri.pathSegments.last)) {
       return _internet.fetch(options.copyWith(headers: {if (path.contains('/rest/v1/')) 'apikey': AppConfig.databasePublicKey}), null, cancelFuture);
     }
+    if (path.endsWith('/invoice.pdf') && _invoice.isNotEmpty) return _internet.fetch(options.copyWith(baseUrl: '', path: _invoice, queryParameters: const {}, headers: const {}), null, cancelFuture);
     final body = options.data is String ? jsonDecode(options.data as String) : null;
     return ResponseBody.fromString(jsonEncode(_answer(options.method, path, body)), 200, headers: {
       Headers.contentTypeHeader: [Headers.jsonContentType],

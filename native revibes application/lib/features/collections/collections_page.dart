@@ -9,7 +9,6 @@ import '../../app/theme/brand.dart';
 import '../../data/models/collection.dart';
 import '../../data/models/product.dart';
 import '../../data/repositories/catalog.dart';
-import '../../shared/animations/reveal.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/product_card.dart';
@@ -39,9 +38,7 @@ class CollectionsPage extends ConsumerWidget {
         child: ListView.builder(
           padding: const EdgeInsets.only(bottom: 24),
           itemCount: open.length,
-          itemBuilder: (_, index) => Reveal(
-            child: ClothesRail(collection: open[index], products: pickProducts(catalog.listed, open[index].productIds), page: '/browse?bucketId=${Uri.encodeQueryComponent(open[index].slugAmong(catalog.collections))}'),
-          ),
+          itemBuilder: (_, index) => ClothesRail(collection: open[index], products: pickProducts(catalog.listed, open[index].productIds), page: '/browse?bucketId=${Uri.encodeQueryComponent(open[index].slugAmong(catalog.collections))}'),
         ),
       );
     }
@@ -130,12 +127,15 @@ class _ClothesRailState extends State<ClothesRail> {
                   itemBuilder: (_, index) => AnimatedBuilder(
                     animation: _swing,
                     builder: (_, child) => _hang(_distance(index).clamp(-2.0, 2.0), child!),
-                    child: _Garment(
-                      product: widget.products[index],
-                      from: 'rail-${widget.collection.id}',
-                      onTap: () => index == _middle
-                          ? context.openProduct(widget.products[index], from: 'rail-${widget.collection.id}')
-                          : _swing.animateToPage(index, duration: Motion.slow, curve: Motion.enter),
+                    // Its own layer: turning it does not draw it again.
+                    child: RepaintBoundary(
+                      child: _Garment(
+                        product: widget.products[index],
+                        from: 'rail-${widget.collection.id}',
+                        onTap: () => index == _middle
+                            ? context.openProduct(widget.products[index], from: 'rail-${widget.collection.id}')
+                            : _swing.animateToPage(index, duration: Motion.slow, curve: Motion.enter),
+                      ),
                     ),
                   ),
                 ),

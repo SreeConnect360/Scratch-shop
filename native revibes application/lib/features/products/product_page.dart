@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import '../../data/repositories/preferences.dart';
 import '../../shared/animations/reveal.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/messages.dart';
+import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/product_card.dart';
 import '../../shared/widgets/product_rail.dart';
 import '../../shared/widgets/skeletons.dart';
@@ -54,7 +56,7 @@ class ProductPage extends ConsumerWidget {
       // A new piece may only just have been added.
       body = const _Loading();
     } else {
-      body = _Unavailable(hidden: product, others: relatedTo(product, catalog.listed));
+      body = _Unavailable(hidden: product, rows: suggestionsFor(product, catalog.listed));
     }
     return Scaffold(appBar: AppBar(), body: body);
   }
@@ -83,10 +85,10 @@ class _Loading extends StatelessWidget {
 }
 
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.hidden, required this.others});
+  const _Unavailable({required this.hidden, required this.rows});
 
   final Product? hidden;
-  final List<Product> others;
+  final List<Suggestions> rows;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -101,8 +103,22 @@ class _Unavailable extends StatelessWidget {
             button: 'See all pieces',
             onPressed: () => context.openPage('/browse'),
           ),
-          if (others.isNotEmpty) ProductRail(title: 'You may like these instead', products: others, from: 'instead'),
+          for (final row in rows) _Suggested(row, from: 'instead'),
         ],
+      );
+}
+
+/// One line of other pieces under the details.
+class _Suggested extends StatelessWidget {
+  const _Suggested(this.row, {required this.from});
+
+  final Suggestions row;
+  final String from;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 26),
+        child: ProductRail(title: row.title, products: row.products, from: '$from-${row.title}'),
       );
 }
 
@@ -118,6 +134,7 @@ class _OpenProduct extends ConsumerStatefulWidget {
 
 class _OpenProductState extends ConsumerState<_OpenProduct> {
   static const Duration _addedFor = Duration(seconds: 2);
+  static const Duration _pictureWait = Duration(seconds: 8);
   static const double _wide = 840;
   static const double _photoShape = .8;
   static const double _photoShare = .48;
@@ -127,6 +144,7 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
   Coupon? _coupon;
   int _shakes = 0;
   bool _isAdded = false;
+  bool _isSharing = false;
   Timer? _addedTimer;
 
   @override
@@ -176,10 +194,32 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
     context.push('/checkout', extra: CheckoutStart(lines: [lineOf(widget.product, _choice, _coupon)], isFromBag: false));
   }
 
-  void _share() {
+  /// The picture carries the shop's name, so it also says so where only the picture is shown. Without it the link alone
+  /// is shared, and the other app shows the same picture from the website.
+  Future<void> _share() async {
+    if (_isSharing) return;
+    setState(() => _isSharing = true);
     final product = widget.product;
     final address = '${AppConfig.siteUrl}/product/${product.slug.isEmpty ? product.id : product.slug}';
-    unawaited(SharePlus.instance.share(ShareParams(text: 'Check out ${product.name} on ReeVibes! $address', subject: 'ReeVibes: ${product.name}')));
+    final picture = await _sharePicture(product);
+    if (!mounted) return;
+    setState(() => _isSharing = false);
+    await SharePlus.instance.share(ShareParams(
+      text: 'Check out ${product.name} on ReeVibes! $address',
+      subject: 'ReeVibes: ${product.name}',
+      files: picture == null ? null : [XFile(picture.path, mimeType: 'image/jpeg')],
+      fileNameOverrides: picture == null ? null : ['ReeVibes-${product.slug.isEmpty ? product.id : product.slug}.jpg'],
+    ));
+  }
+
+  Future<File?> _sharePicture(Product product) async {
+    if (product.image.isEmpty) return null;
+    try {
+      return await shopPhotos.getSingleFile('${AppConfig.apiUrl}/api/products/${Uri.encodeComponent(product.id)}/share.jpg?shape=tall').timeout(_pictureWait);
+    } on Exception catch (error) {
+      debugPrint('Sharing without the picture: $error');
+      return null;
+    }
   }
 
   @override
@@ -187,7 +227,6 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
     final product = widget.product;
     final catalog = ref.watch(catalogProvider);
     final coupons = catalog.coupons.where((coupon) => coupon.fits(product)).toList();
-    final others = relatedTo(product, catalog.listed);
     final part = <Widget>[
       ProductHeading(product: product, rating: catalog.ratingOf(product), coupon: _coupon),
       if (coupons.isNotEmpty) CouponDrawer(coupons: coupons, applied: _coupon, onApply: (coupon) => setState(() => _coupon = coupon)),
@@ -227,7 +266,7 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
           ),
         ),
       ),
-      if (others.isNotEmpty) ProductRail(title: 'You may also like', products: others, from: 'related-${product.id}'),
+      for (final row in suggestionsFor(product, catalog.listed)) _Suggested(row, from: 'related-${product.id}'),
     ];
     const below = EdgeInsets.only(bottom: 28);
     return AnnotatedRegion(
@@ -267,7 +306,7 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
             children: [
               WishButton(product),
               const SizedBox(height: 10),
-              RoundButton(icon: Icons.share_outlined, label: 'Share this piece', background: glass, onPressed: _share),
+              RoundButton(icon: _isSharing ? Icons.hourglass_top_rounded : Icons.share_outlined, label: 'Share this piece', background: glass, onPressed: _share),
             ],
           ),
         ],

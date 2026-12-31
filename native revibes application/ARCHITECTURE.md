@@ -51,7 +51,7 @@ An order exists only once the server has recorded it. If the phone loses its con
 
 **Contact details.** `shop_settings`, row `contact`, edited in the admin. Empty parts are not shown.
 
-**Orders and returns.** Listed by the server, which also asks the courier for news. Invoices are the server's own page, handed to Android's print / save-as-PDF screen.
+**Orders and returns.** Listed by the server, which also asks the courier for news. Invoices are PDF files the server makes; the app draws them with Android's own PDF tool and saves them in Downloads.
 
 **Push messages.** Firebase. The phone's address is registered with the server after sign-in and removed at sign-out.
 
@@ -79,6 +79,10 @@ lib/
 
 The database has no live channel for customers, so the app shows what it has and refreshes behind it, as described above.
 
+### Phones with navigation keys
+
+`app/navigation_keys.dart` keeps a white or black strip for Back, Home and Recents and puts everything else above it, sheets and dialogs too. Android itself says whether there are keys.
+
 ### Offline
 
 The last seen shop, bag, wishlist and account stay visible, with a bar saying there is no internet. Bag, wishlist and address changes are sent when the connection returns. Ordering, coupons for the wallet, cancelling and returns need the server, so they say so instead of pretending.
@@ -88,6 +92,7 @@ The last seen shop, bag, wishlist and account stay visible, with a bar saying th
 - No private key, payment secret or service account is in the app. What is in `lib/core/config/app_config.dart` is public by design.
 - Session, account, orders and unfinished payments are encrypted. Signing out removes them.
 - HTTPS only; plain connections are refused by Android.
+- Product photos that are open full screen stay out of screenshots and recordings. The product page itself does not.
 - An ended session signs the customer out and says so.
 - The signing key is on this computer only and ignored by git; see the README.
 

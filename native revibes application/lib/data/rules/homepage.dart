@@ -209,7 +209,6 @@ class Homepage {
   static int _color(Object? hex) => 0xFF000000 | (int.tryParse(Read.text(hex).replaceFirst('#', ''), radix: 16) ?? 0x7C2D12);
 
   bool get hasAssistant => _part('chatbot')['enabled'] != false;
-  Json get footer => _part('footer');
 
   late final List<HomeSection> sections = [
     for (final id in _order)

@@ -73,13 +73,14 @@ class Product {
     this.customReviewCount = 0,
     this.createdAt,
     this.allowsCash = false,
+    this.showsDrop = true,
   });
 
   /// Only what the shop shows. Admin-only columns are not loaded.
   static const String columns = 'id,slug,name,house,brand,price,original_price,discount,image,images_json,category,categories_list,'
       'gender,tag,tags_json,sku,description,overview_title,details,material,fabric,color,type,product_info,sizes_json,'
       'stock_per_size_json,status,visibility,custom_rating,custom_review_count,created_at,'
-      'cod_enabled,offer_id,offer_price,offer_limit,offer_used';
+      'cod_enabled,show_card_discount,offer_id,offer_price,offer_limit,offer_used';
 
   factory Product.fromRow(Json row) {
     final name = Read.text(row['name'], 'Untitled Creation');
@@ -122,6 +123,7 @@ class Product {
       customReviewCount: Read.whole(row['custom_review_count']),
       createdAt: Read.date(row['created_at']),
       allowsCash: row['cod_enabled'] == true,
+      showsDrop: row['show_card_discount'] != false,
     );
   }
 
@@ -166,6 +168,9 @@ class Product {
 
   /// The courier may collect the money. Off unless the admin allows it for this piece.
   final bool allowsCash;
+
+  /// Whether cards show "↓20%" beside the price. The product page always does.
+  final bool showsDrop;
 
   String get image => images.firstOrNull ?? '';
 

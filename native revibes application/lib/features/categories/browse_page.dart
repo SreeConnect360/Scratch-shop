@@ -100,6 +100,8 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                     onRefresh: refresh,
                     child: CustomScrollView(
                       controller: _scroll,
+                      // About two rows ahead, so their photos are there when they come into view.
+                      cacheExtent: 600,
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       slivers: [
                         SliverToBoxAdapter(child: _controls(catalog, wish, found.length)),

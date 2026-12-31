@@ -1,6 +1,6 @@
 # Put ReeVibes on Google Play
 
-Do the steps in this order. Upload the file `builds/reevibes-2.1.1.aab`.
+Do the steps in this order. Upload the file `builds/reevibes-2.2.0.aab`.
 
 Google asks new **personal** developer accounts to run a closed test with at least 12 testers for 14 days in a row before the app can go public. Your 15 testers cover that. A company (organisation) account does not need it.
 
@@ -15,7 +15,7 @@ Google asks new **personal** developer accounts to run a closed test with at lea
 1. Open <https://play.google.com/console>. A new account needs a one-time fee and an identity check, which can take some days.
 2. Choose **Create app**. Name `ReeVibes: Fashion Shopping`, language `English (India)`, type **App**, price **Free**. Accept the two declarations.
 
-If this app is already in your Play Console, do not create a second one. Open it and upload the new file there: it has the same name inside (`com.reevibes.app`) and a higher number (22).
+If this app is already in your Play Console, do not create a second one. Open it and upload the new file there: it has the same name inside (`com.reevibes.app`) and a higher number (23).
 
 ## 3. App content
 
@@ -72,7 +72,7 @@ Open **Grow users → Store presence → Main store listing**. Every text and pi
 1. Collect the **Google account** address of each tester: the one signed in to Play Store on their phone.
 2. Open **Test and release → Testing → Closed testing** → **Create track** (or use Alpha) → **Create email list**. Add all 15 addresses and save.
 3. **Countries**: add India.
-4. **Create new release**. Accept **Play App Signing**. Upload `reevibes-2.1.1.aab`. Copy the release notes from LISTING.md. **Save → Review release → Start rollout to closed testing**.
+4. **Create new release**. Accept **Play App Signing**. Upload `reevibes-2.2.0.aab`. Copy the release notes from LISTING.md. **Save → Review release → Start rollout to closed testing**.
 5. Google checks the test version first. This can take from a few hours to several days.
 6. Send the **web link** from the "Testers" tab to all testers. Each one must
    1. open the link with the same Google account,
@@ -123,7 +123,7 @@ The upload key is already registered: SHA-1 `19:36:B7:0B:C7:2E:2D:DF:EC:EF:D7:44
 
 ## 9. Later versions
 
-1. Raise `version` in `pubspec.yaml`, for example `2.1.2+23`. The number after `+` must always go up.
+1. Raise `version` in `pubspec.yaml`, for example `2.2.1+24`. The number after `+` must always go up.
 2. Run `flutter build appbundle --release`.
 3. Upload it to the test first, then **Promote release → Production**.
 

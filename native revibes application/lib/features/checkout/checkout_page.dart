@@ -24,7 +24,7 @@ import '../../shared/widgets/messages.dart';
 import '../../shared/widgets/page_frame.dart';
 import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/states.dart';
-import '../home/home_footer.dart';
+import '../info/help_pages.dart';
 import 'address_step.dart';
 import 'checkout_start.dart';
 import 'money_lines.dart';

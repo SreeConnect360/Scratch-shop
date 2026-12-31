@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
@@ -12,7 +13,6 @@ import '../../core/utils/format.dart';
 import '../../data/models/bag_line.dart';
 import '../../data/models/order.dart';
 import '../../data/repositories/orders.dart';
-import '../../data/repositories/services.dart';
 import '../../data/repositories/session.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/form_sheet.dart';
@@ -40,8 +40,6 @@ class OrderPage extends ConsumerStatefulWidget {
 class _OrderPageState extends ConsumerState<OrderPage> {
   static const Duration _askCourierEvery = Duration(seconds: 150);
 
-  bool _isOpening = false;
-
   /// Loads the list when the order is not on this phone yet, then asks the courier while it is on its way.
   Future<void> _refresh() async {
     final orders = ref.read(ordersProvider.notifier);
@@ -51,18 +49,6 @@ class _OrderPageState extends ConsumerState<OrderPage> {
       await orders.refreshOrder(widget.id);
     } on AppProblem catch (problem) {
       debugPrint('The courier will be asked later: ${problem.message}');
-    }
-  }
-
-  Future<void> _openInvoice(Order order) async {
-    setState(() => _isOpening = true);
-    try {
-      final html = await ref.read(ordersProvider.notifier).invoice(order.id);
-      await ref.read(documentsProvider).print(html, name: 'ReeVibes invoice ${order.id}');
-    } on AppProblem catch (problem) {
-      showMessage(null, problem.message, isProblem: true);
-    } finally {
-      if (mounted) setState(() => _isOpening = false);
     }
   }
 
@@ -130,7 +116,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            LineButton(label: 'Invoice', icon: const Icon(Icons.receipt_long_outlined), isBusy: _isOpening, onPressed: () => _openInvoice(order)),
+            LineButton(label: 'Invoice', icon: const Icon(Icons.receipt_long_outlined), onPressed: () => context.push('/orders/${Uri.encodeComponent(order.id)}/invoice')),
             LineButton(label: 'Get help', icon: const Icon(Icons.help_outline_rounded), onPressed: () => context.openPage('/contact')),
             if (order.canCancel) LineButton(label: 'Cancel order', icon: Icon(Icons.close_rounded, color: context.brand.danger), onPressed: () => showCancel(context, order)),
           ],

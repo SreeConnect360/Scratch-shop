@@ -12,6 +12,7 @@ import '../../data/repositories/services.dart';
 import '../../data/repositories/session.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/form_sheet.dart';
+import '../../shared/widgets/messages.dart';
 import '../../shared/widgets/page_frame.dart';
 import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/states.dart';
@@ -60,6 +61,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> with Widg
     }
   }
 
+  Future<void> _clear(List<String> ids) async {
+    final isSure = await askToConfirm(context, title: 'Clear all notifications?', text: 'They are removed here and on the website. Your orders are not changed.', confirm: 'Clear all', cancel: 'Keep them');
+    if (isSure) _feed.dismiss(ids);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(sessionProvider) == null) {
@@ -69,7 +75,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> with Widg
     _hasUnread = _hasUnread || items.any((item) => item.isUnread);
     return PageFrame(
       title: 'Notifications',
-      actions: [if (items.isNotEmpty) TextLink(label: 'Clear all', color: context.brand.muted, onPressed: () => _feed.dismiss([for (final item in items) item.id])), const SizedBox(width: 8)],
+      actions: [if (items.isNotEmpty) TextLink(label: 'Clear all', color: context.brand.muted, onPressed: () => _clear([for (final item in items) item.id])), const SizedBox(width: 8)],
       child: NarrowList(
         onRefresh: _feed.refresh,
         children: [

@@ -6,13 +6,11 @@ import '../../app/theme/brand.dart';
 import '../../data/repositories/catalog.dart';
 import '../../data/repositories/feed.dart';
 import '../../data/rules/homepage.dart';
-import '../../shared/animations/reveal.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/skeletons.dart';
 import '../../shared/widgets/states.dart';
 import '../assistant/assistant_button.dart';
 import 'announcement_bar.dart';
-import 'home_footer.dart';
 import 'home_sections.dart';
 
 /// The homepage as the admin arranged it.
@@ -22,6 +20,7 @@ class HomePage extends ConsumerWidget {
   final ScrollController scroll;
 
   static const double _between = 32;
+  static const double _ahead = 900;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,13 +40,13 @@ class HomePage extends ConsumerWidget {
         child: ListView.builder(
           controller: scroll,
           padding: EdgeInsets.zero,
-          itemCount: sections.length + 1,
+          // Far enough ahead that a part and its photos are ready before they are reached.
+          cacheExtent: _ahead,
+          itemCount: sections.length,
           itemBuilder: (_, index) {
-            if (index == sections.length) return HomeFooter(home.footer, ref.watch(catalogProvider.select((catalog) => catalog.contact)));
             final section = sections[index];
-            final view = HomeSectionView(section, key: ValueKey(section.id));
             // The first banner touches the header, as on the website.
-            return Padding(padding: EdgeInsets.only(top: index == 0 && section is HeroSection ? 0 : (index == 0 ? 16 : 0), bottom: _between), child: index == 0 ? view : Reveal(child: view));
+            return Padding(padding: EdgeInsets.only(top: index == 0 && section is HeroSection ? 0 : (index == 0 ? 16 : 0), bottom: _between), child: HomeSectionView(section, key: ValueKey(section.id)));
           },
         ),
       );

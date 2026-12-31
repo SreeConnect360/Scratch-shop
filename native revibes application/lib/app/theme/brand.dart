@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 /// Gold is the same on both themes.
@@ -77,6 +79,9 @@ extension BrandOf on BuildContext {
   Brand get brand => Theme.of(this).extension<Brand>()!;
   TextTheme get texts => Theme.of(this).textTheme;
   bool get isStill => MediaQuery.disableAnimationsOf(this);
+
+  /// What the keyboard or the phone's own line at the bottom covers of a sheet.
+  double get coveredBelow => max(MediaQuery.viewInsetsOf(this).bottom, MediaQuery.viewPaddingOf(this).bottom);
 }
 
 /// One rhythm for everything that moves.

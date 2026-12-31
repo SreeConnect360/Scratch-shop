@@ -4,6 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reevibes_native/app/app.dart';
 import 'package:reevibes_native/core/storage/secure_store.dart';
 import 'package:reevibes_native/core/utils/json.dart';
+import 'package:reevibes_native/app/theme/app_theme.dart';
+import 'package:reevibes_native/features/authentication/auth_frame.dart';
+import 'package:reevibes_native/features/home/bottom_bar.dart';
+import 'package:reevibes_native/shared/widgets/buttons.dart';
+import 'package:reevibes_native/shared/widgets/price_drop.dart';
 import 'package:reevibes_native/shared/widgets/product_card.dart';
 
 import 'support/fake_shop.dart';
@@ -208,6 +213,122 @@ void main() {
     await _tap(tester, 'Cancel order');
     expect(find.textContaining('₹1,000 is going back to your UPI (anna@bank)'), findsOneWidget);
     expect(Read.map(phone.shop.bodiesOf('POST', '/cancel').single)['reason'], 'I changed my mind');
+    await _close(tester);
+  });
+
+  testWidgets('the invoice opens in the app and can be downloaded there', (tester) async {
+    final phone = _withBag();
+    phone.shop.orders = [{'id': 'RV-9', 'status': 'Processing', 'itemsJson': [lineRow(1)], 'total': 1000, 'placedAt': '2026-12-28T08:00:00Z', 'razorpayAmountPaid': 1000}];
+    await _open(tester, phone, '/orders/RV-9');
+    expect(find.text('Download'), findsNothing);
+    await _tap(tester, 'Invoice');
+    expect(find.bySemanticsLabel('Page 1 of the invoice'), findsOneWidget);
+    await _tap(tester, 'Download');
+    expect(phone.documents.saved, ['ReeVibes-invoice-RV-9.pdf']);
+    expect(find.text('The invoice is in your Downloads.'), findsOneWidget);
+    await _close(tester);
+  });
+
+  testWidgets('phones with navigation keys keep a strip for them, and sheets end above it', (tester) async {
+    final phone = _withBag(bag: const []);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    await _open(tester, phone, '/?tab=shop');
+    const edge = 1600 - 48;
+    expect(tester.getBottomLeft(find.byType(ShopBottomBar)).dy, edge);
+    await tester.longPress(find.byType(ProductCard).first);
+    await _settle(tester);
+    expect(tester.getBottomLeft(find.widgetWithText(GoldButton, 'Add to bag')).dy, lessThan(edge));
+    await _close(tester);
+  });
+
+  testWidgets('low keys are known as keys because the phone says so', (tester) async {
+    final phone = _withBag(bag: const [])..screen.keys = true;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    await _open(tester, phone, '/?tab=shop');
+    expect(tester.getBottomLeft(find.byType(ShopBottomBar)).dy, 1600 - 24);
+    await _close(tester);
+  });
+
+  testWidgets('phones used with gestures keep the button above their line', (tester) async {
+    final phone = _withBag(bag: const []);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    await _open(tester, phone, '/?tab=shop');
+    await tester.longPress(find.byType(ProductCard).first);
+    await _settle(tester);
+    expect(tester.getBottomLeft(find.widgetWithText(GoldButton, 'Add to bag')).dy, lessThanOrEqualTo(1600 - 24 - 16));
+    await _close(tester);
+  });
+
+  testWidgets('the protection ends however the photo is closed', (tester) async {
+    final phone = _withBag(bag: const []);
+    await _open(tester, phone, '/?tab=shop');
+    await _tap(tester, productRow(7)['name'] as String);
+    for (final close in [() async => tester.binding.handlePopRoute(), () async => tester.tap(find.bySemanticsLabel('Close photos'))]) {
+      phone.screen.calls.clear();
+      await tester.tapAt(const Offset(200, 300));
+      await _settle(tester);
+      expect(phone.screen.calls, [true]);
+      await close();
+      await _settle(tester);
+      expect(phone.screen.calls, [true, false]);
+    }
+    await _close(tester);
+  });
+
+  testWidgets('photos are protected only while they are open full screen', (tester) async {
+    final phone = _withBag();
+    await _open(tester, phone, '/product/p1');
+    expect(phone.screen.calls, isEmpty);
+    await tester.tapAt(const Offset(200, 300));
+    await _settle(tester);
+    expect(phone.screen.calls, [true]);
+    await tester.tap(find.bySemanticsLabel('Close photos'));
+    await _settle(tester);
+    expect(phone.screen.calls, [true, false]);
+    await _close(tester);
+  });
+
+  testWidgets('clearing notifications and signing out from the menu ask first', (tester) async {
+    final phone = _withBag();
+    phone.shop.account = {...phone.shop.account, 'notifications': [{'id': 'n1', 'title': 'On its way', 'body': 'Soon.', 'createdAt': DateTime.now().millisecondsSinceEpoch}]};
+    await _open(tester, phone, '/notifications');
+    await _tap(tester, 'Clear all');
+    expect(find.text('Clear all notifications?'), findsOneWidget);
+    await _tap(tester, 'Keep them');
+    expect(find.text('On its way'), findsOneWidget);
+    await _tap(tester, 'Clear all');
+    await _tap(tester, 'Clear all');
+    expect(find.text('On its way'), findsNothing);
+    await _close(tester);
+    await _open(tester, phone, '/');
+    await tester.tap(find.bySemanticsLabel('Menu'));
+    await _settle(tester);
+    await _tap(tester, 'Sign out');
+    expect(phone.secure.values, contains(SecureStore.account));
+    await _tap(tester, 'Sign out');
+    expect(phone.secure.values, isNot(contains(SecureStore.account)));
+    await _close(tester);
+  });
+
+  testWidgets('password hints leave one by one, and the box with the last', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: PasswordChecklist('abc'))));
+    expect(find.text('One lowercase letter'), findsNothing);
+    expect(find.text('One capital letter'), findsOneWidget);
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: PasswordChecklist('Abcdef1@'))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(Icon), findsNothing);
+  });
+
+  testWidgets('a card hides the percentage when the owner says so, the page still shows it', (tester) async {
+    final phone = _withBag(bag: const []);
+    phone.shop.products = [productRow(1, more: {'show_card_discount': false}), productRow(2)];
+    await _open(tester, phone, '/?tab=shop');
+    expect(find.byType(PriceDrop), findsOneWidget);
+    await _tap(tester, productRow(1)['name'] as String);
+    expect(find.textContaining('50% off'), findsOneWidget);
     await _close(tester);
   });
 

@@ -17,6 +17,7 @@ import '../features/info/about_page.dart';
 import '../features/info/contact_page.dart';
 import '../features/info/policy_pages.dart';
 import '../features/notifications/notifications_page.dart';
+import '../features/orders/invoice_page.dart';
 import '../features/orders/order_page.dart';
 import '../features/orders/orders_page.dart';
 import '../features/products/product_page.dart';
@@ -52,6 +53,7 @@ GoRouter buildRouter({String start = '/'}) => GoRouter(
         ),
         GoRoute(path: '/orders', builder: (_, _) => const OrdersPage()),
         GoRoute(path: '/orders/:id', builder: (_, state) => OrderPage(id: state.pathParameters['id']!)),
+        GoRoute(path: '/orders/:id/invoice', builder: (_, state) => InvoicePage(orderId: state.pathParameters['id']!)),
         GoRoute(path: '/my-returns', builder: (_, _) => const ReturnsPage()),
         GoRoute(path: '/coupons', builder: (_, _) => const CouponsPage()),
         GoRoute(path: '/addresses', builder: (_, _) => const AddressesPage()),

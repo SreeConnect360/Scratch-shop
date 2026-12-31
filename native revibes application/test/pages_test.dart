@@ -8,7 +8,7 @@ import 'support/fake_shop.dart';
 
 const List<String> _pages = [
   '/', '/?tab=shop', '/?tab=bag', '/?tab=account', '/browse?gender=Women', '/search', '/collections', '/product/p1', '/product/not-there', '/wishlist', '/orders', //
-  '/orders/RV-1', '/orders/unknown', '/my-returns', '/coupons', '/addresses', '/profile', '/notifications', '/login', '/register', '/forgot-password', '/about', '/contact', //
+  '/orders/RV-1', '/orders/RV-1/invoice', '/orders/unknown', '/my-returns', '/coupons', '/addresses', '/profile', '/notifications', '/login', '/register', '/forgot-password', '/about', '/contact', //
   '/privacy', '/terms', '/shipping', '/returns', '/no-such-page',
 ];
 

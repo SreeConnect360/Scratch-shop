@@ -38,7 +38,7 @@ class _GalleryState extends State<Gallery> {
   void _show(int index) => _pages.animateToPage(index, duration: context.isStill ? const Duration(milliseconds: 1) : Motion.base, curve: Motion.enter);
 
   Future<void> _open(int index) async {
-    final last = await openPhotos(context, widget.photos, start: index, name: widget.name);
+    final last = await openPhotos(context, widget.photos, start: index, name: widget.name, isProtected: true);
     if (last != null && _pages.hasClients) _pages.jumpToPage(last);
   }
 

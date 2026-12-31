@@ -22,6 +22,14 @@ Future<void> _until(bool Function() isDone) async {
   }
 }
 
+/// The last changes are still being written after a test has seen what it wanted.
+Future<void> _quiet(FakeShop shop) async {
+  for (var seen = -1; seen != shop.requests.length;) {
+    seen = shop.requests.length;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+}
+
 List<Object?> _idsIn(FakeShop shop) => [for (final line in Read.maps(shop.account['cart'])) line['productId']];
 
 void main() {
@@ -32,7 +40,10 @@ void main() {
     shop.account = {...shop.account, 'cart': [lineRow(1)]};
     final phone = TestPhone(shop: shop, session: isSignedIn ? anna : null);
     final app = phone.open();
-    addTearDown(app.dispose);
+    addTearDown(() async {
+      await _quiet(shop);
+      app.dispose();
+    });
     app.read(customerProvider);
     return (shop: shop, phone: phone, app: app);
   }
@@ -44,6 +55,20 @@ void main() {
     await _until(() => _idsIn(shop).length == 3 && app.read(customerProvider).bag.length == 3);
     expect(_idsIn(shop), unorderedEquals(['p1', 'p2', 'p3']));
     expect(app.read(customerProvider).bag.map((line) => line.productId), unorderedEquals(['p1', 'p2', 'p3']));
+  });
+
+  test('a request that fails once is asked for again, and one missing part does not mean offline', () async {
+    final (:shop, phone: _, :app) = start();
+    shop.hiccups['admin_product_catalog'] = 1;
+    await app.read(catalogProvider.notifier).refresh();
+    expect(app.read(catalogProvider).products, hasLength(8));
+    expect(app.read(reachableProvider), isTrue);
+    shop.hiccups['product_reviews'] = 99;
+    await app.read(catalogProvider.notifier).refresh();
+    expect(app.read(reachableProvider), isTrue);
+    shop.isOffline = true;
+    await app.read(catalogProvider.notifier).refresh();
+    expect(app.read(reachableProvider), isFalse);
   });
 
   test('a piece removed on the website leaves the app', () async {

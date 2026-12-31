@@ -20,6 +20,8 @@ class ApiClient {
             ));
 
   static const int _unauthorized = 401;
+  static const List<Duration> _pauses = [Duration(milliseconds: 400), Duration(milliseconds: 1200)];
+  static const Set<DioExceptionType> _hiccups = {DioExceptionType.connectionError, DioExceptionType.connectionTimeout, DioExceptionType.unknown};
 
   final Dio _dio;
   final String? Function() readToken;
@@ -32,13 +34,14 @@ class ApiClient {
   Future<Object?> put(String path, Object? body) => _send('PUT', path, body);
   Future<Object?> delete(String path) => _send('DELETE', path);
 
-  /// A printable page, such as an invoice.
-  Future<String> page(String path) async {
+  /// A PDF file, such as an invoice.
+  Future<Uint8List> pdf(String path) async {
     final token = readToken();
-    final reply = await _request('GET', '${AppConfig.apiUrl}$path', headers: _apiHeaders(), type: ResponseType.plain);
+    final reply = await _request('GET', '${AppConfig.apiUrl}$path', headers: {..._apiHeaders(), 'Accept': 'application/pdf'}, type: ResponseType.bytes);
     _checkSession(reply, token);
-    if (!_isFine(reply)) throw const AppProblem('The document could not be loaded.');
-    return reply.data?.toString() ?? '';
+    final data = reply.data;
+    if (!_isFine(reply) || data is! List<int> || data.isEmpty) throw const AppProblem('The invoice could not be loaded. Please try again.');
+    return Uint8List.fromList(data);
   }
 
   /// Headers for a photo that only its owner may see. They are never sent to another host.
@@ -107,15 +110,20 @@ class ApiClient {
     Object? body,
     ResponseType type = ResponseType.json,
   }) async {
-    try {
-      return await _dio.request<Object?>(
-        url,
-        data: body == null ? null : jsonEncode(body),
-        options: Options(method: method, headers: headers, responseType: type, contentType: body == null ? null : 'application/json'),
-      );
-    } on DioException catch (error) {
-      debugPrint('$method ${Uri.parse(url).path}: ${error.type.name}');
-      throw AppProblem.offline;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _dio.request<Object?>(
+          url,
+          data: body == null ? null : jsonEncode(body),
+          options: Options(method: method, headers: headers, responseType: type, contentType: body == null ? null : 'application/json'),
+        );
+      } on DioException catch (error) {
+        debugPrint('$method ${Uri.parse(url).path}: ${error.type.name}');
+        // A single hiccup is common on mobile networks. Reading again is harmless; sending again might not be.
+        final canRepeat = method == 'GET' && attempt < _pauses.length && _hiccups.contains(error.type);
+        if (!canRepeat) throw AppProblem.offline;
+        await Future<void>.delayed(_pauses[attempt]);
+      }
     }
   }
 

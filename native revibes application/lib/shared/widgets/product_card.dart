@@ -56,7 +56,7 @@ class ProductCard extends ConsumerWidget {
                     onTap: open,
                     onLongPress: chooseSize,
                     longPressHint: product.isSoldOut ? null : 'choose a size and add it to your bag',
-                    label: '${product.name}, ${pricing.text}${pricing.percentOff > 0 ? ', ${pricing.percentOff}% off' : ''}${rating == null ? '' : ', rated ${rating.toStringAsFixed(1)}'}',
+                    label: '${product.name}, ${pricing.text}${product.showsDrop && pricing.percentOff > 0 ? ', ${pricing.percentOff}% off' : ''}${rating == null ? '' : ', rated ${rating.toStringAsFixed(1)}'}',
                     scale: .985,
                     child: Hero(tag: photoTag(from, product.id), child: Photo(product.image)),
                   ),
@@ -107,7 +107,7 @@ class _Words extends StatelessWidget {
                 if (pricing.originalText case final before?) ...[
                   const SizedBox(width: 4),
                   Text(before, style: context.texts.labelSmall?.copyWith(fontSize: 10, color: brand.muted, fontWeight: FontWeight.w400, decoration: TextDecoration.lineThrough)),
-                  if (pricing.percentOff > 0) Padding(padding: const EdgeInsets.only(left: 5), child: PriceDrop(pricing.percentOff)),
+                  if (product.showsDrop && pricing.percentOff > 0) Padding(padding: const EdgeInsets.only(left: 5), child: PriceDrop(pricing.percentOff)),
                 ],
               ],
             ),

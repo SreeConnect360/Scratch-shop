@@ -10,6 +10,7 @@ import { getCouponDiscount } from "../../frontend/src/lib/supabase-coupons";
 import { readAddress, writeAddress } from "../../frontend/src/lib/saved-address";
 import { readOffer, withOffer } from "../../frontend/src/lib/quick-offer";
 import { searchProducts } from "../../frontend/src/lib/shop-search";
+import { suggestFor } from "../../frontend/src/lib/related-products";
 
 test("write the answers", () => {
   const pricing = [[999, 2499, 60], [599, 799, 25], [1000, 0, 15], [1000, 1000, 15], [500, 400, 0], [333, 0, 33], [1299, 1699, 0]]
@@ -62,5 +63,9 @@ test("write the answers", () => {
       return { in: words, out: { exact: exact.map(({ id }) => id), near: near.map(({ id }) => id), corrected } };
     }),
   };
-  writeFileSync(process.env.ANSWERS!, JSON.stringify({ pricing, groups, slugs, coupons, sizes, addresses, offers, search }));
+  const [houses, categories, genders] = [["Zara", "Dior", "Zara", "H&M"], ["Shirts", "Dresses", "Pants", "Hoodie", "Tops"], ["Men", "Women", "Unisex"]];
+  const rail = [...Array(20)].map((_, index) => ({ id: `r${index}`, name: `Piece ${index}`, house: houses[index % 4], category: categories[index % 5], type: categories[index % 5], gender: genders[index % 3], price: 1000, sizes_json: ["M"], stock_per_size_json: { M: index % 7 === 0 ? 0 : 4 } }));
+  const pieces20 = rail.map(({ sizes_json, stock_per_size_json, ...piece }) => ({ ...piece, sizes: sizes_json, stockPerSize: stock_per_size_json }));
+  const suggestions = { products: rail, answers: [undefined, 0, 1, 3, 7, 19].map((index) => ({ in: index ?? -1, out: suggestFor(index === undefined ? undefined : pieces20[index] as never, pieces20 as never, 8).map(({ title, products }) => ({ title, ids: products.map(({ id }) => id) })) })) };
+  writeFileSync(process.env.ANSWERS!, JSON.stringify({ pricing, groups, slugs, coupons, sizes, addresses, offers, search, suggestions }));
 });

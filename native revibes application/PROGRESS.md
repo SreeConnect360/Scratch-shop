@@ -21,7 +21,8 @@
 | Money for the wallet, gift cards | done | money yes | yes, with the demo customer | one small real payment |
 | Refund steps, courier's tracking link | done | yes | yes, with the demo customer | with a cancelled order |
 | Quick offers | done | yes, equal to the website | | |
-| Orders, tracking, cancel, invoice | done | yes, invoice only opens | yes, with the demo customer | with that order |
+| Invoice: open and download | done | yes | yes, with an example invoice | with a real order |
+| Orders, tracking, cancel | done | yes | yes, with the demo customer | with that order |
 | Returns with photos, reviews | done | returns yes | | with a delivered order |
 | Profile, addresses, delete account | done | profile and addresses yes | | |
 | "Use my location" | done | | | try once |
@@ -31,7 +32,10 @@
 | Offline: last seen shop, notice, automatic retry | done | yes | yes | |
 | Small phones, large text, tablets, dark theme | done | every page | dark yes | |
 | Wide tablets: photo beside the details, whole collection cards | done | every page | yes, with the demo customer | |
+| Navigation keys: strip in the theme's colour, everything above it | done | yes | yes | |
+| No screenshots of full-screen product photos | done | yes | yes | |
+| Sharing with the product's picture and the store's name | done | | yes | |
 | Holding a card offers its sizes and the bag | done | yes | yes, with the demo customer | |
-| Release APK and Play Store bundle, 2.1.1 | done | | yes | upload, see `play-store/GUIDE.md` |
+| Release APK and Play Store bundle, 2.2.0 | done | | yes | upload, see `play-store/GUIDE.md` |
 
-Last run, 31 December 2026: `flutter analyze` without findings, 210 tests passed. Version 2.1.1 was installed on the test phone as a release: start, catalogue, holding a card, sizes and bag work with the live shop. The test in `integration_test/` was adapted to the new question before removing a piece and not run again. Not measured: smoothness (60 frames) and start time on a real phone, because the test phone is an emulator with slow graphics. On it the app draws its first picture after 1.4 s with the older graphics engine and about 4.5 s with Flutter's current one.
+Last run, 31 December 2026: `flutter analyze` without findings, 226 tests passed. Version 2.2.0 was installed on the test phone, set to navigation keys, as a release: homepage, catalogue, holding a card, sharing with the picture and the dark theme work with the live shop. Scrolling in a profile build: the app needs about 0.5 ms for a picture (90% below 1.7 ms) where 16 ms are allowed for 60 a second. The test in `integration_test/` was not run again. Not measured: smoothness and start time on a real phone, because the test phone is an emulator with slow graphics. On it the app draws its first picture after 1.4 s with the older graphics engine and about 4.5 s with Flutter's current one.

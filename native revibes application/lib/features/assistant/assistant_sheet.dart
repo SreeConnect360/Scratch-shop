@@ -140,7 +140,7 @@ class _AssistantSheetState extends ConsumerState<AssistantSheet> {
             child: Row(children: [for (final text in _suggestions) Padding(padding: const EdgeInsets.only(right: 8), child: LineButton(label: text, isCompact: true, onPressed: () => _ask(text)))]),
           ),
         Padding(
-          padding: EdgeInsets.fromLTRB(pageMargin, 10, 8, 12 + MediaQuery.viewInsetsOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(pageMargin, 10, 8, 12 + context.coveredBelow),
           child: Row(
             children: [
               Expanded(child: TextField(controller: _words, maxLength: 300, textInputAction: TextInputAction.send, onSubmitted: _ask, decoration: const InputDecoration(hintText: 'Ask something', counterText: ''))),

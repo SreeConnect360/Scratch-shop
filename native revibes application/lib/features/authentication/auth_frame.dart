@@ -125,45 +125,49 @@ class _GoogleMark extends CustomPainter {
   bool shouldRepaint(_GoogleMark old) => false;
 }
 
-/// Shows every rule from the first letter and ticks each one off.
+/// What the password still needs. A rule leaves when it is met, and the box with the last one.
 class PasswordChecklist extends StatelessWidget {
   const PasswordChecklist(this.password, {super.key});
 
   final String password;
 
   @override
-  Widget build(BuildContext context) => AnimatedSize(
-    duration: Motion.base,
-    alignment: Alignment.topCenter,
-    child: password.isEmpty
-        ? const SizedBox(width: double.infinity)
-        : Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: context.brand.surface, borderRadius: BorderRadius.circular(14)),
-            child: Column(
-              children: [
-                for (final rule in passwordRules)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2.5),
-                    child: Row(
-                      children: [
-                        Icon(
-                          rule.isMet(password) ? Icons.check_circle_rounded : Icons.circle_outlined,
-                          size: 15,
-                          color: rule.isMet(password) ? context.brand.success : context.brand.muted,
-                          semanticLabel: rule.isMet(password) ? 'Done' : 'Still needed',
+  Widget build(BuildContext context) {
+    final missing = [
+      if (password.isNotEmpty)
+        for (final rule in passwordRules)
+          if (!rule.isMet(password)) rule.label,
+    ];
+    return AnimatedSize(
+      duration: context.isStill ? Duration.zero : Motion.base,
+      curve: Motion.enter,
+      alignment: Alignment.topCenter,
+      child: missing.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: context.brand.surface, borderRadius: BorderRadius.circular(14)),
+              child: Semantics(
+                liveRegion: true,
+                child: Column(
+                  children: [
+                    for (final rule in missing)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2.5),
+                        child: Row(
+                          children: [
+                            Icon(Icons.circle_outlined, size: 15, color: context.brand.muted, semanticLabel: 'Still needed'),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(rule, style: context.texts.bodySmall)),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(rule.label, style: context.texts.bodySmall?.copyWith(color: rule.isMet(password) ? context.brand.success : null)),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-  );
+    );
+  }
 }

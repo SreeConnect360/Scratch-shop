@@ -11,6 +11,7 @@ import 'package:reevibes_native/data/rules/shop_filter.dart';
 import 'package:reevibes_native/data/rules/size_chart.dart';
 import 'package:reevibes_native/data/rules/size_fit.dart';
 import 'package:reevibes_native/data/rules/slug.dart';
+import 'package:reevibes_native/features/products/related.dart';
 
 /// The fixture holds what the website's own code answered. The app has to answer the same.
 void main() {
@@ -42,6 +43,16 @@ void main() {
       expect([for (final product in found.exact) product.id], expected['exact'], reason: '${entry['in']}');
       expect([for (final product in found.near) product.id], expected['near'], reason: '${entry['in']}');
       expect(found.corrected, expected['corrected'], reason: '${entry['in']}');
+    }
+  });
+
+  test('the rows under a product hold the same pieces as on the website', () {
+    final rail = Read.map(answers['suggestions']);
+    final products = [for (final row in Read.maps(rail['products'])) Product.fromRow(row)];
+    for (final entry in Read.maps(rail['answers'])) {
+      final index = entry['in'] as int;
+      final rows = suggestionsFor(index < 0 ? null : products[index], products);
+      expect([for (final row in rows) {'title': row.title, 'ids': [for (final product in row.products) product.id]}], entry['out'], reason: 'product $index');
     }
   });
 

@@ -14,5 +14,6 @@ final Provider<Payment> paymentProvider = Provider((_) => Payment());
 final Provider<PushMessages> pushMessagesProvider = Provider((_) => PushMessages());
 final Provider<OpenedLinks> openedLinksProvider = Provider((_) => OpenedLinks());
 final Provider<Documents> documentsProvider = Provider((_) => Documents());
+final Provider<PhoneScreen> phoneScreenProvider = Provider((_) => PhoneScreen());
 final Provider<Photos> photosProvider = Provider((_) => Photos());
 final Provider<Places> placesProvider = Provider((ref) => Places(ref.read(apiProvider)));

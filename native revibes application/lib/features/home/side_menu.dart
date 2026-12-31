@@ -9,6 +9,7 @@ import '../../data/repositories/preferences.dart';
 import '../../data/repositories/session.dart';
 import '../../data/rules/product_groups.dart';
 import '../../shared/widgets/buttons.dart';
+import '../account/account_tab.dart' show signOut;
 
 /// Side panel: shopping first, then the shopper's own pages.
 class SideMenu extends ConsumerWidget {
@@ -107,10 +108,7 @@ class SideMenu extends ConsumerWidget {
                           label: 'Sign out',
                           icon: Icons.logout_rounded,
                           color: context.brand.danger,
-                          onPressed: () {
-                            Scaffold.of(context).closeEndDrawer();
-                            ref.read(sessionProvider.notifier).signOut();
-                          },
+                          onPressed: () => signOut(context, ref),
                         ),
                       ],
                     ),

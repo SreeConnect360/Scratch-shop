@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../errors/app_problem.dart';
@@ -23,16 +24,56 @@ class OpenedLinks {
   }
 }
 
-/// Android's own "print or save as PDF" screen.
+/// Shows PDF files and keeps them on the phone, with Android's own tools (Documents.kt).
 class Documents {
   static const MethodChannel _channel = MethodChannel('com.reevibes.app/documents');
+  static const AppProblem _unreadable = AppProblem('This phone could not open the document.');
 
-  Future<void> print(String html, {required String name}) async {
+  /// Every page as a picture, [width] dots wide.
+  Future<List<Uint8List>> pages(Uint8List file, {required int width}) async {
     try {
-      await _channel.invokeMethod<void>('print', {'html': html, 'name': name});
+      return await _channel.invokeListMethod<Uint8List>('pages', {'file': file, 'width': width}) ?? (throw _unreadable);
     } on PlatformException catch (error) {
-      debugPrint('Print: ${error.message}');
-      throw const AppProblem('This phone could not open the document.');
+      debugPrint('PDF: ${error.message}');
+      throw _unreadable;
+    }
+  }
+
+  /// Puts the file into Downloads and answers where it is. Before Android 10 that needs a permission, so the phone's
+  /// share screen opens instead and the answer is null.
+  Future<String?> save(Uint8List file, {required String name}) async {
+    try {
+      final place = await _channel.invokeMethod<String>('save', {'file': file, 'name': name});
+      if (place == null) await SharePlus.instance.share(ShareParams(files: [XFile.fromData(file, name: name, mimeType: 'application/pdf')], fileNameOverrides: [name]));
+      return place;
+    } on PlatformException catch (error) {
+      debugPrint('Saving $name: ${error.message}');
+      throw const AppProblem('The file could not be saved. Please check that your phone has free space.');
+    }
+  }
+
+  Future<void> open(String place) => _channel.invokeMethod<void>('open', place);
+}
+
+/// The phone's own screen: its navigation keys, and what others may see of a page.
+class PhoneScreen {
+  static const MethodChannel _channel = MethodChannel('com.reevibes.app/screen');
+
+  /// True with Back, Home and Recents at the bottom, false for gestures, null when the phone does not say.
+  Future<bool?> hasKeys() async {
+    try {
+      return await _channel.invokeMethod<bool>('hasKeys');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Keeps a page out of screenshots, screen recordings and shared screens.
+  Future<void> protect({required bool isOn}) async {
+    try {
+      await _channel.invokeMethod<void>('protect', isOn);
+    } on MissingPluginException {
+      debugPrint('Only a phone can protect its screen.');
     }
   }
 }

@@ -13,11 +13,13 @@ import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/form_sheet.dart';
 import '../../shared/widgets/messages.dart';
 import '../../shared/widgets/page_frame.dart';
-import '../home/home_footer.dart';
+import '../info/help_pages.dart';
 
 Future<void> signOut(BuildContext context, WidgetRef ref) async {
   final isSure = await askToConfirm(context, title: 'Sign out?', text: 'Your bag, wishlist and orders stay in your account.', confirm: 'Sign out', cancel: 'Stay');
-  if (isSure) await ref.read(sessionProvider.notifier).signOut();
+  if (!isSure) return;
+  if (context.mounted) Scaffold.maybeOf(context)?.closeEndDrawer();
+  await ref.read(sessionProvider.notifier).signOut();
 }
 
 /// The shopper's own pages.

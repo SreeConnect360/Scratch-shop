@@ -22,7 +22,7 @@ class FormSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.viewPaddingOf(context).bottom),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + context.coveredBelow),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: formWidth),

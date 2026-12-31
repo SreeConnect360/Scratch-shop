@@ -6,7 +6,7 @@ import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
 import '../../data/repositories/catalog.dart';
 import '../../shared/widgets/page_frame.dart';
-import '../home/home_footer.dart';
+import 'help_pages.dart';
 
 /// A section of a text page. In [body], a line starting with "- " is a point and one with "1. " a step.
 /// `[words](/page)` is a link, `**words**` stand out and `{email}` is the shop's address.
