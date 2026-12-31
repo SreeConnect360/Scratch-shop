@@ -30,6 +30,7 @@
 | Same bag, wishlist, addresses and wallet as the website | done | yes, also changes made offline | | |
 | Offline: last seen shop, notice, automatic retry | done | yes | yes | |
 | Small phones, large text, tablets, dark theme | done | every page | dark yes | |
-| Release APK and Play Store bundle | done | | installs over 1.1.1 | |
+| Wide tablets: photo beside the details, whole collection cards | done | every page | yes, with the demo customer | |
+| Release APK and Play Store bundle, 2.1.0 | done | | yes | upload, see `play-store/GUIDE.md` |
 
-Last run, 28 December 2026: `flutter analyze` without findings, 202 tests passed, 1 on-device test passed. Not measured: smoothness (60 frames) and start time on a real phone, because the test phone is an emulator with slow graphics. On it the app draws its first picture after 1.4 s with the older graphics engine and about 4.5 s with Flutter's current one.
+Last run, 31 December 2026: `flutter analyze` without findings, 209 tests passed. Version 2.1.0 was installed on the test phone as a release: start, catalogue, product, bag and the way to sign-in work with the live shop. The test in `integration_test/` was adapted to the new question before removing a piece and not run again. Not measured: smoothness (60 frames) and start time on a real phone, because the test phone is an emulator with slow graphics. On it the app draws its first picture after 1.4 s with the older graphics engine and about 4.5 s with Flutter's current one.
