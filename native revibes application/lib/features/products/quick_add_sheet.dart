@@ -10,6 +10,7 @@ import '../../shared/animations/reveal.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/messages.dart';
 import '../../shared/widgets/photo.dart';
+import '../../shared/widgets/price_drop.dart';
 import 'purchase.dart';
 import 'size_advisor/size_help.dart';
 import 'size_chooser.dart';
@@ -53,6 +54,11 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     showAdded(page.context, widget.product.name);
   }
 
+  void _seeDetails() {
+    final page = Navigator.of(context)..pop();
+    page.context.openProduct(widget.product);
+  }
+
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
@@ -71,14 +77,23 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(product.house.toUpperCase(), style: context.texts.labelSmall?.copyWith(color: context.brand.accent, letterSpacing: 1)),
+                    Row(
+                      children: [
+                        Expanded(child: Text(product.house.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.labelSmall?.copyWith(color: context.brand.accent, letterSpacing: 1))),
+                        TextLink(label: 'See all details', onPressed: _seeDetails),
+                      ],
+                    ),
                     Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: context.texts.titleMedium),
                     const SizedBox(height: 4),
-                    Text.rich(TextSpan(
-                      text: pricing.text,
-                      style: context.texts.titleMedium?.copyWith(color: context.brand.accent),
-                      children: [if (pricing.originalText != null) TextSpan(text: '  ${pricing.originalText}', style: context.texts.bodySmall?.copyWith(decoration: TextDecoration.lineThrough))],
-                    )),
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(pricing.text, style: context.texts.titleMedium?.copyWith(color: context.brand.accent)),
+                        if (pricing.originalText case final before?) Text(before, style: context.texts.bodySmall?.copyWith(decoration: TextDecoration.lineThrough)),
+                        if (pricing.percentOff > 0) PriceDrop(pricing.percentOff, size: 14),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -103,14 +118,6 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           ),
           const SizedBox(height: 20),
           GoldButton(label: 'Add to bag', icon: const Icon(Icons.shopping_bag_outlined), isWide: true, onPressed: () => _add(_choice)),
-          TextLink(
-            label: 'See all details',
-            color: context.brand.muted,
-            onPressed: () {
-              final page = Navigator.of(context)..pop();
-              page.context.openProduct(product);
-            },
-          ),
         ],
       ),
     );

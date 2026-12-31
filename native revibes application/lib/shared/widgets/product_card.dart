@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
@@ -8,14 +9,15 @@ import '../../data/models/review.dart';
 import '../../data/repositories/catalog.dart';
 import '../../features/products/quick_add_sheet.dart';
 import '../animations/press_scale.dart';
-import 'buttons.dart';
 import 'photo.dart';
+import 'price_drop.dart';
 import 'wish_button.dart';
 
 /// Ties a card's photo to the same photo on the product page.
 String photoTag(String from, String productId) => '$from-$productId';
 
-/// A piece in a grid or a line: photo, brand, name, rating and price.
+/// A piece in a grid or a line: photo, brand, name, rating and price. A tap opens its page, holding it offers its
+/// sizes and the bag at once.
 class ProductCard extends ConsumerWidget {
   const ProductCard(this.product, {super.key, required this.from, this.warning});
 
@@ -31,6 +33,12 @@ class ProductCard extends ConsumerWidget {
     final pricing = product.pricing;
     final rating = ref.watch(catalogProvider.select((catalog) => catalog.ratingOf(product)?.score));
     void open() => context.openProduct(product, from: from);
+    void chooseSize() {
+      if (product.isSoldOut) return open();
+      HapticFeedback.mediumImpact();
+      showQuickAdd(context, product);
+    }
+
 
     return DecoratedBox(
       decoration: BoxDecoration(color: brand.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.border)),
@@ -46,6 +54,8 @@ class ProductCard extends ConsumerWidget {
                 children: [
                   PressScale(
                     onTap: open,
+                    onLongPress: chooseSize,
+                    longPressHint: product.isSoldOut ? null : 'choose a size and add it to your bag',
                     label: '${product.name}, ${pricing.text}${pricing.percentOff > 0 ? ', ${pricing.percentOff}% off' : ''}${rating == null ? '' : ', rated ${rating.toStringAsFixed(1)}'}',
                     scale: .985,
                     child: Hero(tag: photoTag(from, product.id), child: Photo(product.image)),
@@ -53,19 +63,6 @@ class ProductCard extends ConsumerWidget {
                   if (warning != null || product.isSoldOut) Positioned(left: 6, top: 6, child: _Tag(product.isSoldOut ? 'Sold out' : warning!, isWarning: !product.isSoldOut)),
                   Positioned(right: 0, top: 0, child: WishButton(product, isSmall: true)),
                   if (rating != null) Positioned(left: 6, bottom: 6, child: _Rating(rating)),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: RoundButton(
-                      icon: product.isSoldOut ? Icons.chevron_right_rounded : Icons.shopping_bag_outlined,
-                      label: product.isSoldOut ? 'View ${product.name}' : 'Add ${product.name} to bag',
-                      size: 34,
-                      iconSize: 17,
-                      background: Gold.base,
-                      ink: Gold.ink,
-                      onPressed: product.isSoldOut ? open : () => showQuickAdd(context, product),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -74,6 +71,7 @@ class ProductCard extends ConsumerWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: open,
+              onLongPress: chooseSize,
               child: Padding(padding: const EdgeInsets.fromLTRB(8, 7, 8, 6), child: _Words(product)),
             ),
           ),
@@ -103,21 +101,16 @@ class _Words extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text.rich(TextSpan(
-              text: pricing.text,
-              style: context.texts.labelLarge?.copyWith(color: brand.accent),
+            child: Row(
               children: [
-                if (pricing.originalText != null) ...[
-                  const TextSpan(text: ' '),
-                  TextSpan(
-                    text: pricing.originalText,
-                    style: context.texts.labelSmall?.copyWith(fontSize: 10, color: brand.muted, fontWeight: FontWeight.w400, decoration: TextDecoration.lineThrough),
-                  ),
-                  if (pricing.percentOff > 0)
-                    TextSpan(text: '  ↓${pricing.percentOff}%', style: context.texts.labelSmall?.copyWith(fontSize: 11, color: brand.success, fontWeight: FontWeight.w700)),
+                Text(pricing.text, style: context.texts.labelLarge?.copyWith(color: brand.accent)),
+                if (pricing.originalText case final before?) ...[
+                  const SizedBox(width: 4),
+                  Text(before, style: context.texts.labelSmall?.copyWith(fontSize: 10, color: brand.muted, fontWeight: FontWeight.w400, decoration: TextDecoration.lineThrough)),
+                  if (pricing.percentOff > 0) Padding(padding: const EdgeInsets.only(left: 5), child: PriceDrop(pricing.percentOff)),
                 ],
               ],
-            )),
+            ),
           ),
         ],
       ),

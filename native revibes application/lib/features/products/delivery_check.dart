@@ -23,12 +23,16 @@ class DeliveryCheck extends ConsumerStatefulWidget {
 
 class _DeliveryCheckState extends ConsumerState<DeliveryCheck> {
   static const String _other = 'other';
+  static const String _otherText = 'Another pincode';
 
   final TextEditingController _pincode = TextEditingController();
   DeliveryAnswer? _answer;
   String? _problem;
   bool _isBusy = false;
   bool _isTyping = false;
+
+  /// Tells two addresses with the same pincode apart.
+  Address? _chosen;
 
   @override
   void initState() {
@@ -39,6 +43,8 @@ class _DeliveryCheckState extends ConsumerState<DeliveryCheck> {
     _pincode.text = known;
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
+
+  static String _shortOf(Address address) => address.city.isEmpty ? address.pincode : '${address.pincode}, ${address.city}';
 
   static String _homeOf(List<Address> addresses) => addresses.where((address) => Address.isPincode(address.pincode)).firstOrNull?.pincode ?? '';
 
@@ -73,8 +79,9 @@ class _DeliveryCheckState extends ConsumerState<DeliveryCheck> {
     if (mounted) setState(() => _isBusy = false);
   }
 
-  void _choose(String wanted, String home) {
-    if (wanted == _other) {
+  void _choose(Address? wanted, String home) {
+    _chosen = wanted;
+    if (wanted == null) {
       setState(() {
         _isTyping = true;
         _pincode.clear();
@@ -84,9 +91,9 @@ class _DeliveryCheckState extends ConsumerState<DeliveryCheck> {
       return;
     }
     _isTyping = false;
-    _pincode.text = wanted;
+    _pincode.text = wanted.pincode;
     // Going back to the first address means following it again, also when it is edited later.
-    ref.read(pincodeProvider.notifier).set(wanted == home ? '' : wanted);
+    ref.read(pincodeProvider.notifier).set(wanted.pincode == home ? '' : wanted.pincode);
     _check();
   }
 
@@ -100,14 +107,11 @@ class _DeliveryCheckState extends ConsumerState<DeliveryCheck> {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final addresses = ref.watch(customerProvider.select((account) => account.addresses));
-    // Only the pincode and the town: the whole address is nobody's business here.
-    final places = {
-      for (final address in addresses.reversed)
-        if (Address.isPincode(address.pincode)) address.pincode: address.city.isEmpty ? address.pincode : '${address.pincode}, ${address.city}',
-    };
-    final order = {for (final address in addresses) if (places.containsKey(address.pincode)) address.pincode}.toList();
-    final isSaved = places.containsKey(_pincode.text);
-    final showsField = places.isEmpty || _isTyping || _pincode.text.isNotEmpty && !isSaved;
+    final places = [for (final address in addresses) if (Address.isPincode(address.pincode)) address];
+    final fitting = places.where((address) => address.pincode == _pincode.text);
+    // The list is read anew after every sync, so the words are compared.
+    final chosen = fitting.where((address) => address.lines.join() == _chosen?.lines.join()).firstOrNull ?? fitting.firstOrNull;
+    final showsField = places.isEmpty || _isTyping || _pincode.text.isNotEmpty && chosen == null;
     final (text, color) = _problem != null ? (_problem!, brand.danger) : (_answer?.text ?? '', _answer?.isPossible ?? false ? brand.success : brand.ink);
     return InfoCard(
       child: Column(
@@ -118,11 +122,13 @@ class _DeliveryCheckState extends ConsumerState<DeliveryCheck> {
           if (places.isNotEmpty)
             ChoiceBox(
               label: 'Deliver to',
-              value: showsField ? _other : _pincode.text,
-              options: [...order, _other],
+              value: showsField || chosen == null ? _other : '${places.indexOf(chosen)}',
+              options: [for (var place = 0; place < places.length; place++) '$place', _other],
               hint: 'Choose a pincode',
-              shownAs: (option) => places[option] ?? 'Another pincode',
-              onChanged: (option) => _choose(option, order.first),
+              // The whole address to choose from, and only its pincode and town once it is chosen.
+              shownAs: (option) => option == _other ? _otherText : places[int.parse(option)].lines.join(', '),
+              shortAs: (option) => option == _other ? _otherText : _shortOf(places[int.parse(option)]),
+              onChanged: (option) => _choose(option == _other ? null : places[int.parse(option)], places.first.pincode),
             ),
           if (showsField)
             Row(

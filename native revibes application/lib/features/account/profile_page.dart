@@ -134,10 +134,10 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
               width: 112,
               child: ChoiceBox(
                 label: 'Code',
-                isShort: true,
                 value: _code,
                 options: [for (final code in {for (final entry in dialingCodes) entry.code}) code],
                 shownAs: (code) => '$code ${_countriesOf(code)}',
+                shortAs: (code) => code,
                 onChanged: (code) => setState(() => _code = code),
               ),
             ),

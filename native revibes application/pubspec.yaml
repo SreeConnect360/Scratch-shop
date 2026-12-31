@@ -2,7 +2,7 @@ name: reevibes_native
 description: "ReeVibes: fashion for women and men. The native Android shop."
 publish_to: 'none'
 # Higher than the current shop app (1.1.2+10), so Google Play and phones see it as its update.
-version: 2.1.0+21
+version: 2.1.1+22
 
 environment:
   sdk: ^3.10.7

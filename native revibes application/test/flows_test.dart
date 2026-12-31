@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reevibes_native/app/app.dart';
 import 'package:reevibes_native/core/storage/secure_store.dart';
 import 'package:reevibes_native/core/utils/json.dart';
+import 'package:reevibes_native/shared/widgets/product_card.dart';
 
 import 'support/fake_shop.dart';
 
@@ -167,6 +168,22 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('holding a card offers its sizes, a tap opens its page', (tester) async {
+    final phone = _withBag(bag: const []);
+    await _open(tester, phone, '/?tab=shop');
+    final card = find.byType(ProductCard).first;
+    expect(find.descendant(of: card, matching: find.byIcon(Icons.shopping_bag_outlined)), findsNothing);
+    await tester.longPress(card);
+    await _settle(tester);
+    await _tap(tester, 'Add to bag');
+    expect(phone.shop.account['cart'], hasLength(1));
+    await tester.longPress(find.byType(ProductCard).first);
+    await _settle(tester);
+    await _tap(tester, 'See all details');
+    expect(find.text('Buy now'), findsOneWidget);
+    await _close(tester);
+  });
+
   testWidgets('removing a line asks first and can be undone', (tester) async {
     final phone = _withBag();
     await _open(tester, phone, '/?tab=bag');
@@ -217,10 +234,12 @@ void main() {
     await _open(tester, phone, '/product/p1');
     expect(find.text('411001, Pune'), findsOneWidget);
     await _tap(tester, '411001, Pune');
-    await _tap(tester, '500001, Hyderabad');
+    // The list has whole addresses, the box only the pincode and the town.
+    await _tap(tester, '12 Lake Road, Hyderabad, Maharashtra 500001');
     expect(phone.store.read('delivery_pincode'), '500001');
+    expect(find.textContaining('12 Lake Road'), findsNothing);
     await _tap(tester, '500001, Hyderabad');
-    await _tap(tester, '411001, Pune');
+    await _tap(tester, '12 Lake Road, Pune, Maharashtra 411001');
     expect(phone.store.read('delivery_pincode'), '');
     await _close(tester);
   });

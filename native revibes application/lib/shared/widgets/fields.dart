@@ -123,7 +123,7 @@ class FieldLabel extends StatelessWidget {
 
 /// Opens a searchable list to choose one from.
 class ChoiceBox extends StatelessWidget {
-  const ChoiceBox({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.hint = 'Choose', this.isOptional = false, this.isShort = false, this.shownAs});
+  const ChoiceBox({super.key, required this.label, required this.value, required this.options, required this.onChanged, this.hint = 'Choose', this.isOptional = false, this.shownAs, this.shortAs});
 
   final String label;
   final String value;
@@ -132,13 +132,15 @@ class ChoiceBox extends StatelessWidget {
   final String hint;
   final bool isOptional;
 
-  /// Shows only the value itself once it is chosen, for a narrow box.
-  final bool isShort;
+  /// The words of an option in the list.
   final String Function(String option)? shownAs;
+
+  /// Fewer words for the chosen one, so that it fits in the box.
+  final String Function(String option)? shortAs;
 
   @override
   Widget build(BuildContext context) {
-    final text = value.isEmpty ? hint : (isShort ? null : shownAs?.call(value)) ?? value;
+    final text = value.isEmpty ? hint : (shortAs ?? shownAs)?.call(value) ?? value;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
