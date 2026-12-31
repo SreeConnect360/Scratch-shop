@@ -12,6 +12,7 @@ app.*.map.json
 # Finished apps are kept on this computer, not in git
 /builds/*.apk
 /builds/*.aab
+/play-store/video/*.mp4
 
 # Addresses and keys of your own
 .env

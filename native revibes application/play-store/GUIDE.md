@@ -1,12 +1,23 @@
 # Put ReeVibes on Google Play
 
-Do the steps in this order. Upload the file `builds/reevibes-2.2.0.aab`.
+This puts the complete app on Google Play, open to everyone. It is not a beta: customers see a normal app page with an **Install** button. Upload the file `builds/reevibes-2.2.1.aab`.
 
-Google asks new **personal** developer accounts to run a closed test with at least 12 testers for 14 days in a row before the app can go public. Your 15 testers cover that. A company (organisation) account does not need it.
+## Which way is yours?
+
+Look in Play Console under **Settings → Developer account → Account details**: account type, and when it was made.
+
+| Your account | Way to the public app | Time, about |
+| --- | --- | --- |
+| **Organisation** | Steps 1 to 5, **skip step 6**, step 7, then the short way in step 8 | A few days for Google's check |
+| **Personal, made before 13 November 2023** | The same as an organisation | A few days |
+| **Personal, made later** | All steps. Google keeps "Production" locked until 12 testers have used the app for 14 days in a row. Nobody can skip this, and paying does not help | 3 to 4 weeks |
+| **No account yet** | Google asks businesses to choose **Organisation**. It needs a D-U-N-S number: free, from Dun & Bradstreet, up to 30 days. If you have none, a personal account with your 15 testers is usually as fast | 3 to 5 weeks |
+
+The test in step 6 is only Google's gate. It uses the same finished app, and only your testers can see it during those 14 days. Afterwards you release that version to everybody.
 
 ## 1. Before you upload
 
-1. Publish the backend and the website first. The app uses both.
+1. The backend and the website must be live. They are, since 31 December 2026.
 2. **Copy the signing key to a safe place outside this computer**: the files `android/key.properties` and `android/keystore/upload-key.jks`. They are not in git. Every update must be signed with this key.
 3. Make one account in the shop for Google's reviewers, with an email address and password you use nowhere else. Put a few hundred rupees in its wallet, so they can try an order. You enter it in step 3.
 
@@ -15,7 +26,7 @@ Google asks new **personal** developer accounts to run a closed test with at lea
 1. Open <https://play.google.com/console>. A new account needs a one-time fee and an identity check, which can take some days.
 2. Choose **Create app**. Name `ReeVibes: Fashion Shopping`, language `English (India)`, type **App**, price **Free**. Accept the two declarations.
 
-If this app is already in your Play Console, do not create a second one. Open it and upload the new file there: it has the same name inside (`com.reevibes.app`) and a higher number (23).
+If this app is already in your Play Console, do not create a second one. Open it and upload the new file there: it has the same name inside (`com.reevibes.app`) and a higher number (24).
 
 ## 3. App content
 
@@ -67,12 +78,16 @@ Do not choose "User payment info": Razorpay collects card and UPI details, the a
 
 Open **Grow users → Store presence → Main store listing**. Every text and picture is in [LISTING.md](LISTING.md).
 
-## 6. Closed test with your 15 testers
+Put the film on YouTube first, see [YOUTUBE.md](YOUTUBE.md), and paste its address under **Video**. You can also add it later.
+
+Turn on phone notifications before you publish, see [NOTIFICATIONS.md](NOTIFICATIONS.md). Without that step phones get none.
+
+## 6. Closed test with your 15 testers (new personal accounts only)
 
 1. Collect the **Google account** address of each tester: the one signed in to Play Store on their phone.
 2. Open **Test and release → Testing → Closed testing** → **Create track** (or use Alpha) → **Create email list**. Add all 15 addresses and save.
 3. **Countries**: add India.
-4. **Create new release**. Accept **Play App Signing**. Upload `reevibes-2.2.0.aab`. Copy the release notes from LISTING.md. **Save → Review release → Start rollout to closed testing**.
+4. **Create new release**. Accept **Play App Signing**. Upload `reevibes-2.2.1.aab`. Copy the release notes from LISTING.md. **Save → Review release → Start rollout to closed testing**.
 5. Google checks the test version first. This can take from a few hours to several days.
 6. Send the **web link** from the "Testers" tab to all testers. Each one must
    1. open the link with the same Google account,
@@ -113,17 +128,31 @@ The upload key is already registered: SHA-1 `19:36:B7:0B:C7:2E:2D:DF:EC:EF:D7:44
 
 ## 8. Go public
 
-1. After 14 days the button **Apply for production** appears on the Dashboard.
-2. Answer the three parts. Use your own notes. Google asks:
-   - how easy it was to find testers, what they used and what they said
-   - who the app is for and what it gives them: "Women and men in India who buy clothes online. They find their size, pay the way they like and follow the order."
-   - what you changed after the test and why the app is ready
-3. Google usually answers within 7 days.
-4. Then **Test and release → Production → Create new release** → **Add from library** → choose the tested version → **Countries**: India → **Start rollout to production**.
+**Only after a closed test:** when the 14 days are over, the button **Apply for production** appears on the Dashboard. Answer the three parts from your own notes. Google asks:
+
+- how easy it was to find testers, what they used and what they said
+- who the app is for and what it gives them: "Women and men in India who buy clothes online. They find their size, pay the way they like and follow the order."
+- what you changed after the test and why the app is ready
+
+Google usually answers within 7 days. Everybody else starts here:
+
+1. **Test and release → Production → Countries / regions → Add countries** → India (and others if you deliver there).
+2. **Create new release**. After a closed test choose **Add from library** and the tested version. Otherwise upload `reevibes-2.2.1.aab` and accept **Play App Signing**.
+3. Copy the release notes from LISTING.md → **Next**. Red messages must be solved. Yellow ones are advice.
+4. **Save → Publishing overview → Send for review**.
+5. Google checks the app. A new account often waits up to 7 days, sometimes longer. You get an email.
+6. When the state is **Available on Google Play**, your page is public: `https://play.google.com/store/apps/details?id=com.reevibes.app`. It can take some hours until the search finds it.
+
+### On the day it is public
+
+1. Install it from Google Play on your own phone. Sign in with Google (step 7 must be done) and place one small order.
+2. Put the Play link into the YouTube description, and share it on WhatsApp and Instagram.
+3. Ask real customers for an honest rating. Never pay for ratings or give presents for them: Google removes apps for that.
+4. Play Console → **Quality → Android vitals** and **Ratings and reviews**: look once a day in the first weeks, and answer every review.
 
 ## 9. Later versions
 
-1. Raise `version` in `pubspec.yaml`, for example `2.2.1+24`. The number after `+` must always go up.
+1. Raise `version` in `pubspec.yaml`, for example `2.2.2+25`. The number after `+` must always go up.
 2. Run `flutter build appbundle --release`.
 3. Upload it to the test first, then **Promote release → Production**.
 
@@ -137,5 +166,7 @@ Changes in the admin, products and prices need no new version.
 | "Signed with the wrong key" | The bundle was not signed with the upload key. Check that `android/key.properties` is there and build again |
 | "Version code has already been used" | Raise the number after `+` in `pubspec.yaml` |
 | Google sign-in closes without signing in | Do step 7 |
-| No notifications on phones | Set `FIREBASE_SERVICE_ACCOUNT` on Render. Admin → Notifications says what is missing |
+| "Production" is locked | Your account is personal and new. Do step 6, then step 8 |
+| The app was rejected | Read the email: it names the rule and the screen. Correct it, raise the number after `+`, upload again. A rejection is normal and not a ban |
+| No notifications on phones | See [NOTIFICATIONS.md](NOTIFICATIONS.md) |
 | Testers see "App not available" | They opened the link with another Google account, or the check of step 6.5 is not finished |
