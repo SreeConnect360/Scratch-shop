@@ -76,7 +76,7 @@ public abstract class ApiTestBase {
         jdbc.execute("grant usage on schema public to anon; grant all on all tables in schema public to anon");
         for (String file : new String[]{"20261225120000_auth_sessions.sql", "20261225130000_lock_down_tables.sql",
                 "20261227120000_shop_notifications.sql", "20261227200000_reviews_tracking_app.sql",
-                "20261228120000_security_hardening.sql", "20261231120000_refunds_wallet_offers.sql"}) {
+                "20261228120000_security_hardening.sql", "20261231120000_refunds_wallet_offers.sql", "20261231180000_card_discount.sql"}) {
             jdbc.execute(Files.readString(Path.of("db/migrations", file)));
         }
     }

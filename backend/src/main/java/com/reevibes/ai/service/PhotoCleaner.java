@@ -77,7 +77,7 @@ final class PhotoCleaner {
         }
     }
 
-    private static byte[] write(BufferedImage photo) throws IOException {
+    static byte[] write(BufferedImage photo) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         try (var output = ImageIO.createImageOutputStream(bytes)) {

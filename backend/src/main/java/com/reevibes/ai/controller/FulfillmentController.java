@@ -9,16 +9,19 @@ import com.reevibes.ai.security.Signatures;
 import com.reevibes.ai.security.ApiException;
 import com.reevibes.ai.service.CustomerOrderView;
 import com.reevibes.ai.service.DeliveryEstimates;
+import com.reevibes.ai.service.InvoiceDocuments;
 import com.reevibes.ai.service.TrackingService;
 import org.springframework.web.bind.annotation.RequestParam;
 import com.reevibes.ai.service.OrderFulfillmentService;
-import com.reevibes.ai.service.OrderReceipt;
 import com.reevibes.ai.service.ReturnRefundService;
 import com.reevibes.ai.service.ShiprocketService;
 import com.reevibes.ai.service.SyncService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -52,12 +55,14 @@ public class FulfillmentController {
     private final TrackingService tracking;
     private final DeliveryEstimates estimates;
     private final CustomerOrderView view;
+    private final InvoiceDocuments invoices;
     private final String webhookToken;
 
     public FulfillmentController(OrderFulfillmentService orders, ReturnRefundService returns,
                                  ShopOrderRepository orderRepository, ReturnRequestRepository returnRepository,
                                  SyncService sync, TrackingService tracking, DeliveryEstimates estimates,
-                                 CustomerOrderView view, @Value("${shiprocket.webhook.token}") String webhookToken) {
+                                 CustomerOrderView view, InvoiceDocuments invoices,
+                                 @Value("${shiprocket.webhook.token}") String webhookToken) {
         this.orders = orders;
         this.returns = returns;
         this.orderRepository = orderRepository;
@@ -66,6 +71,7 @@ public class FulfillmentController {
         this.tracking = tracking;
         this.estimates = estimates;
         this.view = view;
+        this.invoices = invoices;
         this.webhookToken = webhookToken;
     }
 
@@ -147,13 +153,21 @@ public class FulfillmentController {
     public Map<String, String> invoice(@RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
                                        @PathVariable String id) {
         String url = principal.admin() ? orders.shiprocketInvoiceUrl(orders.get(id)) : null;
-        return Map.of("invoiceUrl", url != null ? url : "/api/orders/" + id + "/print-invoice");
+        return Map.of("invoiceUrl", url != null ? url : "/api/orders/" + id + "/invoice.pdf");
     }
 
     @GetMapping(value = "/orders/{id}/print-invoice", produces = MediaType.TEXT_HTML_VALUE)
     public String receipt(@PathVariable String id) {
         ShopOrder order = orders.get(id);
-        return OrderReceipt.html(order, orders.items(order));
+        return invoices.page(order, orders.items(order));
+    }
+
+    @GetMapping("/orders/{id}/invoice.pdf")
+    public ResponseEntity<byte[]> invoicePdf(@PathVariable String id) {
+        ShopOrder order = orders.get(id);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("ReeVibes-invoice-" + id + ".pdf").build().toString())
+                .cacheControl(CacheControl.noStore()).body(invoices.pdf(order, orders.items(order)));
     }
 
     @PostMapping("/returns/{id}/accept")

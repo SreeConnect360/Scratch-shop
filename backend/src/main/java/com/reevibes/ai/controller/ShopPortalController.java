@@ -1309,10 +1309,11 @@ public class ShopPortalController {
             }
             // The offer and cash on delivery are kept by the database alone, so a saved product cannot overwrite them.
             for (Map<String, Object> row : jdbcTemplate.queryForList(
-                    "SELECT id, cod_enabled, offer_id, offer_price, offer_limit, offer_used FROM public.admin_product_catalog")) {
+                    "SELECT id, cod_enabled, show_card_discount, offer_id, offer_price, offer_limit, offer_used FROM public.admin_product_catalog")) {
                 Map<String, Object> product = idMap.get(String.valueOf(row.get("id")));
                 if (product != null) {
                     product.put("codEnabled", row.get("cod_enabled"));
+                    product.put("showCardDiscount", row.get("show_card_discount"));
                     row.forEach((column, value) -> {
                         if (column.startsWith("offer_")) product.put(column, value);
                     });

@@ -147,7 +147,7 @@ class ReviewsAndTrackingTest extends ApiTestBase {
         assertThat(view.get("events").findValuesAsText("place")).contains("Kakinada", "Hyderabad");
         assertThat(seen.body().toLowerCase(Locale.ROOT)).doesNotContain("shiprocket");
         assertThat(get("/api/orders", buyer.token()).body().toLowerCase(Locale.ROOT)).doesNotContain("shiprocket");
-        assertThat(get("/api/orders/" + order + "/invoice", buyer.token()).json().get("invoiceUrl").asText()).endsWith("print-invoice");
+        assertThat(get("/api/orders/" + order + "/invoice", buyer.token()).json().get("invoiceUrl").asText()).endsWith("invoice.pdf");
         assertThat(jdbc.queryForObject("select count(*) from shop_notifications where kind = 'order' and user_id = ?",
                 Integer.class, buyer.id())).isOne();
     }

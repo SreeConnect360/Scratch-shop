@@ -276,9 +276,28 @@ class FulfillmentTest extends ApiTestBase {
         String id = walletOrder(1000, ADDRESS);
 
         assertThat(get("/api/orders/" + id + "/invoice", customer.token()).json().get("invoiceUrl").asText())
-                .endsWith("/print-invoice");
+                .endsWith("/invoice.pdf");
         assertThat(get("/api/orders/" + id + "/print-invoice", customer.token()).body())
-                .contains("Order receipt", "500").doesNotContain("GSTIN");
+                .contains("Invoice", "₹500", "₹1,000").doesNotContain("GSTIN");
+        // The app asks for a PDF by name; nobody else gets this one.
+        var file = mvc.perform(MockMvcRequestBuilders.get("/api/orders/" + id + "/invoice.pdf")
+                .header("Authorization", "Bearer " + customer.token()).header("Accept", "application/pdf")).andReturn().getResponse();
+        assertThat(file.getStatus()).isEqualTo(200);
+        assertThat(file.getContentType()).isEqualTo("application/pdf");
+        assertThat(new String(file.getContentAsByteArray(), 0, 5, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
+        assertThat(get("/api/orders/" + id + "/invoice.pdf", signUp("nosy" + sequence + "@example.com").token()).status()).isEqualTo(404);
+        assertThat(get("/api/orders/" + id + "/invoice.pdf", null).status()).isEqualTo(401);
+    }
+
+    @Test
+    void sharePicturesAreForListedProductsAndNeverReachIntoTheServersNetwork() throws Exception {
+        jdbc.update("insert into admin_product_catalog (id, name, price, image) values ('share-inner', 'Shirt', '500', 'https://127.0.0.1/a.jpg')");
+        jdbc.update("insert into admin_product_catalog (id, name, price, image, visibility) values ('share-hidden', 'Shirt', '500', 'https://example.com/a.jpg', 'HIDDEN')");
+
+        assertThat(get("/api/products/share-inner/share.jpg", null).status()).isEqualTo(302);
+        assertThat(get("/api/products/share-hidden/share.jpg", null).status()).isEqualTo(404);
+        assertThat(get("/api/products/nothing/share.jpg", null).status()).isEqualTo(404);
+        assertThat(get("/api/products", null).body()).contains("\"showCardDiscount\":true");
     }
 
     private Response courier(String id, String token, String name, String number, String link) throws Exception {
