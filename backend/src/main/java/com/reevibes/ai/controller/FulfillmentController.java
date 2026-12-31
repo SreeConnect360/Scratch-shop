@@ -105,7 +105,13 @@ public class FulfillmentController {
 
     @PutMapping("/orders/{id}/status")
     public ShopOrder setStatus(@PathVariable String id, @RequestBody Map<String, String> body) {
-        return changed(orders.setStatusByHand(id, String.valueOf(body.get("status"))));
+        return changed(orders.setStatusByHand(id, String.valueOf(body.get("status")), body.get("place"), body.get("note")));
+    }
+
+    /** The parcel goes with a courier the store booked itself. */
+    @PutMapping("/orders/{id}/courier")
+    public ShopOrder shipWith(@PathVariable String id, @RequestBody OrderFulfillmentService.OwnParcel parcel) {
+        return changed(orders.shipWith(id, parcel));
     }
 
     @PostMapping("/orders/{id}/cancel")

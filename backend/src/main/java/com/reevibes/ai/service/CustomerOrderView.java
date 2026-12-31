@@ -7,6 +7,7 @@ import com.reevibes.ai.model.ReturnRequest;
 import com.reevibes.ai.model.ShopOrder;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -25,9 +26,14 @@ public class CustomerOrderView {
     public record Event(Instant at, String title, String place) {
     }
 
+    /** Where the money of a cancelled order is. Its reason for waiting is the store's business. */
+    public record Refund(String status, BigDecimal amount, String to, String reference, Instant startedAt, Instant doneAt) {
+    }
+
     private static final List<String> STORE_ONLY = List.of("shiprocketOrderId", "shiprocketShipmentId", "manifestUrl",
             "labelUrl", "invoiceUrl", "pickupLocation", "razorpaySignature", "scansJson", "statusHistoryJson",
-            "awbCode", "refundDetailsJson");
+            "awbCode", "refundDetailsJson", "shipToJson", "ownCourier", "refundStatus", "refundAmount", "refundTo",
+            "refundReference", "refundAttempt", "refundProblem", "refundStartedAt", "refundDoneAt");
     private static final List<String> STORE_ONLY_RETURN = List.of("shiprocketReturnOrderId",
             "shiprocketReturnShipmentId", "returnLabelUrl", "returnScansJson");
     private static final Map<String, String> TITLES = Map.ofEntries(
@@ -50,10 +56,12 @@ public class CustomerOrderView {
     public Map<String, Object> of(ShopOrder order) {
         Map<String, Object> view = fieldsOf(order, STORE_ONLY);
         boolean hasParcel = order.getShiprocketOrderId() != null && !order.getShiprocketOrderId().isBlank();
-        if (!hasParcel) {
+        if (!hasParcel && !order.isOwnCourier()) {
             // Orders from before live tracking carry example numbers.
             view.put("trackingNumber", null);
             view.put("courierPartner", null);
+        } else if (order.getCourierPartner() != null) {
+            view.put("courierPartner", withoutAgent(order.getCourierPartner()));
         }
         if (ShipmentStatus.SHIPMENT_CANCELLED.equals(order.getStatus())) {
             // The store is arranging a new parcel; the order itself still stands.
@@ -62,9 +70,25 @@ public class CustomerOrderView {
         view.put("placedAt", moment(order.getOrderDate()));
         view.put("deliveredAt", moment(order.getDeliveryDate()));
         view.put("expectedDate", CourierDates.day(order.getEstimatedDeliveryDate()).map(Object::toString).orElse(null));
-        view.put("deliverTo", DeliveryAddress.parse(order.getAddress(), json));
+        view.put("deliverTo", DeliveryAddress.of(order, json));
         view.put("events", eventsOf(order));
+        view.put("refund", refundOf(order));
         return view;
+    }
+
+    private static Refund refundOf(ShopOrder order) {
+        if (order.getRefundStatus() == null) {
+            return null;
+        }
+        // The customer has nothing to do while Razorpay is asked again, so it counts as on its way.
+        String status = OrderRefunds.PENDING.equals(order.getRefundStatus()) ? OrderRefunds.PROCESSING : order.getRefundStatus();
+        return new Refund(status, order.getRefundAmount(), order.getRefundTo(),
+                OrderRefunds.PENDING.equals(order.getRefundStatus()) ? null : order.getRefundReference(),
+                moment(order.getRefundStartedAt()), moment(order.getRefundDoneAt()));
+    }
+
+    private static String withoutAgent(String text) {
+        return text.replaceAll("(?i)shiprocket", "courier");
     }
 
     public Map<String, Object> of(ReturnRequest request) {
@@ -97,7 +121,7 @@ public class CustomerOrderView {
                     .filter(found -> found != null && !"NA".equalsIgnoreCase(found)).findFirst().orElse("Parcel update");
             String place = text(scan, "location");
             return new Event(CourierDates.moment(text(scan, "date"), CourierDates.INDIA).orElse(null),
-                    title.replaceAll("(?i)shiprocket", "courier"), place == null || "NA".equalsIgnoreCase(place) ? null : place);
+                    withoutAgent(title), place == null || "NA".equalsIgnoreCase(place) ? null : place);
         }).toList();
     }
 

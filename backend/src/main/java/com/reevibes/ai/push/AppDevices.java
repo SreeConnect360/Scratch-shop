@@ -41,6 +41,10 @@ public class AppDevices {
         jdbc.update("DELETE FROM private.app_devices WHERE token = ?", token);
     }
 
+    public int countCustomers() {
+        return jdbc.queryForObject("SELECT count(DISTINCT user_id) FROM private.app_devices", Integer.class);
+    }
+
     /** The same people the browsers get it for. */
     List<String> receiversOf(PushMessage message) {
         return jdbc.queryForList("""

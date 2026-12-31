@@ -116,17 +116,42 @@ class FulfillmentTest extends ApiTestBase {
     }
 
     @Test
-    void shipmentCancelledInShiprocketCanBeSentAgain() throws Exception {
+    void anOrderTheCourierCancelsIsCancelledAndPaidBackAtOnce() throws Exception {
         String id = walletOrder(1000, ADDRESS);
         post("/api/orders/" + id + "/accept", admin, null);
-        webhook(Map.of("sr_order_id", "SR" + sequence, "current_status", "CANCELED"));
-        assertThat(order(id, "status")).isEqualTo("Shipment Cancelled");
         assertThat(balance(customer.id())).isEqualTo(4000);
 
-        post("/api/orders/" + id + "/accept", admin, null);
+        webhook(Map.of("sr_order_id", "SR" + sequence, "current_status", "CANCELED"));
+        webhook(Map.of("sr_order_id", "SR" + sequence, "current_status", "CANCELED"));
 
-        verify(shiprocket).createOrder(any(), eq(id + "-2"), any(), any(), any(), any());
-        assertThat(order(id, "status")).isEqualTo("Accepted");
+        assertThat(order(id, "status")).isEqualTo("Cancelled");
+        assertThat(order(id, "refund_status")).isEqualTo("Completed");
+        assertThat(balance(customer.id())).isEqualTo(5000);
+        verify(shiprocket, never()).cancelOrder(any());
+        assertThat(titles()).contains("Order cancelled", "₹1000 is back in your wallet");
+    }
+
+    @Test
+    void anOrderWhoseShipmentWasCancelledEarlierStillPaysTheCustomerBack() throws Exception {
+        String id = walletOrder(1000, ADDRESS);
+        jdbc.update("update shop_orders set status = 'Shipment Cancelled' where id = ?", id);
+
+        assertThat(post("/api/orders/" + id + "/cancel", admin, Map.of("reason", "Our own words")).status()).isEqualTo(200);
+
+        assertThat(balance(customer.id())).isEqualTo(5000);
+        assertThat(get("/api/orders", customer.token()).json().get(0).get("cancelReason").asText()).isEqualTo("Our own words");
+    }
+
+    @Test
+    void anOrderCancelledBeforeRefundsWereAutomaticIsPaidBackByTheButton() throws Exception {
+        String id = walletOrder(1000, ADDRESS);
+        jdbc.update("update shop_orders set status = 'Cancelled' where id = ?", id);
+
+        post("/api/orders/" + id + "/refund-payment", admin, null);
+        post("/api/orders/" + id + "/refund-payment", admin, null);
+
+        assertThat(balance(customer.id())).isEqualTo(5000);
+        assertThat(order(id, "payment_status")).isEqualTo("Refunded");
     }
 
     @Test
@@ -142,17 +167,52 @@ class FulfillmentTest extends ApiTestBase {
     }
 
     @Test
-    void cancelledSplitOrderReturnsBothParts() throws Exception {
+    void cancelledSplitOrderReturnsBothPartsByItself() throws Exception {
         String id = splitOrder(1000, 400);
         post("/api/orders/" + id + "/cancel", customer.token(), Map.of("reason", "x"));
-        assertThat(balance(customer.id())).isEqualTo(5000);
-        assertThat(order(id, "payment_status")).isEqualTo("Partially Refunded");
-
-        assertThat(post("/api/orders/" + id + "/refund-payment", admin, null).status()).isEqualTo(200);
         post("/api/orders/" + id + "/refund-payment", admin, null);
 
+        assertThat(balance(customer.id())).isEqualTo(5000);
         verify(razorpay, times(1)).refund(any(), eq(new BigDecimal("600.00")), any(), any());
         assertThat(order(id, "payment_status")).isEqualTo("Refunded");
+    }
+
+    @Test
+    void theOwnersCourierIsShownToTheCustomerWithItsLink() throws Exception {
+        String id = walletOrder(1000, ADDRESS);
+        assertThat(courier(id, admin, "Delhivery", "DL 1", "https://www.delhivery.com/x").status()).isEqualTo(400);
+        assertThat(courier(id, admin, "Delhivery", "DL123", "javascript:alert(1)").status()).isEqualTo(400);
+        assertThat(courier(id, customer.token(), "Delhivery", "DL123", "").status()).isEqualTo(403);
+        assertThat(courier(id, admin, "Delhivery", "DL123", "https://www.delhivery.com/track-v2/package/DL123").status()).isEqualTo(200);
+        assertThat(post("/api/orders/" + id + "/accept", admin, null).status()).as("not to Shiprocket as well").isEqualTo(409);
+
+        Response moved = call(HttpMethod.PUT, "/api/orders/" + id + "/status", admin,
+                Map.of("status", "Shipped", "place", "Vizag hub", "note", "Reached the hub"));
+        assertThat(moved.status()).as(moved.body()).isEqualTo(200);
+
+        var seen = get("/api/orders", customer.token()).json().get(0);
+        assertThat(seen.get("trackingNumber").asText()).isEqualTo("DL123");
+        assertThat(seen.get("trackingUrl").asText()).startsWith("https://www.delhivery.com/");
+        assertThat(seen.get("events").get(0).get("place").asText()).isEqualTo("Vizag hub");
+        assertThat(seen.toString().toLowerCase()).doesNotContain("shiprocket", "refundproblem");
+        assertThat(titles()).contains("Order shipped", "Your parcel is on its way");
+    }
+
+    @Test
+    void theAddressFieldsReachTheCourierAsTheCustomerTypedThem() throws Exception {
+        String street = "5-1-12 Main Road, Kakinada, 533001";
+        Response placed = post("/api/orders", customer.token(), Map.of("total", 1000, "walletAmountUsed", 1000, "razorpayAmountPaid", 0,
+                "address", "Asha Rao, " + street + ", Kakinada, Andhra Pradesh - 533003, Phone: 9876501234",
+                "deliverTo", Map.of("name", "Asha Rao", "phone", "+91 98765 01234", "street", street, "city", "Kakinada",
+                        "district", "Kakinada", "state", "Andhra Pradesh", "pincode", "533003"),
+                "itemsJson", "[{\"productId\":\"" + product + "\",\"selectedSize\":\"M\",\"qty\":2}]"));
+
+        var draft = get("/api/orders/" + placed.json().get("id").asText() + "/shipment-draft", admin).json();
+
+        assertThat(draft.get("missing")).isEmpty();
+        assertThat(draft.get("address").get("name").asText()).isEqualTo("Asha Rao");
+        assertThat(draft.get("address").get("street").asText()).isEqualTo(street);
+        assertThat(draft.get("address").get("pincode").asText()).isEqualTo("533003");
     }
 
     @Test
@@ -219,6 +279,15 @@ class FulfillmentTest extends ApiTestBase {
                 .endsWith("/print-invoice");
         assertThat(get("/api/orders/" + id + "/print-invoice", customer.token()).body())
                 .contains("Order receipt", "500").doesNotContain("GSTIN");
+    }
+
+    private Response courier(String id, String token, String name, String number, String link) throws Exception {
+        return call(HttpMethod.PUT, "/api/orders/" + id + "/courier", token,
+                Map.of("courier", name, "trackingNumber", number, "trackingUrl", link));
+    }
+
+    private List<String> titles() {
+        return jdbc.queryForList("select title from shop_notifications where user_id = ?", String.class, customer.id());
     }
 
     private String received(String orderId, int amount) throws Exception {

@@ -3,12 +3,16 @@ package com.reevibes.ai.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.reevibes.ai.model.ShopOrder;
 import com.reevibes.ai.security.ApiException;
 import org.springframework.http.HttpStatus;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,6 +26,13 @@ public record DeliveryAddress(String name, String phone, String street, String c
     private static final Pattern PINCODE = Pattern.compile("(?<!\\d)[1-9]\\d{5}(?!\\d)");
     private static final Pattern MOBILE = Pattern.compile("[6-9]\\d{9}");
     private static final int MOBILE_LENGTH = 10;
+    private static final int MAX_FIELD_LENGTH = 300;
+    private static final Set<String> STATES = Set.of("andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh",
+            "goa", "gujarat", "haryana", "himachal pradesh", "jharkhand", "karnataka", "kerala", "madhya pradesh",
+            "maharashtra", "manipur", "meghalaya", "mizoram", "nagaland", "odisha", "orissa", "punjab", "rajasthan", "sikkim",
+            "tamil nadu", "telangana", "tripura", "uttar pradesh", "uttarakhand", "west bengal",
+            "andaman and nicobar islands", "chandigarh", "dadra and nagar haveli and daman and diu", "delhi",
+            "new delhi", "jammu and kashmir", "ladakh", "lakshadweep", "puducherry", "pondicherry");
 
     public DeliveryAddress {
         name = clean(name);
@@ -35,6 +46,26 @@ public record DeliveryAddress(String name, String phone, String street, String c
     public static DeliveryAddress parse(String saved, ObjectMapper json) {
         String text = clean(saved);
         return text.startsWith("{") ? fromJson(text, json) : fromText(text);
+    }
+
+    /** The fields checkout sent, or for older orders whatever their one line of text says. */
+    public static DeliveryAddress of(ShopOrder order, ObjectMapper json) {
+        String fields = order.getShipToJson();
+        return parse(fields == null || fields.isBlank() ? order.getAddress() : fields, json);
+    }
+
+    /** From the browser or the app, cut to a sane length. Null when they sent no separate fields. */
+    static DeliveryAddress fromFields(Object sent) {
+        if (!(sent instanceof Map<?, ?> found)) {
+            return null;
+        }
+        Map<String, Object> fields = new LinkedHashMap<>();
+        found.forEach((key, value) -> {
+            String text = value == null ? "" : value.toString();
+            fields.put(String.valueOf(key), text.length() > MAX_FIELD_LENGTH ? text.substring(0, MAX_FIELD_LENGTH) : text);
+        });
+        return new DeliveryAddress(first(fields, "name"), first(fields, "phone"), first(fields, "street"),
+                orElse(first(fields, "city"), first(fields, "district")), first(fields, "state"), first(fields, "pincode"));
     }
 
     /** Admin corrections win over the saved address; blank corrections are ignored. */
@@ -94,25 +125,35 @@ public record DeliveryAddress(String name, String phone, String street, String c
         }
     }
 
-    /** Reads "Name, street, city, State - PIN, Phone: number". Anything after the first PIN repeats it. */
+    /**
+     * Reads "Name, street, city, State - PIN, Phone: number". People type the city and the pincode into the street
+     * as well, so the last pincode counts, repeated places are dropped, and the first part is always the name.
+     */
     private static DeliveryAddress fromText(String text) {
         Matcher phoneMatch = PHONE_LABEL.matcher(text);
         String phone = phoneMatch.find() ? phoneMatch.group(1) : "";
         String place = phoneMatch.reset().replaceAll("");
 
+        String pincode = "";
         Matcher pinMatch = PINCODE.matcher(place);
-        if (!pinMatch.find()) {
+        while (pinMatch.find()) {
+            pincode = pinMatch.group();
+        }
+        if (pincode.isEmpty()) {
             return new DeliveryAddress("", phone, place, "", "", "");
         }
         List<String> parts = new ArrayList<>();
-        for (String part : place.substring(0, pinMatch.start()).split(",")) {
-            String value = part.replaceAll("[\\s-]+$", "").trim();
+        for (String part : place.split(",")) {
+            String value = PINCODE.matcher(part).replaceAll("").replaceAll("[\\s-]+$", "").trim();
             if (!value.isEmpty()) parts.add(value);
         }
-        String state = takeLast(parts);
+        String name = parts.isEmpty() ? "" : parts.remove(0);
+        String state = parts.stream().filter(part -> STATES.contains(part.toLowerCase(Locale.ROOT)))
+                .reduce((earlier, later) -> later).orElseGet(() -> takeLast(parts));
+        parts.removeIf(state::equalsIgnoreCase);
         String city = takeLast(parts);
-        String name = parts.size() > 1 ? parts.remove(0) : "";
-        return new DeliveryAddress(name, phone, String.join(", ", parts), city, state, pinMatch.group());
+        parts.removeIf(city::equalsIgnoreCase);
+        return new DeliveryAddress(name, phone, String.join(", ", parts), city, state, pincode);
     }
 
     private static String takeLast(List<String> parts) {

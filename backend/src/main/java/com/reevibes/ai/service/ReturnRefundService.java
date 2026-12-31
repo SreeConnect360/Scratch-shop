@@ -81,7 +81,7 @@ public class ReturnRefundService {
 
     private void registerPickup(ReturnRequest request, Map<String, Object> options) {
         ShopOrder order = orders.get(request.getOrderId());
-        DeliveryAddress from = DeliveryAddress.parse(order.getAddress(), json).with(options).requireComplete();
+        DeliveryAddress from = DeliveryAddress.of(order, json).with(options).requireComplete();
         String email = orders.emailOf(request.getCustomerId());
         if (email == null) {
             throw conflict("This customer's account has no email address, which Shiprocket needs.");
@@ -208,8 +208,16 @@ public class ReturnRefundService {
         if (request == null || !refundId.equals(request.getRazorpayRefundId())) {
             return;
         }
+        boolean isNews = !ShipmentStatus.REFUND_COMPLETED.equals(request.getStatus());
         request.setStatus(succeeded ? ShipmentStatus.REFUND_COMPLETED : ShipmentStatus.REFUND_FAILED);
         returns.save(request);
+        if (succeeded && isNews) {
+            String account = orders.get(request.getOrderId()).getPaymentDetail();
+            notifier.order(request.getCustomerId(), request.getOrderId(), "Refund completed",
+                    OrderRefunds.rupees(amount(request.getRazorpayRefundAmount())) + " for " + request.getProductName()
+                            + " was sent back to " + (account == null ? "the account you paid with" : "your " + account)
+                            + ". Your bank may need a few days to show it. Reference: " + refundId + ".");
+        }
     }
 
     /** All refunds of one order together can never exceed what the order cost. */

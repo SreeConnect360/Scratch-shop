@@ -8,10 +8,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Sends new shop notifications to browsers and phones. The admin's own messages go out on the next round. Automatic
@@ -62,7 +65,7 @@ public class PushSender {
                 UPDATE public.shop_notifications SET pushed_at = now() WHERE id IN (
                   SELECT id FROM public.shop_notifications
                   WHERE pushed_at IS NULL AND created_at > now() - interval '1 day'
-                    AND (source = 'admin' OR kind IN ('order', 'review') OR created_at < now() - interval '3 minutes')
+                    AND (source = 'admin' OR kind IN ('order', 'review') OR user_id IS NOT NULL AND kind = 'info' OR created_at < now() - interval '3 minutes')
                   ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED)
                 RETURNING id::text, kind, title, body, link, image, item_id, user_id
                 """, (row, index) -> new PushMessage(row.getString(1), row.getString(2), row.getString(3),
@@ -70,36 +73,44 @@ public class PushSender {
     }
 
     private void deliver(PushMessage message) {
-        if (app.isReady()) {
-            deliverToPhones(message);
-        }
-        List<PushSubscription> receivers = subscriptions.receiversOf(message);
-        byte[] content = write(message);
-        for (int start = 0; start < receivers.size(); start += BATCH) {
-            List<PushSubscription> batch = receivers.subList(start, Math.min(receivers.size(), start + BATCH));
-            CompletableFuture.allOf(batch.stream()
-                    .map(receiver -> gateway.send(receiver, content).thenAccept(result -> {
-                        if (result == PushGateway.Result.GONE) {
-                            subscriptions.forget(receiver.endpoint());
-                        }
-                    }))
-                    .toArray(CompletableFuture[]::new)).join();
-        }
-        log.info("Notification {} handed to {} browsers", message.id(), receivers.size());
+        List<PushGateway.Result> phones = app.isReady() ? toPhones(message) : List.of();
+        List<PushGateway.Result> browsers = toBrowsers(message);
+        jdbc.update("UPDATE public.shop_notifications SET sent_browsers = ?, sent_phones = ?, send_failures = ? WHERE id = ?::uuid",
+                count(browsers, PushGateway.Result.SENT), count(phones, PushGateway.Result.SENT),
+                count(browsers, PushGateway.Result.FAILED) + count(phones, PushGateway.Result.FAILED), message.id());
+        log.info("Notification {} handed to {} browsers and {} phones", message.id(), browsers.size(), phones.size());
     }
 
-    private void deliverToPhones(PushMessage message) {
-        List<String> receivers = devices.receiversOf(message);
+    private List<PushGateway.Result> toBrowsers(PushMessage message) {
+        byte[] content = write(message);
+        return inBatches(subscriptions.receiversOf(message), receiver -> gateway.send(receiver, content),
+                receiver -> subscriptions.forget(receiver.endpoint()));
+    }
+
+    private List<PushGateway.Result> toPhones(PushMessage message) {
+        return inBatches(devices.receiversOf(message), device -> app.send(device, message), devices::forget);
+    }
+
+    /** Addresses that no longer exist are forgotten on the way. */
+    private static <T> List<PushGateway.Result> inBatches(List<T> receivers,
+            Function<T, CompletableFuture<PushGateway.Result>> send, Consumer<T> forget) {
+        List<PushGateway.Result> results = new ArrayList<>();
         for (int start = 0; start < receivers.size(); start += BATCH) {
-            CompletableFuture.allOf(receivers.subList(start, Math.min(receivers.size(), start + BATCH)).stream()
-                    .map(device -> app.send(device, message).thenAccept(result -> {
-                        if (result == PushGateway.Result.GONE) {
-                            devices.forget(device);
-                        }
-                    }))
-                    .toArray(CompletableFuture[]::new)).join();
+            List<T> batch = receivers.subList(start, Math.min(receivers.size(), start + BATCH));
+            List<CompletableFuture<PushGateway.Result>> sent = batch.stream().map(send).toList();
+            for (int i = 0; i < batch.size(); i++) {
+                PushGateway.Result result = sent.get(i).join();
+                if (result == PushGateway.Result.GONE) {
+                    forget.accept(batch.get(i));
+                }
+                results.add(result);
+            }
         }
-        log.info("Notification {} handed to {} phones", message.id(), receivers.size());
+        return results;
+    }
+
+    private static int count(List<PushGateway.Result> results, PushGateway.Result wanted) {
+        return (int) results.stream().filter(wanted::equals).count();
     }
 
     private byte[] write(PushMessage message) {

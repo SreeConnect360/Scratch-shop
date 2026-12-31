@@ -1,6 +1,7 @@
 package com.reevibes.ai.controller;
 
 import com.reevibes.ai.push.AppDevices;
+import com.reevibes.ai.push.AppGateway;
 import com.reevibes.ai.push.PushKeys;
 import com.reevibes.ai.push.PushSender;
 import com.reevibes.ai.push.PushSubscription;
@@ -24,13 +25,15 @@ public class PushController {
     private final PushSubscriptionStore subscriptions;
     private final PushSender sender;
     private final AppDevices devices;
+    private final AppGateway app;
 
     public PushController(PushKeys keys, PushSubscriptionStore subscriptions, PushSender sender,
-                          AppDevices devices) {
+                          AppDevices devices, AppGateway app) {
         this.keys = keys;
         this.subscriptions = subscriptions;
         this.sender = sender;
         this.devices = devices;
+        this.app = app;
     }
 
     @GetMapping("/key")
@@ -60,10 +63,14 @@ public class PushController {
         return Map.of("subscribed", false);
     }
 
-    /** Admin only: how many customers a message can reach in their browser. */
+    /** How many customers a message can reach outside the shop, and what stops it from reaching phones. */
+    public record Audience(int customers, int phones, String phoneProblem) {
+    }
+
+    /** Admin only. */
     @GetMapping("/audience")
-    public Map<String, Integer> audience() {
-        return Map.of("customers", subscriptions.countCustomers());
+    public Audience audience() {
+        return new Audience(subscriptions.countCustomers(), devices.countCustomers(), app.check());
     }
 
     /** Admin only: sends what is waiting now instead of on the next round. */

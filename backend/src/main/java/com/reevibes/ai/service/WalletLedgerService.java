@@ -50,6 +50,12 @@ public class WalletLedgerService {
         copyBalance(userId);
     }
 
+    public BigDecimal balance(String userId) {
+        BigDecimal found = jdbc.queryForObject("SELECT wallet_balance FROM public.customer_accounts WHERE id = ?",
+                BigDecimal.class, userId);
+        return found == null ? BigDecimal.ZERO : found;
+    }
+
     @Transactional
     public Redemption redeem(String userId, String code) {
         if (code == null || code.isBlank()) {
@@ -71,8 +77,7 @@ public class WalletLedgerService {
             throw rejected("You have already redeemed this code on your account.");
         }
         credit(userId, amount);
-        return new Redemption(amount, jdbc.queryForObject(
-                "SELECT wallet_balance FROM public.customer_accounts WHERE id = ?", BigDecimal.class, userId));
+        return new Redemption(amount, balance(userId));
     }
 
     private BigDecimal useGiftCard(String userId, String code) {

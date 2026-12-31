@@ -46,7 +46,6 @@ public class ShopPortalController {
     private final AdminProductCatalogRepository adminProductCatalogRepository;
     private final SyncService syncService;
     private final com.reevibes.ai.service.ReturnRefundService returnService;
-    private final com.reevibes.ai.service.OrderFulfillmentService fulfillmentService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     private final CheckoutService checkoutService;
     private final WalletLedgerService walletService;
@@ -56,6 +55,8 @@ public class ShopPortalController {
     private final com.reevibes.ai.service.ReturnIntake returnIntake;
     private final com.reevibes.ai.service.DeliveryEstimates estimates;
     private final com.reevibes.ai.service.CustomerOrderView orderView;
+    private final com.reevibes.ai.service.OrderRefunds orderRefunds;
+    private final com.reevibes.ai.service.WalletTopUps walletTopUps;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
     private final org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
 
@@ -73,7 +74,6 @@ public class ShopPortalController {
             AdminProductCatalogRepository adminProductCatalogRepository,
             SyncService syncService,
             com.reevibes.ai.service.ReturnRefundService returnService,
-            com.reevibes.ai.service.OrderFulfillmentService fulfillmentService,
             org.springframework.jdbc.core.JdbcTemplate jdbcTemplate,
             CheckoutService checkoutService,
             WalletLedgerService walletService,
@@ -82,7 +82,9 @@ public class ShopPortalController {
             AuthTokenService authTokenService,
             com.reevibes.ai.service.ReturnIntake returnIntake,
             com.reevibes.ai.service.DeliveryEstimates estimates,
-            com.reevibes.ai.service.CustomerOrderView orderView) {
+            com.reevibes.ai.service.CustomerOrderView orderView,
+            com.reevibes.ai.service.OrderRefunds orderRefunds,
+            com.reevibes.ai.service.WalletTopUps walletTopUps) {
         this.bucketRepository = bucketRepository;
         this.userRepository = userRepository;
         this.authUserRepository = authUserRepository;
@@ -96,7 +98,6 @@ public class ShopPortalController {
         this.adminProductCatalogRepository = adminProductCatalogRepository;
         this.syncService = syncService;
         this.returnService = returnService;
-        this.fulfillmentService = fulfillmentService;
         this.jdbcTemplate = jdbcTemplate;
         this.checkoutService = checkoutService;
         this.walletService = walletService;
@@ -106,6 +107,8 @@ public class ShopPortalController {
         this.returnIntake = returnIntake;
         this.estimates = estimates;
         this.orderView = orderView;
+        this.orderRefunds = orderRefunds;
+        this.walletTopUps = walletTopUps;
     }
 
     @org.springframework.beans.factory.annotation.Value("${razorpay.webhook.secret}")
@@ -698,7 +701,7 @@ public class ShopPortalController {
         int amount = safeParseInt(body.get("amount"));
         // Older app versions and open tabs send no items; their order is priced when it is placed.
         if (body.get("itemsJson") != null) {
-            amount = checkoutService.onlineAmountDue(principal.userId(), textOf(body.get("itemsJson")),
+            amount = checkoutService.onlineAmountDue(textOf(body.get("itemsJson")),
                             textOf(body.get("appliedCoupon")), rupeesOf(body.get("walletAmountUsed")),
                             BigDecimal.valueOf(amount, 2))
                     .movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
@@ -824,7 +827,8 @@ public class ShopPortalController {
         request.setRazorpayPaymentId(textOf(body.get("razorpayPaymentId")));
         request.setRazorpaySignature(textOf(body.get("razorpaySignature")));
 
-        ShopOrder order = checkoutService.place(principal.userId(), request, textOf(body.get("appliedCoupon")));
+        ShopOrder order = checkoutService.place(principal.userId(), request, textOf(body.get("appliedCoupon")),
+                body.get("deliverTo"));
         estimates.noteOn(order);
         syncService.bumpVersion();
         return ResponseEntity.ok(orderView.of(order));
@@ -849,6 +853,24 @@ public class ShopPortalController {
         WalletLedgerService.Redemption redemption = walletService.redeem(principal.userId(), body.get("code"));
         syncService.bumpVersion();
         return ResponseEntity.ok(Map.of("amount", redemption.amount(), "walletBalance", redemption.balance()));
+    }
+
+    /** Opens a Razorpay payment that fills the wallet. */
+    @PostMapping("/wallet/topup")
+    public com.reevibes.ai.service.WalletTopUps.Payment startWalletTopUp(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody Map<String, Object> body) {
+        return walletTopUps.start(principal.userId(), rupeesOf(body.get("amount")));
+    }
+
+    @PostMapping("/wallet/topup/confirm")
+    public Map<String, Object> confirmWalletTopUp(
+            @RequestAttribute(SessionPrincipal.REQUEST_ATTRIBUTE) SessionPrincipal principal,
+            @RequestBody Map<String, String> body) {
+        BigDecimal balance = walletTopUps.confirm(principal.userId(), body.get("razorpay_order_id"),
+                body.get("razorpay_payment_id"), body.get("razorpay_signature"));
+        syncService.bumpVersion();
+        return Map.of("walletBalance", balance);
     }
 
     private ShopOrder getOrder(String id) {
@@ -1043,8 +1065,8 @@ public class ShopPortalController {
                     String refundId = String.valueOf(entity.get("id"));
                     if (notes.get("return_id") != null || notes.get("order_id") == null) {
                         returnService.refundReported(textOf(notes.get("return_id")), refundId, isRefundDone);
-                    } else if (!isRefundDone) {
-                        fulfillmentService.refundFailed(textOf(notes.get("order_id")), refundId);
+                    } else {
+                        orderRefunds.reported(textOf(notes.get("order_id")), refundId, isRefundDone);
                     }
                     syncService.bumpVersion();
                 }
@@ -1056,10 +1078,15 @@ public class ShopPortalController {
                     if (paymentObj != null) {
                         String orderId = String.valueOf(paymentObj.get("order_id"));
                         String rzpPaymentId = String.valueOf(paymentObj.get("id"));
+                        BigDecimal paidRupees = BigDecimal.valueOf(((Number) paymentObj.get("amount")).longValue(), 2);
+                        if (walletTopUps.paid(orderId, rzpPaymentId, paidRupees)) {
+                            syncService.bumpVersion();
+                            return ResponseEntity.ok(Map.of("status", "ok", "event", event, "received", true));
+                        }
                         for (ShopOrder o : orderRepository.findAll()) {
                             if (orderId.equalsIgnoreCase(o.getRazorpayOrderId()) || rzpPaymentId.equalsIgnoreCase(o.getRazorpayPaymentId())) {
-                                boolean settledOtherwise = "Refunded".equalsIgnoreCase(o.getPaymentStatus())
-                                        || "Partially Paid".equalsIgnoreCase(o.getPaymentStatus());
+                                boolean settledOtherwise = String.valueOf(o.getPaymentStatus()).startsWith("Refund")
+                                        || String.valueOf(o.getPaymentStatus()).startsWith("Partially");
                                 if (!settledOtherwise) {
                                     o.setPaymentStatus("Paid");
                                     orderRepository.save(o);
@@ -1279,6 +1306,17 @@ public class ShopPortalController {
                     try { map.put("stockPerSize", mapper.readValue(p.getStockPerSizeJson(), Map.class)); } catch(Exception e){}
                 }
                 idMap.put(p.getId(), map);
+            }
+            // The offer and cash on delivery are kept by the database alone, so a saved product cannot overwrite them.
+            for (Map<String, Object> row : jdbcTemplate.queryForList(
+                    "SELECT id, cod_enabled, offer_id, offer_price, offer_limit, offer_used FROM public.admin_product_catalog")) {
+                Map<String, Object> product = idMap.get(String.valueOf(row.get("id")));
+                if (product != null) {
+                    product.put("codEnabled", row.get("cod_enabled"));
+                    row.forEach((column, value) -> {
+                        if (column.startsWith("offer_")) product.put(column, value);
+                    });
+                }
             }
             result.addAll(idMap.values());
             return ResponseEntity.ok(result);

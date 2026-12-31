@@ -35,6 +35,7 @@ class CheckoutPriceTest extends ApiTestBase {
         jdbc.update("update customer_accounts set wallet_balance = 5000 where id = ?", customer.id());
         shirt = product("shirt", "₹1,000", null, 0, "Shirts", "Ree");
         coat = product("coat", "2000", null, 25, "Coats", "Vibes");
+        when(razorpay.refund(any(), any(), any(), any())).thenReturn(new RazorpayClient.Refund("rfnd_price" + sequence, true));
         when(razorpay.createOrder(any())).thenAnswer(call -> new HashMap<>(Map.of("id", "order_new")));
     }
 
@@ -154,16 +155,16 @@ class CheckoutPriceTest extends ApiTestBase {
         Response refused = post("/api/create-order", customer.token(), payment(100, 0, line(shirt, 1)));
         assertThat(refused.status()).isEqualTo(409);
         assertThat(refused.body()).contains(REFRESH);
-        assertThat(post("/api/create-order", customer.token(), payment(9_400_000, 6000, line(shirt, 100))).status())
-                .as("more than the wallet holds").isEqualTo(409);
+        assertThat(post("/api/create-order", customer.token(), payment(60_000, 400, line(shirt, 1))).status())
+                .as("part wallet, part online").isEqualTo(409);
         jdbc.update("update admin_product_catalog set visibility = 'HIDDEN' where id = ?", coat);
         assertThat(post("/api/create-order", customer.token(), payment(150_000, 0, line(coat, 1))).status()).isEqualTo(409);
         verify(razorpay, never()).createOrder(any());
 
-        Response started = post("/api/create-order", customer.token(), payment(60_000, 400, line(shirt, 1)));
+        Response started = post("/api/create-order", customer.token(), payment(100_000, 0, line(shirt, 1)));
         assertThat(started.status()).as(started.body()).isEqualTo(200);
         assertThat(started.json().get("order_id").asText()).isEqualTo("order_new");
-        verify(razorpay).createOrder(argThat(sent -> Integer.valueOf(60_000).equals(sent.get("amount"))));
+        verify(razorpay).createOrder(argThat(sent -> Integer.valueOf(100_000).equals(sent.get("amount"))));
     }
 
     @Test

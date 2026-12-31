@@ -29,7 +29,8 @@ public class OrderPricing {
     public record Quote(BigDecimal total, List<Map<String, Object>> items, Set<String> usedCoupons) {
     }
 
-    private record Product(String name, BigDecimal price, String category, String type, String house) {
+    /** The offer is null when the piece costs its usual price. */
+    private record Product(String name, BigDecimal price, String category, String type, String house, String offer) {
     }
 
     private record Coupon(BigDecimal discount, String type, String productType, String brand) {
@@ -49,6 +50,9 @@ public class OrderPricing {
         }
     }
 
+    /** Marks a piece bought at a quick-offer price, so a cancelled order can give its place in the offer back. */
+    static final String OFFER_KEY = "offerId";
+
     private final JdbcTemplate jdbc;
 
     public OrderPricing(JdbcTemplate jdbc) {
@@ -57,6 +61,15 @@ public class OrderPricing {
 
     /** Fails when a piece is not in the catalogue, has no price or has an impossible quantity. */
     public Quote price(List<Map<String, Object>> items, String couponCode) {
+        return price(items, couponCode, false);
+    }
+
+    /** As it was while the offers still ran: for someone who was paying when the last place in an offer went. */
+    Quote priceWithFullOffers(List<Map<String, Object>> items, String couponCode) {
+        return price(items, couponCode, true);
+    }
+
+    private Quote price(List<Map<String, Object>> items, String couponCode, boolean keepsFullOffers) {
         Map<String, Coupon> coupons = findCoupons(items, couponCode);
         Coupon bagCoupon = coupons.get(codeOf(couponCode));
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -67,7 +80,7 @@ public class OrderPricing {
             used.add(codeOf(couponCode));
         }
         for (Map<String, Object> item : items) {
-            Product product = findProduct(item);
+            Product product = findProduct(item, keepsFullOffers);
             String itemCode = codeOf(item.get("appliedCoupon"));
             BigDecimal unitPrice = unitPrice(product, coupons.get(itemCode));
             if (unitPrice.compareTo(product.price) < 0) {
@@ -107,18 +120,27 @@ public class OrderPricing {
         Map<String, Object> copy = new LinkedHashMap<>(item);
         copy.put("name", product.name);
         copy.put("price", "₹" + unitPrice.stripTrailingZeros().toPlainString());
+        copy.remove(OFFER_KEY);
+        if (product.offer != null) {
+            copy.put(OFFER_KEY, product.offer);
+        }
         return copy;
     }
 
-    private Product findProduct(Map<String, Object> item) {
+    private Product findProduct(Map<String, Object> item, boolean keepsFullOffers) {
         return jdbc.query("""
                         SELECT name, price, original_price, coalesce(discount, 0) AS discount, category, type,
-                               coalesce(nullif(house, ''), brand) AS house
+                               coalesce(nullif(house, ''), brand) AS house, offer_id, offer_price,
+                               offer_used < coalesce(offer_limit, 0) AS has_places
                         FROM public.admin_product_catalog WHERE id = ?
                         """, (row, i) -> {
-                    BigDecimal price = sellingPrice(row.getString("price"), row.getString("original_price"), row.getInt("discount"));
+                    BigDecimal offerPrice = row.getBigDecimal("offer_price");
+                    BigDecimal usual = sellingPrice(row.getString("price"), row.getString("original_price"), row.getInt("discount"));
+                    boolean isOffered = offerPrice != null && row.getString("offer_id") != null && usual != null
+                            && offerPrice.compareTo(usual) < 0 && (keepsFullOffers || row.getBoolean("has_places"));
+                    BigDecimal price = isOffered ? offerPrice : usual;
                     return new Product(row.getString("name"), price, lower(row.getString("category")),
-                            lower(row.getString("type")), lower(row.getString("house")));
+                            lower(row.getString("type")), lower(row.getString("house")), isOffered ? row.getString("offer_id") : null);
                 }, String.valueOf(item.get("productId"))).stream()
                 .filter(product -> product.price != null).findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,

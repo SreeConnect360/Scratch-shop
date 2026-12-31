@@ -24,6 +24,16 @@ class IdentityAndPaymentUnitTest {
     }
 
     @Test
+    void saysWhatAPaymentWasMadeWith() {
+        assertThat(RazorpayClient.describe(Map.of("method", "upi", "vpa", "asha@okaxis"))).isEqualTo("UPI (asha@okaxis)");
+        assertThat(RazorpayClient.describe(Map.of("method", "card", "card", Map.of("type", "credit", "network", "Visa", "last4", "1234"))))
+                .isEqualTo("Credit card (Visa ending 1234)");
+        assertThat(RazorpayClient.describe(Map.of("method", "card"))).isEqualTo("Card");
+        assertThat(RazorpayClient.describe(Map.of("method", "netbanking", "bank", "HDFC"))).isEqualTo("Net banking (HDFC)");
+        assertThat(RazorpayClient.describe(Map.of())).isNull();
+    }
+
+    @Test
     void onlyALinkedGoogleIdentityIsTrusted() {
         Map<String, Object> google = Map.of("identities", List.of(Map.of("provider", "google",
                 "identity_data", Map.of("email", "Me@Example.com", "full_name", "Me"))));

@@ -38,6 +38,8 @@ class LimitedDatabaseUserTest extends ApiTestBase {
                 assertThat(send(base + path, customer.token(), null)).as(path).isEqualTo(200);
             }
             assertThat(send(base + "/api/customers", admin, null)).isEqualTo(200);
+            assertThat(send(base + "/api/push/audience", admin, null)).isEqualTo(200);
+            assertThat(send(base + "/api/wallet/topup/confirm", customer.token(), Map.of("razorpay_order_id", "order_none"))).isEqualTo(404);
             assertThat(send(base + "/api/auth/send-otp", null, Map.of("email", "limited-new@example.com", "type", "SIGNUP"))).isEqualTo(200);
             assertThat(send(base + "/api/auth/signin", null, Map.of("email", customer.email(), "password", PASSWORD))).isEqualTo(200);
             assertThat(send(base + "/api/ai/chat", customer.token(), Map.of("message", "show cart"))).isEqualTo(200);

@@ -46,6 +46,8 @@ public class AppGateway {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
     private String access;
     private Instant accessUntil = Instant.EPOCH;
+    /** The last reason a phone was not reached, in words for the owner. Null after a success. */
+    private volatile String problem;
 
     public AppGateway(ObjectMapper json, @Value("${firebase.service.account:}") String saved) {
         this.json = json;
@@ -57,12 +59,38 @@ public class AppGateway {
             log.error("FIREBASE_SERVICE_ACCOUNT holds no usable key, so phones get no notifications.");
         }
         this.key = readKey;
+        if (readKey == null) {
+            this.problem = saved == null || saved.isBlank()
+                    ? "The setting FIREBASE_SERVICE_ACCOUNT is missing on Render."
+                    : "The setting FIREBASE_SERVICE_ACCOUNT on Render is not a working key file from Firebase.";
+        }
         this.projectId = credentials == null ? null : credentials.path("project_id").asText();
         this.account = credentials == null ? null : credentials.path("client_email").asText();
     }
 
     public boolean isReady() {
         return key != null;
+    }
+
+    public String problem() {
+        return problem;
+    }
+
+    /** Asks Google for a pass with the saved key, so a wrong key is noticed before a message is sent. */
+    public String check() {
+        if (isReady()) {
+            try {
+                accessToken();
+                if (problem != null && problem.startsWith("Google")) {
+                    problem = null;
+                }
+            } catch (IOException | GeneralSecurityException e) {
+                problem = e.getMessage();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return problem;
     }
 
     CompletableFuture<PushGateway.Result> send(String device, PushMessage message) {
@@ -73,13 +101,14 @@ public class AppGateway {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(bodyOf(device, message)))).build();
         } catch (IOException | GeneralSecurityException e) {
+            problem = e.getMessage();
             log.warn("Firebase could not be used: {}", e.getMessage());
             return CompletableFuture.completedFuture(PushGateway.Result.FAILED);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return CompletableFuture.completedFuture(PushGateway.Result.FAILED);
         }
-        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(AppGateway::resultOf)
+        return http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenApply(this::resultOf)
                 .exceptionally(error -> {
                     log.warn("Firebase could not be reached: {}", error.getMessage());
                     return PushGateway.Result.FAILED;
@@ -98,14 +127,18 @@ public class AppGateway {
                 "android", Map.of("priority", "HIGH", "notification", Map.of("channel_id", CHANNEL))));
     }
 
-    private static PushGateway.Result resultOf(HttpResponse<String> response) {
+    private PushGateway.Result resultOf(HttpResponse<String> response) {
         if (response.statusCode() == 200) {
+            problem = null;
             return PushGateway.Result.SENT;
         }
         if (response.statusCode() == 404 || response.body().contains("UNREGISTERED")) {
             return PushGateway.Result.GONE;
         }
-        log.warn("Firebase answered {}", response.statusCode());
+        problem = response.body().contains("SENDER_ID_MISMATCH")
+                ? "The Firebase key on Render belongs to another Firebase project than the app."
+                : "Firebase answered with status " + response.statusCode() + ".";
+        log.warn("{} {}", problem, response.body().replaceAll("\\s+", " "));
         return PushGateway.Result.FAILED;
     }
 

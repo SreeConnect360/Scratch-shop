@@ -90,7 +90,7 @@ public class DeliveryEstimates {
     public void noteOn(ShopOrder order) {
         CompletableFuture.runAsync(() -> {
             try {
-                String pincode = DeliveryAddress.parse(order.getAddress(), json).pincode();
+                String pincode = DeliveryAddress.of(order, json).pincode();
                 Estimate estimate = pincode.isEmpty() ? null : forPincode(pincode);
                 if (estimate != null && estimate.date() != null) {
                     jdbc.update("UPDATE public.shop_orders SET estimated_delivery_date = ? WHERE id = ? AND estimated_delivery_date IS NULL",

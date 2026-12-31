@@ -112,6 +112,45 @@ public class ShopOrder {
     @Column(name = "cancel_note", columnDefinition = "TEXT")
     private String cancelNote;
 
+    /** The delivery address in separate fields. Orders from before 2027 have only the text in "address". */
+    @Column(name = "ship_to_json", columnDefinition = "TEXT")
+    private String shipToJson;
+
+    /** What the customer paid with, for example "UPI (name@bank)". */
+    @Column(name = "payment_detail", columnDefinition = "TEXT")
+    private String paymentDetail;
+
+    /** Sent with a courier the store booked itself. */
+    @Column(name = "own_courier", nullable = false)
+    private boolean ownCourier;
+
+    @Column(name = "tracking_url", columnDefinition = "TEXT")
+    private String trackingUrl;
+
+    @Column(name = "refund_status", columnDefinition = "TEXT")
+    private String refundStatus;
+
+    @Column(name = "refund_amount", precision = 12, scale = 2)
+    private BigDecimal refundAmount;
+
+    @Column(name = "refund_to", columnDefinition = "TEXT")
+    private String refundTo;
+
+    @Column(name = "refund_reference", columnDefinition = "TEXT")
+    private String refundReference;
+
+    @Column(name = "refund_attempt", nullable = false)
+    private int refundAttempt;
+
+    @Column(name = "refund_problem", columnDefinition = "TEXT")
+    private String refundProblem;
+
+    @Column(name = "refund_started_at")
+    private LocalDateTime refundStartedAt;
+
+    @Column(name = "refund_done_at")
+    private LocalDateTime refundDoneAt;
+
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 

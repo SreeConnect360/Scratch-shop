@@ -54,6 +54,21 @@ class ShippingUnitTest {
         assertThat(DeliveryAddress.parse(saved, JSON)).isEqualTo(ADDRESS);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Asha, 5-1 Main Road, Kakinada, 533001, Kakinada (Urban), Andhra Pradesh, 533001, Phone: 9876501234 | Asha | 5-1 Main Road, Kakinada | Kakinada (Urban)",
+            "Asha, Kakinada, Andhra Pradesh - 533001, Phone: 9876501234 | Asha | '' | Kakinada",
+            "Asha, 12 Lake Road, Gandhi Nagar, Kakinada, Andhra Pradesh - 533001, Phone: 9876501234 | Asha | 12 Lake Road, Gandhi Nagar | Kakinada"})
+    void theNameIsNeverPutIntoTheStreet(String saved, String name, String street, String city) {
+        DeliveryAddress address = DeliveryAddress.parse(saved, JSON);
+
+        assertThat(address.name()).isEqualTo(name);
+        assertThat(address.street()).isEqualTo(street);
+        assertThat(address.city()).isEqualTo(city);
+        assertThat(address.state()).isEqualTo("Andhra Pradesh");
+        assertThat(address.pincode()).isEqualTo("533001");
+    }
+
     @Test
     void addressSurvivesBeingStoredAndReadAgain() {
         assertThat(DeliveryAddress.parse(ADDRESS.asText(), JSON)).isEqualTo(ADDRESS);

@@ -36,6 +36,7 @@ public final class AccessPolicy {
             "POST /api/verify-payment",
             "GET /api/returns", "POST /api/returns",
             "GET /api/reviews/mine", "POST /api/reviews", "POST /api/wallet/redeem",
+            "POST /api/wallet/topup", "POST /api/wallet/topup/confirm",
             "POST /api/push/subscriptions", "POST /api/push/devices", "POST /api/push/devices/forget");
 
     /** Webhook receivers check the sender's signature or token themselves. */
