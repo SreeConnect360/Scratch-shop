@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/brand.dart';
 import '../../shared/animations/reveal.dart';
 
@@ -79,7 +80,7 @@ class _OrderPlacedPageState extends State<OrderPlacedPage> with SingleTickerProv
           if (!didPop) context.go('/');
         },
         child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light,
+          value: overlayFor(Brightness.dark),
           child: AnimatedBuilder(
             animation: _time,
             builder: (context, child) => Scaffold(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reevibes_native/app/app.dart';
@@ -81,6 +82,8 @@ void main() {
     await _tap(tester, 'Continue to payment');
     await _tap(tester, 'Pay ₹1,800');
     expect(find.text('Order placed'), findsOneWidget);
+    final bars = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(find.ancestor(of: find.text('Order placed'), matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>)).first).value;
+    expect(bars.systemNavigationBarColor, Colors.transparent, reason: 'the green reaches the bottom of the phone');
     expect(Read.map(phone.shop.bodiesOf('POST', '/api/create-order').single)['amount'], 180000);
     final sent = Read.map(phone.shop.bodiesOf('POST', '/api/orders').single);
     expect((sent['total'], sent['walletAmountUsed'], sent['razorpayAmountPaid'], sent['razorpayPaymentId'], sent['appliedCoupon']), (1800, 0, 1800, 'pay_77', 'SAVE10'));

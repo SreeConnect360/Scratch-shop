@@ -28,6 +28,8 @@ import 'package:reevibes_native/data/repositories/session.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // For films: --dart-define=SLOW=3 moves everything three times slower, so a recording has enough pictures to speed up.
+  timeDilation = const int.fromEnvironment('SLOW', defaultValue: 1).toDouble();
   if (const bool.fromEnvironment('FRAMES')) SchedulerBinding.instance.addTimingsCallback(_countFrames);
   final shop = DemoShop();
   await shop.prepare();
@@ -129,7 +131,10 @@ class DemoShop implements HttpClientAdapter {
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     final path = options.uri.path;
     if (options.method == 'GET' && _live.contains(options.uri.pathSegments.last)) {
-      return _internet.fetch(options.copyWith(headers: {if (path.contains('/rest/v1/')) 'apikey': AppConfig.databasePublicKey}), null, cancelFuture);
+      final live = options.copyWith(headers: {if (path.contains('/rest/v1/')) 'apikey': AppConfig.databasePublicKey});
+      // Only pieces of the shop's own brand, so that no other brand's name or photo gets into an advert.
+      if (path.endsWith('/admin_product_catalog')) live.queryParameters = {...live.queryParameters, 'and': '(id.like.rv-*)'};
+      return _internet.fetch(live, null, cancelFuture);
     }
     if (path.endsWith('/invoice.pdf') && _invoice.isNotEmpty) return _internet.fetch(options.copyWith(baseUrl: '', path: _invoice, queryParameters: const {}, headers: const {}), null, cancelFuture);
     final body = options.data is String ? jsonDecode(options.data as String) : null;
