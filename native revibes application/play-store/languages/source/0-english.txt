@@ -1,0 +1,37 @@
+@@ en-IN
+T ReeVibes: Fashion Shopping
+S Fashion for women and men: find your size, order in 3 steps and track it live.
+P ReeVibes is a fashion shop for women and men. Find shirts, T-shirts, dresses, tops, jeans and trousers, choose the size that fits and have them brought to your door anywhere we deliver in India.
+# FIND YOUR STYLE
+- Slide through collections on a clothes rail and stop at the piece you love
+- Search in your own words, such as "T-shirts under 1000". Small typing mistakes are fine
+- Filter by size, colour and price, and see which sizes are in stock
+- Save pieces to your wishlist
+# GET THE RIGHT SIZE
+- Open the size chart of a piece in centimetres or inches
+- Or enter your height and weight: the size advisor compares them with the chart and tells you how each size would fit
+# ORDER IN THREE STEPS
+- In a hurry? Press and hold a piece, choose your size, and it is in your bag
+- Check your bag, choose your address, pay
+- Pay online by UPI, card or net banking through Razorpay, or from your ReeVibes wallet
+- Some pieces can be paid for in cash on delivery
+- See the arrival day for your pincode before you buy
+# KNOW WHERE YOUR ORDER IS
+- Follow each step from our warehouse to your door
+- Get a notification when your order moves
+- Cancel an order before it is sent, and see how far your refund is
+- Return a piece within 7 days of delivery
+- Download the invoice of every order
+# MADE FOR YOU
+- Light and dark theme
+- Sign in with Google or with your email address
+- Your bag, wishlist, addresses, orders and wallet are the same in the app and on reevibes.com
+# YOUR PRIVACY
+P Location is used only when you tap "Use my location" to fill in an address. We never see or store your card details. You can delete your account in the app at any time.
+# QUESTIONS?
+P Open Contact in the app or visit https://reevibes.com/contact
+N Welcome to the new ReeVibes app.
+n Faster shopping with search, filters and collections
+n Pay online or from your ReeVibes wallet
+n Follow your parcel and your refunds step by step
+n Size advisor and arrival day for your pincode

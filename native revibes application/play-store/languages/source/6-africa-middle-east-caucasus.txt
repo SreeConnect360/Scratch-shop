@@ -1,0 +1,444 @@
+@@ ar
+T ReeVibes: تسوق الأزياء
+S أزياء للنساء والرجال: اعثر على مقاسك، واطلب في 3 خطوات، وتتبّع طلبك.
+P ReeVibes متجر أزياء للنساء والرجال. تصفّح القمصان والتيشيرتات والفساتين والبلوزات والجينز والسراويل، واختر المقاس المناسب، واستلمها عند باب منزلك في أي مكان نوصّل إليه في الهند.
+# اعثر على أسلوبك
+- مرّر المجموعات على علّاقة الملابس وتوقّف عند القطعة التي تعجبك
+- ابحث بكلماتك الخاصة، مثل "T-shirts under 1000". الأخطاء الإملائية البسيطة لا تهم
+- صفِّ النتائج حسب المقاس واللون والسعر، واعرف المقاسات المتوفرة
+- احفظ القطع في قائمة أمنياتك
+# احصل على المقاس الصحيح
+- افتح جدول مقاسات القطعة بالسنتيمتر أو البوصة
+- أو أدخل طولك ووزنك: يقارنهما مستشار المقاسات بالجدول ويخبرك كيف سيناسبك كل مقاس
+# اطلب في ثلاث خطوات
+- مستعجل؟ اضغط مطوّلاً على القطعة، واختر مقاسك، فتصبح في حقيبتك
+- راجع حقيبتك، واختر عنوانك، وادفع
+- ادفع عبر الإنترنت باستخدام UPI أو البطاقة أو الخدمات المصرفية عبر Razorpay، أو من محفظة ReeVibes
+- يمكن دفع ثمن بعض القطع نقداً عند الاستلام
+- اعرف يوم الوصول إلى رمزك البريدي قبل الشراء
+# اعرف أين طلبك
+- تابع كل خطوة من مستودعنا إلى باب منزلك
+- احصل على إشعار عند تحرّك طلبك
+- ألغِ الطلب قبل إرساله، واعرف أين وصل استرداد أموالك
+- أرجع القطعة خلال 7 أيام من الاستلام
+- نزّل فاتورة كل طلب
+# صُمّم لك
+- مظهر فاتح ومظهر داكن
+- سجّل الدخول باستخدام Google أو بريدك الإلكتروني
+- حقيبتك وقائمة أمنياتك وعناوينك وطلباتك ومحفظتك هي نفسها في التطبيق وعلى reevibes.com
+# خصوصيتك
+P لا يُستخدم الموقع الجغرافي إلا عندما تضغط على "Use my location" لملء العنوان. نحن لا نرى بيانات بطاقتك ولا نخزّنها أبداً. يمكنك حذف حسابك من التطبيق في أي وقت.
+# هل لديك أسئلة؟
+P افتح Contact في التطبيق أو تفضّل بزيارة https://reevibes.com/contact
+N مرحباً بك في تطبيق ReeVibes الجديد.
+n تسوق أسرع مع البحث والتصفية والمجموعات
+n ادفع عبر الإنترنت أو من محفظة ReeVibes
+n تابع طردك واسترداد أموالك خطوة بخطوة
+n مستشار المقاسات ويوم الوصول إلى رمزك البريدي
+@@ fa
+T ReeVibes: خرید مد و لباس
+S مد زنانه و مردانه: سایزتان را پیدا کنید، در ۳ مرحله سفارش دهید و پیگیری کنید.
+P ReeVibes فروشگاه مد برای خانم‌ها و آقایان است. پیراهن مردانه، تی‌شرت، پیراهن زنانه، تاپ، جین و شلوار را ببینید، سایز مناسب خود را انتخاب کنید و در هر جای هند که ارسال داریم، درِ خانه تحویل بگیرید.
+# سبک خود را پیدا کنید
+- مجموعه‌ها را روی رخت‌آویز ورق بزنید و روی لباسی که دوست دارید بایستید
+- با کلمات خودتان جست‌وجو کنید، مثلاً "T-shirts under 1000". اشتباه‌های کوچک تایپی مشکلی نیست
+- بر اساس سایز، رنگ و قیمت فیلتر کنید و ببینید کدام سایزها موجود است
+- لباس‌ها را در فهرست علاقه‌مندی ذخیره کنید
+# سایز درست
+- جدول سایز هر لباس را به سانتی‌متر یا اینچ باز کنید
+- یا قد و وزن خود را وارد کنید: راهنمای سایز آن‌ها را با جدول مقایسه می‌کند و می‌گوید هر سایز چطور به تن شما می‌نشیند
+# سفارش در سه مرحله
+- عجله دارید؟ روی لباس نگه دارید، سایز را انتخاب کنید، و در کیف شماست
+- کیف را بررسی کنید، نشانی را انتخاب کنید، پرداخت کنید
+- پرداخت آنلاین با UPI، کارت یا بانکداری اینترنتی از طریق Razorpay، یا از کیف پول ReeVibes
+- هزینه برخی لباس‌ها را می‌توان هنگام تحویل نقدی پرداخت کرد
+- پیش از خرید، روز رسیدن به کد پستی خود را ببینید
+# بدانید سفارش شما کجاست
+- هر مرحله را از انبار ما تا درِ خانه دنبال کنید
+- وقتی سفارش جلو می‌رود اعلان بگیرید
+- سفارش را پیش از ارسال لغو کنید و ببینید بازپرداخت به کجا رسیده است
+- تا 7 روز پس از تحویل، لباس را برگردانید
+- فاکتور هر سفارش را دانلود کنید
+# ساخته‌شده برای شما
+- پوسته روشن و تیره
+- با Google یا نشانی ایمیل خود وارد شوید
+- کیف، علاقه‌مندی‌ها، نشانی‌ها، سفارش‌ها و کیف پول شما در برنامه و در reevibes.com یکسان است
+# حریم خصوصی شما
+P مکان فقط زمانی استفاده می‌شود که برای پر کردن نشانی روی "Use my location" بزنید. ما هرگز اطلاعات کارت شما را نمی‌بینیم و ذخیره نمی‌کنیم. هر زمان بخواهید می‌توانید حساب خود را در برنامه حذف کنید.
+# پرسشی دارید؟
+P Contact را در برنامه باز کنید یا به https://reevibes.com/contact سر بزنید
+N به برنامه جدید ReeVibes خوش آمدید.
+n خرید سریع‌تر با جست‌وجو، فیلتر و مجموعه‌ها
+n پرداخت آنلاین یا از کیف پول ReeVibes
+n بسته و بازپرداخت خود را مرحله‌به‌مرحله دنبال کنید
+n راهنمای سایز و روز رسیدن به کد پستی شما
+@@ iw-IL
+T ReeVibes: קניות אופנה
+S אופנה לנשים ולגברים: מוצאים מידה, מזמינים ב-3 צעדים ועוקבים אחרי המשלוח.
+P ReeVibes היא חנות אופנה לנשים ולגברים. מצאו חולצות, טי-שירטים, שמלות, טופים, ג'ינסים ומכנסיים, בחרו את המידה שמתאימה לכם וקבלו אותם עד הדלת בכל מקום בהודו שאליו אנחנו שולחים.
+# מוצאים את הסגנון שלכם
+- החליקו בין הקולקציות על קולב בגדים ועצרו בפריט שאהבתם
+- חפשו במילים שלכם, למשל "T-shirts under 1000". שגיאות הקלדה קטנות הן לא בעיה
+- סננו לפי מידה, צבע ומחיר, וראו אילו מידות יש במלאי
+- שמרו פריטים ברשימת המשאלות
+# המידה הנכונה
+- פתחו את טבלת המידות של כל פריט בסנטימטרים או באינצ'ים
+- או הזינו גובה ומשקל: יועץ המידות ישווה אותם לטבלה ויגיד איך כל מידה תשב עליכם
+# מזמינים בשלושה צעדים
+- ממהרים? לחצו לחיצה ארוכה על פריט, בחרו מידה והוא כבר בתיק שלכם
+- בדקו את התיק, בחרו כתובת, שלמו
+- שלמו אונליין ב-UPI, בכרטיס או בבנקאות מקוונת דרך Razorpay, או מהארנק שלכם ב-ReeVibes
+- על חלק מהפריטים אפשר לשלם במזומן בעת המסירה
+- ראו את יום ההגעה למיקוד שלכם לפני הקנייה
+# יודעים איפה ההזמנה
+- עקבו אחרי כל שלב מהמחסן שלנו ועד הדלת שלכם
+- קבלו התראה כשההזמנה מתקדמת
+- בטלו הזמנה לפני שנשלחה וראו באיזה שלב ההחזר הכספי
+- החזירו פריט תוך 7 ימים מהמסירה
+- הורידו את החשבונית של כל הזמנה
+# נוצר בשבילכם
+- עיצוב בהיר וכהה
+- היכנסו עם Google או עם כתובת האימייל שלכם
+- התיק, רשימת המשאלות, הכתובות, ההזמנות והארנק זהים באפליקציה ובאתר reevibes.com
+# הפרטיות שלכם
+P המיקום משמש רק כשאתם מקישים על "Use my location" כדי למלא כתובת. אנחנו אף פעם לא רואים ולא שומרים את פרטי הכרטיס שלכם. אפשר למחוק את החשבון באפליקציה בכל עת.
+# יש שאלות?
+P פתחו את Contact באפליקציה או בקרו בכתובת https://reevibes.com/contact
+N ברוכים הבאים לאפליקציה החדשה של ReeVibes.
+n קניות מהירות יותר עם חיפוש, סינון וקולקציות
+n שלמו אונליין או מהארנק שלכם ב-ReeVibes
+n עקבו אחרי החבילה וההחזר צעד אחר צעד
+n יועץ מידות ויום ההגעה למיקוד שלכם
+@@ hy-AM
+T ReeVibes. նորաձև գնումներ
+S Կանանց և տղամարդկանց նորաձևություն. գտեք չափսը և պատվիրեք 3 քայլով։
+P ReeVibes-ը նորաձևության խանութ է կանանց և տղամարդկանց համար։ Գտեք վերնաշապիկներ, շապիկներ, զգեստներ, տոպեր, ջինսեր և տաբատներ, ընտրեք ձեզ հարմար չափսը և ստացեք դռան մոտ Հնդկաստանի ցանկացած վայրում, որտեղ առաքում ենք։
+# ԳՏԵՔ ՁԵՐ ՈՃԸ
+- Թերթեք հավաքածուները հագուստի կախիչի վրա և կանգ առեք ձեզ դուր եկած հագուստի մոտ
+- Որոնեք ձեր բառերով, օրինակ՝ "T-shirts under 1000"։ Փոքր վրիպակները չեն խանգարում
+- Զտեք ըստ չափսի, գույնի և գնի և տեսեք, թե որ չափսերն են առկա
+- Պահպանեք հագուստը ցանկությունների ցանկում
+# ՃԻՇՏ ՉԱՓՍԸ
+- Բացեք չափսերի աղյուսակը սանտիմետրերով կամ դյույմերով
+- Կամ մուտքագրեք հասակն ու քաշը. չափսի խորհրդատուն կհամեմատի դրանք աղյուսակի հետ և կասի, թե ինչպես կնստի յուրաքանչյուր չափսը
+# ՊԱՏՎԻՐԵՔ ԵՐԵՔ ՔԱՅԼՈՎ
+- Շտապո՞ւմ եք։ Սեղմած պահեք հագուստը, ընտրեք չափսը, և այն ձեր պայուսակում է
+- Ստուգեք պայուսակը, ընտրեք հասցեն, վճարեք
+- Վճարեք առցանց UPI-ով, քարտով կամ ինտերնետ բանկով Razorpay-ի միջոցով կամ ձեր ReeVibes դրամապանակից
+- Որոշ հագուստներ կարելի է վճարել կանխիկ՝ ստանալիս
+- Գնելուց առաջ տեսեք, թե որ օրը կհասնի ձեր փոստային դասիչին
+# ԻՄԱՑԵՔ, ՈՐՏԵՂ Է ՊԱՏՎԵՐԸ
+- Հետևեք յուրաքանչյուր քայլին մեր պահեստից մինչև ձեր դուռը
+- Ստացեք ծանուցում, երբ պատվերն առաջ է շարժվում
+- Չեղարկեք պատվերն ուղարկելուց առաջ և տեսեք, թե որ փուլում է գումարի վերադարձը
+- Վերադարձրեք հագուստը ստանալուց հետո 7 օրվա ընթացքում
+- Ներբեռնեք յուրաքանչյուր պատվերի հաշիվը
+# ՍՏԵՂԾՎԱԾ Է ՁԵԶ ՀԱՄԱՐ
+- Բաց և մուգ ձևավորում
+- Մուտք գործեք Google-ով կամ էլ. փոստի հասցեով
+- Պայուսակը, ցանկությունների ցանկը, հասցեները, պատվերներն ու դրամապանակը նույնն են հավելվածում և reevibes.com կայքում
+# ՁԵՐ ԳԱՂՏՆԻՈՒԹՅՈՒՆԸ
+P Տեղադրությունն օգտագործվում է միայն այն դեպքում, երբ սեղմում եք "Use my location"՝ հասցեն լրացնելու համար։ Մենք երբեք չենք տեսնում և չենք պահում ձեր քարտի տվյալները։ Ցանկացած պահի կարող եք ջնջել ձեր հաշիվը հավելվածում։
+# ՀԱՐՑԵՐ ՈՒՆԵ՞Ք
+P Բացեք Contact-ը հավելվածում կամ այցելեք https://reevibes.com/contact
+N Բարի գալուստ ReeVibes-ի նոր հավելված։
+n Ավելի արագ գնումներ որոնմամբ, զտիչներով և հավաքածուներով
+n Վճարեք առցանց կամ ձեր ReeVibes դրամապանակից
+n Հետևեք ծանրոցին և գումարի վերադարձին քայլ առ քայլ
+n Չափսի խորհրդատու և ձեր փոստային դասիչին հասնելու օրը
+@@ az-AZ
+T ReeVibes: Moda alış-verişi
+S Qadın və kişi modası: ölçünü tap, 3 addımda sifariş et və izlə.
+P ReeVibes qadınlar və kişilər üçün moda mağazasıdır. Köynək, futbolka, don, top, cins və şalvarlara bax, sənə uyğun ölçünü seç və Hindistanda çatdırdığımız hər yerdə qapına gətirt.
+# ÖZ ÜSLUBUNU TAP
+- Paltar asılqanındakı kolleksiyaları sürüşdür və bəyəndiyin geyimdə dayan
+- Öz sözlərinlə axtar, məsələn, "T-shirts under 1000". Kiçik yazı səhvləri problem deyil
+- Ölçü, rəng və qiymətə görə süz və hansı ölçülərin olduğunu gör
+- Geyimləri istək siyahında saxla
+# DÜZGÜN ÖLÇÜ
+- Geyimin ölçü cədvəlini santimetr və ya düymlə aç
+- Və ya boyunu və çəkini yaz: ölçü məsləhətçisi onları cədvəllə müqayisə edir və hər ölçünün necə oturacağını deyir
+# ÜÇ ADDIMDA SİFARİŞ
+- Tələsirsən? Geyimi basıb saxla, ölçünü seç və o, artıq çantandadır
+- Çantanı yoxla, ünvanı seç, ödə
+- Razorpay vasitəsilə UPI, kart və ya internet bankçılıqla, yaxud ReeVibes pul kisəndən ödə
+- Bəzi geyimləri çatdırılanda nağd ödəmək olar
+- Almazdan əvvəl poçt indeksinə çatma gününü gör
+# SİFARİŞİNİN HARADA OLDUĞUNU BİL
+- Anbarımızdan qapına qədər hər addımı izlə
+- Sifariş irəlilədikdə bildiriş al
+- Göndərilməzdən əvvəl sifarişi ləğv et və pulun qaytarılmasının hansı mərhələdə olduğunu gör
+- Çatdırıldıqdan sonra 7 gün ərzində geri qaytar
+- Hər sifarişin fakturasını yüklə
+# SƏNİN ÜÇÜN HAZIRLANIB
+- Açıq və tünd tema
+- Google və ya e-poçt ünvanınla daxil ol
+- Çantan, istək siyahın, ünvanların, sifarişlərin və pul kisən tətbiqdə və reevibes.com saytında eynidir
+# MƏXFİLİYİN
+P Məkan yalnız ünvanı doldurmaq üçün "Use my location" düyməsinə toxunduqda istifadə olunur. Kart məlumatlarını heç vaxt görmürük və saxlamırıq. Hesabını tətbiqdə istənilən vaxt silə bilərsən.
+# SUALIN VAR?
+P Tətbiqdə Contact bölməsini aç və ya https://reevibes.com/contact ünvanına daxil ol
+N Yeni ReeVibes tətbiqinə xoş gəlmisən.
+n Axtarış, süzgəc və kolleksiyalarla daha sürətli alış-veriş
+n Onlayn və ya ReeVibes pul kisəndən ödə
+n Bağlamanı və pulun qaytarılmasını addım-addım izlə
+n Ölçü məsləhətçisi və poçt indeksinə çatma günü
+@@ ka-GE
+T ReeVibes: მოდის შოპინგი
+S მოდა ქალებისა და კაცებისთვის: იპოვეთ ზომა და შეუკვეთეთ 3 ნაბიჯში.
+P ReeVibes არის მოდის მაღაზია ქალებისა და კაცებისთვის. იპოვეთ პერანგები, მაისურები, კაბები, ტოპები, ჯინსები და შარვლები, აირჩიეთ თქვენი ზომა და მიიღეთ კართან ინდოეთში ყველგან, სადაც ვაწვდით.
+# იპოვეთ თქვენი სტილი
+- გადაატრიალეთ კოლექციები ტანსაცმლის საკიდზე და გაჩერდით იმაზე, რაც მოგეწონათ
+- მოძებნეთ საკუთარი სიტყვებით, მაგალითად, "T-shirts under 1000". მცირე შეცდომები ხელს არ შეგიშლით
+- გაფილტრეთ ზომის, ფერისა და ფასის მიხედვით და ნახეთ, რომელი ზომებია მარაგში
+- შეინახეთ ტანსაცმელი სურვილების სიაში
+# სწორი ზომა
+- გახსენით ზომების ცხრილი სანტიმეტრებში ან დიუმებში
+- ან შეიყვანეთ სიმაღლე და წონა: ზომის მრჩეველი შეადარებს მათ ცხრილს და გეტყვით, როგორ მოგერგებათ თითოეული ზომა
+# შეკვეთა სამ ნაბიჯში
+- გეჩქარებათ? დააჭირეთ და გააჩერეთ თითი ტანსაცმელზე, აირჩიეთ ზომა და ის უკვე თქვენს ჩანთაშია
+- შეამოწმეთ ჩანთა, აირჩიეთ მისამართი, გადაიხადეთ
+- გადაიხადეთ ონლაინ UPI-ით, ბარათით ან ინტერნეტბანკით Razorpay-ის მეშვეობით, ან თქვენი ReeVibes საფულიდან
+- ზოგიერთი ტანსაცმლის საფასურის გადახდა შესაძლებელია ნაღდი ფულით მიღებისას
+- ყიდვამდე ნახეთ, რომელ დღეს მოვა თქვენს საფოსტო ინდექსზე
+# იცოდეთ, სად არის შეკვეთა
+- ადევნეთ თვალი ყოველ ნაბიჯს ჩვენი საწყობიდან თქვენს კარამდე
+- მიიღეთ შეტყობინება, როცა შეკვეთა წინ მიიწევს
+- გააუქმეთ შეკვეთა გაგზავნამდე და ნახეთ, რა ეტაპზეა თანხის დაბრუნება
+- დააბრუნეთ ტანსაცმელი მიღებიდან 7 დღის განმავლობაში
+- ჩამოტვირთეთ ყოველი შეკვეთის ინვოისი
+# შექმნილია თქვენთვის
+- ღია და მუქი თემა
+- შედით Google-ით ან ელფოსტის მისამართით
+- ჩანთა, სურვილების სია, მისამართები, შეკვეთები და საფულე ერთნაირია აპში და reevibes.com-ზე
+# თქვენი კონფიდენციალურობა
+P მდებარეობა გამოიყენება მხოლოდ მაშინ, როცა მისამართის შესავსებად შეეხებით "Use my location"-ს. ჩვენ არასოდეს ვხედავთ და არ ვინახავთ თქვენი ბარათის მონაცემებს. ანგარიშის წაშლა აპში ნებისმიერ დროს შეგიძლიათ.
+# გაქვთ კითხვები?
+P გახსენით Contact აპში ან ეწვიეთ https://reevibes.com/contact
+N კეთილი იყოს თქვენი მობრძანება ახალ ReeVibes აპში.
+n უფრო სწრაფი შოპინგი ძებნით, ფილტრებითა და კოლექციებით
+n გადაიხადეთ ონლაინ ან თქვენი ReeVibes საფულიდან
+n ადევნეთ თვალი ამანათსა და თანხის დაბრუნებას ნაბიჯ-ნაბიჯ
+n ზომის მრჩეველი და მოსვლის დღე თქვენს საფოსტო ინდექსზე
+@@ kk
+T ReeVibes: сән сауда
+S Әйелдер мен ерлер сәні: өлшеміңізді тауып, 3 қадаммен тапсырыс беріңіз.
+P ReeVibes — әйелдер мен ерлерге арналған сән дүкені. Жейде, футболка, көйлек, топ, джинсы және шалбар қарап, өзіңізге лайық өлшемді таңдаңыз да, Үндістанда біз жеткізетін кез келген жерде есік алдынан алыңыз.
+# ӨЗ СТИЛІҢІЗДІ ТАБЫҢЫЗ
+- Киім ілгіштегі топтамаларды сырғытып, ұнаған киімге тоқтаңыз
+- Өз сөзіңізбен іздеңіз, мысалы, "T-shirts under 1000". Кішкене қателер кедергі емес
+- Өлшемі, түсі және бағасы бойынша сүзіп, қай өлшем бар екенін көріңіз
+- Киімдерді тілектер тізіміне сақтаңыз
+# ДҰРЫС ӨЛШЕМ
+- Киімнің өлшем кестесін сантиметрмен немесе дюйммен ашыңыз
+- Немесе бойыңыз бен салмағыңызды енгізіңіз: өлшем кеңесшісі оларды кестемен салыстырып, әр өлшемнің қалай отыратынын айтады
+# ҮШ ҚАДАММЕН ТАПСЫРЫС
+- Асығып тұрсыз ба? Киімді басып тұрып, өлшемді таңдаңыз — ол сөмкеңізде
+- Сөмкені тексеріп, мекенжайды таңдап, төлеңіз
+- Razorpay арқылы UPI, карта немесе интернет-банкпен не ReeVibes әмиянынан төлеңіз
+- Кейбір киімдерге алған кезде қолма-қол төлеуге болады
+- Сатып алмас бұрын пошта индексіңізге жететін күнді көріңіз
+# ТАПСЫРЫС ҚАЙДА ЕКЕНІН БІЛІҢІЗ
+- Қоймамыздан есігіңізге дейінгі әр қадамды қадағалаңыз
+- Тапсырыс жылжыған кезде хабарландыру алыңыз
+- Жіберілмей тұрып тапсырыстан бас тартып, ақшаның қайтарылуы қай кезеңде екенін көріңіз
+- Жеткізілгеннен кейін 7 күн ішінде қайтарыңыз
+- Әр тапсырыстың шотын жүктеп алыңыз
+# СІЗ ҮШІН ЖАСАЛҒАН
+- Ашық және қараңғы тақырып
+- Google немесе электрондық пошта арқылы кіріңіз
+- Сөмке, тілектер тізімі, мекенжайлар, тапсырыстар мен әмиян қолданбада да, reevibes.com сайтында да бірдей
+# ҚҰПИЯЛЫҒЫҢЫЗ
+P Орналасқан жер мекенжайды толтыру үшін "Use my location" түймесін түрткенде ғана пайдаланылады. Біз картаңыздың деректерін ешқашан көрмейміз және сақтамаймыз. Аккаунтыңызды қолданбада кез келген уақытта жоя аласыз.
+# СҰРАҒЫҢЫЗ БАР МА?
+P Қолданбада Contact бөлімін ашыңыз немесе https://reevibes.com/contact сайтына кіріңіз
+N Жаңа ReeVibes қолданбасына қош келдіңіз.
+n Іздеу, сүзгілер және топтамалармен жылдам сауда
+n Онлайн немесе ReeVibes әмиянынан төлеңіз
+n Сәлемдеме мен ақшаның қайтарылуын қадам сайын қадағалаңыз
+n Өлшем кеңесшісі және пошта индексіңізге жететін күн
+@@ ky-KG
+T ReeVibes: мода соодасы
+S Аялдар жана эркектер модасы: өлчөмүңүздү таап, 3 кадам менен буйрутма бериңиз.
+P ReeVibes — аялдар жана эркектер үчүн мода дүкөнү. Көйнөк, футболка, топ, джинсы жана шымдарды карап, өзүңүзгө ылайык өлчөмдү тандап, Индияда биз жеткирген бардык жерде эшигиңизден алыңыз.
+# ӨЗ СТИЛИҢИЗДИ ТАБЫҢЫЗ
+- Кийим илгичтеги топтомдорду жылдырып, жаккан кийимге токтоңуз
+- Өз сөзүңүз менен издеңиз, мисалы, "T-shirts under 1000". Майда каталар тоскоол болбойт
+- Өлчөмү, түсү жана баасы боюнча чыпкалап, кайсы өлчөм бар экенин көрүңүз
+- Кийимдерди каалоо тизмесине сактаңыз
+# ТУУРА ӨЛЧӨМ
+- Кийимдин өлчөм таблицасын сантиметр же дюйм менен ачыңыз
+- Же боюңузду жана салмагыңызды жазыңыз: өлчөм кеңешчиси таблица менен салыштырып, ар бир өлчөм кандай отурарын айтат
+# ҮЧ КАДАМ МЕНЕН БУЙРУТМА
+- Шашып жатасызбы? Кийимди басып туруп, өлчөмдү тандаңыз — ал баштыгыңызда
+- Баштыкты текшерип, даректи тандап, төлөңүз
+- Razorpay аркылуу UPI, карта же интернет-банк менен же ReeVibes капчыгыңыздан төлөңүз
+- Айрым кийимдерге алганда накталай төлөсө болот
+- Сатып алардан мурун почта индексиңизге жетер күндү көрүңүз
+# БУЙРУТМА КАЙДА ЭКЕНИН БИЛИҢИЗ
+- Кампабыздан эшигиңизге чейин ар бир кадамды көзөмөлдөңүз
+- Буйрутма жылганда билдирме алыңыз
+- Жөнөтүлгөнгө чейин буйрутманы жокко чыгарып, акча кайтаруу кайсы баскычта экенин көрүңүз
+- Жеткирилгенден кийин 7 күндүн ичинде кайтарыңыз
+- Ар бир буйрутманын эсебин жүктөп алыңыз
+# СИЗ ҮЧҮН ЖАСАЛГАН
+- Жарык жана караңгы тема
+- Google же электрондук почта аркылуу кириңиз
+- Баштык, каалоо тизмеси, даректер, буйрутмалар жана капчык колдонмодо да, reevibes.com сайтында да бирдей
+# КУПУЯЛЫГЫҢЫЗ
+P Жайгашкан жер даректи толтуруу үчүн "Use my location" баскычын басканда гана колдонулат. Биз картаңыздын маалыматын эч качан көрбөйбүз жана сактабайбыз. Аккаунтуңузду колдонмодон каалаган убакта өчүрө аласыз.
+# СУРООҢУЗ БАРБЫ?
+P Колдонмодо Contact бөлүмүн ачыңыз же https://reevibes.com/contact сайтына кириңиз
+N Жаңы ReeVibes колдонмосуна кош келиңиз.
+n Издөө, чыпкалар жана топтомдор менен тез соода
+n Онлайн же ReeVibes капчыгыңыздан төлөңүз
+n Посылканы жана акча кайтарууну кадам сайын көзөмөлдөңүз
+n Өлчөм кеңешчиси жана почта индексиңизге жетер күн
+@@ af
+T ReeVibes: Mode-inkopies
+S Mode vir vroue en mans: vind jou grootte, bestel in 3 stappe en volg dit.
+P ReeVibes is 'n modewinkel vir vroue en mans. Vind hemde, T-hemde, rokke, toppe, jeans en broeke, kies die grootte wat pas en laat dit by jou deur aflewer, oral waar ons in Indië aflewer.
+# VIND JOU STYL
+- Skuif deur versamelings op 'n klererak en stop by die stuk waarvan jy hou
+- Soek in jou eie woorde, soos "T-shirts under 1000". Klein tikfoute maak nie saak nie
+- Filtreer volgens grootte, kleur en prys, en sien watter groottes in voorraad is
+- Stoor stukke op jou wenslys
+# KRY DIE REGTE GROOTTE
+- Maak die groottetabel van 'n stuk oop in sentimeter of duim
+- Of voer jou lengte en gewig in: die grootteadviseur vergelyk dit met die tabel en sê hoe elke grootte sal pas
+# BESTEL IN DRIE STAPPE
+- Haastig? Druk en hou 'n stuk, kies jou grootte, en dit is in jou sak
+- Gaan jou sak na, kies jou adres, betaal
+- Betaal aanlyn met UPI, kaart of internetbankdienste deur Razorpay, of uit jou ReeVibes-beursie
+- Sommige stukke kan met aflewering kontant betaal word
+- Sien die aankomsdag vir jou poskode voordat jy koop
+# WEET WAAR JOU BESTELLING IS
+- Volg elke stap van ons pakhuis tot by jou deur
+- Kry 'n kennisgewing wanneer jou bestelling beweeg
+- Kanselleer 'n bestelling voordat dit gestuur word en sien hoe ver jou terugbetaling is
+- Stuur 'n stuk binne 7 dae ná aflewering terug
+- Laai die faktuur van elke bestelling af
+# VIR JOU GEMAAK
+- Ligte en donker tema
+- Meld aan met Google of jou e-posadres
+- Jou sak, wenslys, adresse, bestellings en beursie is dieselfde in die app en op reevibes.com
+# JOU PRIVAATHEID
+P Ligging word net gebruik wanneer jy op "Use my location" tik om 'n adres in te vul. Ons sien of stoor nooit jou kaartbesonderhede nie. Jy kan jou rekening enige tyd in die app uitvee.
+# VRAE?
+P Maak Contact in die app oop of besoek https://reevibes.com/contact
+N Welkom by die nuwe ReeVibes-app.
+n Vinniger inkopies met soek, filters en versamelings
+n Betaal aanlyn of uit jou ReeVibes-beursie
+n Volg jou pakkie en terugbetalings stap vir stap
+n Grootteadviseur en aankomsdag vir jou poskode
+@@ sw
+T ReeVibes: Ununuzi wa Mitindo
+S Mitindo ya wanawake na wanaume: pata saizi yako, agiza kwa hatua 3, fuatilia.
+P ReeVibes ni duka la mitindo kwa wanawake na wanaume. Tafuta mashati, fulana, magauni, blauzi, jinzi na suruali, chagua saizi inayokufaa na uletewe hadi mlangoni popote tunapopeleka nchini India.
+# TAFUTA MTINDO WAKO
+- Telezesha mikusanyiko kwenye kiango cha nguo na usimame kwenye nguo unayoipenda
+- Tafuta kwa maneno yako mwenyewe, kama "T-shirts under 1000". Makosa madogo ya kuandika si tatizo
+- Chuja kwa saizi, rangi na bei, na uone saizi zilizopo
+- Hifadhi nguo kwenye orodha ya matamanio
+# PATA SAIZI SAHIHI
+- Fungua jedwali la saizi la nguo kwa sentimita au inchi
+- Au weka urefu na uzito wako: mshauri wa saizi hulinganisha na jedwali na kukuambia jinsi kila saizi itakavyokukaa
+# AGIZA KWA HATUA TATU
+- Una haraka? Bonyeza na ushikilie nguo, chagua saizi, na iko kwenye mfuko wako
+- Kagua mfuko, chagua anwani, lipa
+- Lipa mtandaoni kwa UPI, kadi au benki ya mtandaoni kupitia Razorpay, au kutoka kwenye pochi yako ya ReeVibes
+- Baadhi ya nguo zinaweza kulipiwa taslimu zinapoletwa
+- Ona siku ya kufika kwa msimbo wako wa posta kabla ya kununua
+# JUA AGIZO LAKO LIKO WAPI
+- Fuatilia kila hatua kutoka ghala letu hadi mlangoni pako
+- Pata arifa agizo lako linaposonga
+- Ghairi agizo kabla halijatumwa na uone marejesho ya pesa yamefikia wapi
+- Rudisha nguo ndani ya siku 7 baada ya kuletwa
+- Pakua ankara ya kila agizo
+# IMETENGENEZWA KWA AJILI YAKO
+- Mandhari angavu na meusi
+- Ingia kwa Google au kwa anwani yako ya barua pepe
+- Mfuko, orodha ya matamanio, anwani, maagizo na pochi yako ni sawa kwenye programu na kwenye reevibes.com
+# FARAGHA YAKO
+P Mahali hutumika tu unapogusa "Use my location" ili kujaza anwani. Hatuoni wala kuhifadhi maelezo ya kadi yako kamwe. Unaweza kufuta akaunti yako kwenye programu wakati wowote.
+# UNA MASWALI?
+P Fungua Contact kwenye programu au tembelea https://reevibes.com/contact
+N Karibu kwenye programu mpya ya ReeVibes.
+n Ununuzi wa haraka zaidi kwa utafutaji, vichujio na mikusanyiko
+n Lipa mtandaoni au kutoka kwenye pochi yako ya ReeVibes
+n Fuatilia kifurushi na marejesho ya pesa hatua kwa hatua
+n Mshauri wa saizi na siku ya kufika kwa msimbo wako wa posta
+@@ zu
+T ReeVibes: Ukuthenga Imfashini
+S Imfashini yabesifazane nabesilisa: thola usayizi, oda ngezinyathelo ezi-3.
+P I-ReeVibes yisitolo semfashini sabesifazane nabesilisa. Thola amahembe, izikibha, izingubo, amathophu, amajini namabhulukwe, khetha usayizi okulinganayo bese ulethelwa emnyango noma kuphi lapho siletha khona e-India.
+# THOLA ISITAYELA SAKHO
+- Hambisa amaqoqo esithangamini sezingubo bese uma engutsheni oyithandayo
+- Sesha ngamagama akho, njengokuthi "T-shirts under 1000". Amaphutha amancane okuthayipha awanankinga
+- Hlunga ngosayizi, umbala nentengo, ubone ukuthi yibaphi osayizi abakhona
+- Londoloza izingubo ohlwini lwezifiso
+# THOLA USAYIZI OFANELE
+- Vula ishadi losayizi lengubo ngamasentimitha noma ngama-intshi
+- Noma faka ubude nesisindo sakho: umeluleki wosayizi ukuqhathanisa neshadi akutshele ukuthi usayizi ngamunye uzokulingana kanjani
+# ODA NGEZINYATHELO EZINTATHU
+- Ujahile? Cindezela ubambe ingubo, khetha usayizi, bese ingena esikhwameni sakho
+- Hlola isikhwama, khetha ikheli, khokha
+- Khokha ku-inthanethi nge-UPI, ikhadi noma ibhange le-inthanethi nge-Razorpay, noma ngewalethi yakho ye-ReeVibes
+- Ezinye izingubo ungazikhokhela ngokheshi uma zilethwa
+- Bona usuku lokufika kwikhodi yakho yeposi ngaphambi kokuthenga
+# YAZI UKUTHI I-ODA YAKHO IKUPHI
+- Landela isinyathelo ngasinye kusuka enqolobaneni yethu kuya emnyango wakho
+- Thola isaziso uma i-oda lakho liqhubekela phambili
+- Khansela i-oda ngaphambi kokuthi lithunyelwe, ubone ukuthi imali ebuyiswayo isifike kuphi
+- Buyisela ingubo zingakapheli izinsuku ezingu-7 ilethiwe
+- Landa i-invoyisi ye-oda ngalinye
+# YENZELWE WENA
+- Itimu ekhanyayo nemnyama
+- Ngena nge-Google noma ngekheli lakho le-imeyili
+- Isikhwama, uhlu lwezifiso, amakheli, ama-oda newalethi yakho kuyafana ku-app naku-reevibes.com
+# UBUMFIHLO BAKHO
+P Indawo isetshenziswa kuphela uma uthepha "Use my location" ukuze ugcwalise ikheli. Asikaze sibone noma sigcine imininingwane yekhadi lakho. Ungasula i-akhawunti yakho ku-app noma nini.
+# UNEMIBUZO?
+P Vula u-Contact ku-app noma uvakashele https://reevibes.com/contact
+N Siyakwamukela ku-app entsha ye-ReeVibes.
+n Ukuthenga okusheshayo ngokusesha, izihlungi namaqoqo
+n Khokha ku-inthanethi noma ngewalethi yakho ye-ReeVibes
+n Landela iphasela nemali ebuyiswayo isinyathelo ngesinyathelo
+n Umeluleki wosayizi nosuku lokufika kwikhodi yakho yeposi
+@@ am
+T ReeVibes፦ የፋሽን ግብይት
+S የሴቶችና የወንዶች ፋሽን፦ ልክዎን ያግኙ፣ በ3 ደረጃ ይዘዙ፣ ይከታተሉ።
+P ReeVibes ለሴቶችና ለወንዶች የፋሽን ሱቅ ነው። ሸሚዞችን፣ ቲሸርቶችን፣ ቀሚሶችን፣ ቶፖችን፣ ጂንሶችንና ሱሪዎችን ይመልከቱ፣ የሚስማማዎትን ልክ ይምረጡ፣ በህንድ ውስጥ በምናደርስበት ቦታ ሁሉ እስከ በርዎ ይረከቡ።
+# የራስዎን ስታይል ያግኙ
+- በልብስ መስቀያው ላይ ያሉትን ስብስቦች ያንሸራትቱ እና በወደዱት ልብስ ላይ ይቁሙ
+- በራስዎ ቃላት ይፈልጉ፣ ለምሳሌ "T-shirts under 1000"። ትንንሽ የፊደል ስህተቶች ችግር የለባቸውም
+- በልክ፣ በቀለምና በዋጋ ያጣሩ፣ የትኞቹ ልኮች እንዳሉ ይመልከቱ
+- ልብሶችን በምኞት ዝርዝርዎ ውስጥ ያስቀምጡ
+# ትክክለኛውን ልክ ያግኙ
+- የልብሱን የልክ ሰንጠረዥ በሴንቲሜትር ወይም በኢንች ይክፈቱ
+- ወይም ቁመትዎንና ክብደትዎን ያስገቡ፦ የልክ አማካሪው ከሰንጠረዡ ጋር አወዳድሮ እያንዳንዱ ልክ እንዴት እንደሚሆንልዎ ይነግርዎታል
+# በሦስት ደረጃ ይዘዙ
+- ቸኩለዋል? ልብሱን ተጭነው ይያዙ፣ ልክዎን ይምረጡ፣ ወደ ቦርሳዎ ይገባል
+- ቦርሳዎን ያረጋግጡ፣ አድራሻዎን ይምረጡ፣ ይክፈሉ
+- በRazorpay በኩል በUPI፣ በካርድ ወይም በኢንተርኔት ባንኪንግ፣ ወይም ከReeVibes የኪስ ቦርሳዎ በመስመር ላይ ይክፈሉ
+- ለአንዳንድ ልብሶች ሲረከቡ በጥሬ ገንዘብ መክፈል ይቻላል
+- ከመግዛትዎ በፊት ወደ ፖስታ ኮድዎ የሚደርስበትን ቀን ይመልከቱ
+# ትዕዛዝዎ የት እንዳለ ይወቁ
+- ከመጋዘናችን እስከ በርዎ ያለውን እያንዳንዱን ደረጃ ይከታተሉ
+- ትዕዛዝዎ ሲንቀሳቀስ ማሳወቂያ ያግኙ
+- ከመላኩ በፊት ትዕዛዝ ይሰርዙ፣ ተመላሽ ገንዘብዎ የት እንደደረሰ ይመልከቱ
+- ከተረከቡ በኋላ በ7 ቀናት ውስጥ ይመልሱ
+- የእያንዳንዱን ትዕዛዝ ደረሰኝ ያውርዱ
+# ለእርስዎ የተሠራ
+- ብሩህና ጨለማ ገጽታ
+- በGoogle ወይም በኢሜይል አድራሻዎ ይግቡ
+- ቦርሳዎ፣ የምኞት ዝርዝርዎ፣ አድራሻዎችዎ፣ ትዕዛዞችዎና የኪስ ቦርሳዎ በመተግበሪያውና በreevibes.com ላይ አንድ ዓይነት ናቸው
+# ግላዊነትዎ
+P መገኛ አካባቢ ጥቅም ላይ የሚውለው አድራሻ ለመሙላት "Use my location"ን ሲነኩ ብቻ ነው። የካርድዎን ዝርዝሮች በፍጹም አናይም ወይም አናስቀምጥም። በማንኛውም ጊዜ መለያዎን በመተግበሪያው ውስጥ መሰረዝ ይችላሉ።
+# ጥያቄ አለዎት?
+P በመተግበሪያው ውስጥ Contactን ይክፈቱ ወይም https://reevibes.com/contact ይጎብኙ
+N ወደ አዲሱ የReeVibes መተግበሪያ እንኳን ደህና መጡ።
+n በፍለጋ፣ በማጣሪያዎችና በስብስቦች ፈጣን ግብይት
+n በመስመር ላይ ወይም ከReeVibes የኪስ ቦርሳዎ ይክፈሉ
+n ጥቅልዎንና ተመላሽ ገንዘብዎን ደረጃ በደረጃ ይከታተሉ
+n የልክ አማካሪ እና ወደ ፖስታ ኮድዎ የሚደርስበት ቀን

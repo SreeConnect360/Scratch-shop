@@ -67,6 +67,21 @@ Welcome to the new ReeVibes app.
 </en-IN>
 ```
 
+## All 87 languages
+
+The folder `languages/` has the same texts in every language of the default store listing.
+
+| File | For |
+| --- | --- |
+| `store-listing-all-languages.csv` | App name, short and full description. One file for all languages |
+| `release-notes-all-languages.txt` | Copy everything and paste it once into the release notes of the release |
+| `copy-one-by-one.html` | If the file import is missing in your Play Console: open it in the browser and copy field by field |
+
+1. Play Console → **Grow users → Store presence → Store listings → Default store listing → Manage translations**. Choose the languages, or look for the option to upload a file, and choose the CSV. Google fills in the fields; look through them and press **Save**.
+2. Only then paste the release notes. Google accepts them only for languages that are already in the store listing.
+
+To change a text, edit `languages/source/*.txt` and run `python languages/build.py`. It stops when a line is missing or too long for Google.
+
 ## Pictures and film
 
 | Where in Play Console | File |

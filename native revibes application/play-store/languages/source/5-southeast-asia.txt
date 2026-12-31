@@ -1,0 +1,296 @@
+@@ id
+T ReeVibes: Belanja Fashion
+S Fashion wanita dan pria: temukan ukuran, pesan dalam 3 langkah, pantau langsung.
+P ReeVibes adalah toko fashion untuk wanita dan pria. Temukan kemeja, kaus, gaun, atasan, jeans, dan celana, pilih ukuran yang pas, lalu terima di depan pintu Anda di mana pun kami mengirim di India.
+# TEMUKAN GAYA ANDA
+- Geser koleksi di gantungan baju dan berhenti di pakaian yang Anda suka
+- Cari dengan kata-kata sendiri, misalnya "T-shirts under 1000". Salah ketik kecil tidak masalah
+- Saring menurut ukuran, warna, dan harga, dan lihat ukuran yang tersedia
+- Simpan pakaian ke daftar keinginan
+# UKURAN YANG PAS
+- Buka tabel ukuran pakaian dalam sentimeter atau inci
+- Atau masukkan tinggi dan berat badan: penasihat ukuran membandingkannya dengan tabel dan memberi tahu seberapa pas setiap ukuran
+# PESAN DALAM TIGA LANGKAH
+- Buru-buru? Tekan lama sebuah pakaian, pilih ukuran, dan langsung masuk ke tas Anda
+- Periksa tas, pilih alamat, bayar
+- Bayar online dengan UPI, kartu, atau internet banking lewat Razorpay, atau dari dompet ReeVibes Anda
+- Beberapa pakaian bisa dibayar tunai saat diantar
+- Lihat hari tiba di kode pos Anda sebelum membeli
+# TAHU DI MANA PESANAN ANDA
+- Ikuti setiap langkah dari gudang kami sampai ke pintu Anda
+- Dapatkan notifikasi saat pesanan bergerak
+- Batalkan pesanan sebelum dikirim dan lihat sejauh mana pengembalian dana Anda
+- Kembalikan pakaian dalam 7 hari setelah diterima
+- Unduh faktur setiap pesanan
+# DIBUAT UNTUK ANDA
+- Tema terang dan gelap
+- Masuk dengan Google atau alamat email Anda
+- Tas, daftar keinginan, alamat, pesanan, dan dompet Anda sama di aplikasi dan di reevibes.com
+# PRIVASI ANDA
+P Lokasi hanya digunakan saat Anda mengetuk "Use my location" untuk mengisi alamat. Kami tidak pernah melihat atau menyimpan data kartu Anda. Anda dapat menghapus akun di aplikasi kapan saja.
+# ADA PERTANYAAN?
+P Buka Contact di aplikasi atau kunjungi https://reevibes.com/contact
+N Selamat datang di aplikasi ReeVibes yang baru.
+n Belanja lebih cepat dengan pencarian, filter, dan koleksi
+n Bayar online atau dari dompet ReeVibes Anda
+n Pantau paket dan pengembalian dana langkah demi langkah
+n Penasihat ukuran dan hari tiba di kode pos Anda
+@@ ms-MY
+T ReeVibes: Beli-belah Fesyen
+S Fesyen wanita dan lelaki: cari saiz, pesan dalam 3 langkah, jejak pesanan.
+P ReeVibes ialah kedai fesyen untuk wanita dan lelaki. Cari kemeja, baju-T, gaun, blaus, jean dan seluar, pilih saiz yang sesuai dan terima di depan pintu anda di mana-mana sahaja kami menghantar di India.
+# CARI GAYA ANDA
+- Luncurkan koleksi di penyangkut baju dan berhenti pada pakaian yang anda suka
+- Cari dengan perkataan sendiri, contohnya "T-shirts under 1000". Kesilapan taip kecil tidak mengapa
+- Tapis mengikut saiz, warna dan harga, dan lihat saiz yang ada dalam stok
+- Simpan pakaian dalam senarai hajat
+# SAIZ YANG BETUL
+- Buka carta saiz pakaian dalam sentimeter atau inci
+- Atau masukkan tinggi dan berat anda: penasihat saiz membandingkannya dengan carta dan memberitahu bagaimana setiap saiz akan padan
+# PESAN DALAM TIGA LANGKAH
+- Tergesa-gesa? Tekan dan tahan pakaian, pilih saiz, dan ia terus masuk ke beg anda
+- Semak beg, pilih alamat, bayar
+- Bayar dalam talian dengan UPI, kad atau perbankan internet melalui Razorpay, atau daripada dompet ReeVibes anda
+- Sesetengah pakaian boleh dibayar tunai semasa penghantaran
+- Lihat hari ketibaan untuk poskod anda sebelum membeli
+# KETAHUI DI MANA PESANAN ANDA
+- Ikuti setiap langkah dari gudang kami ke pintu anda
+- Terima pemberitahuan apabila pesanan bergerak
+- Batalkan pesanan sebelum dihantar dan lihat sejauh mana bayaran balik anda
+- Pulangkan pakaian dalam masa 7 hari selepas penghantaran
+- Muat turun invois setiap pesanan
+# DIBUAT UNTUK ANDA
+- Tema cerah dan gelap
+- Log masuk dengan Google atau alamat e-mel anda
+- Beg, senarai hajat, alamat, pesanan dan dompet anda sama dalam aplikasi dan di reevibes.com
+# PRIVASI ANDA
+P Lokasi hanya digunakan apabila anda mengetik "Use my location" untuk mengisi alamat. Kami tidak pernah melihat atau menyimpan butiran kad anda. Anda boleh memadamkan akaun dalam aplikasi pada bila-bila masa.
+# ADA SOALAN?
+P Buka Contact dalam aplikasi atau lawati https://reevibes.com/contact
+N Selamat datang ke aplikasi ReeVibes yang baharu.
+n Beli-belah lebih pantas dengan carian, penapis dan koleksi
+n Bayar dalam talian atau daripada dompet ReeVibes anda
+n Jejak bungkusan dan bayaran balik langkah demi langkah
+n Penasihat saiz dan hari ketibaan untuk poskod anda
+@@ fil
+T ReeVibes: Fashion Shopping
+S Fashion para sa babae at lalaki: hanapin ang size, umorder sa 3 hakbang.
+P Ang ReeVibes ay tindahan ng fashion para sa babae at lalaki. Maghanap ng mga polo, T-shirt, bestida, top, jeans at pantalon, piliin ang size na kasya sa iyo, at ipahatid sa iyong pinto saanman kami naghahatid sa India.
+# HANAPIN ANG ESTILO MO
+- I-slide ang mga koleksyon sa sampayan ng damit at huminto sa damit na gusto mo
+- Maghanap gamit ang sarili mong salita, gaya ng "T-shirts under 1000". Ayos lang ang maliliit na typo
+- Mag-filter ayon sa size, kulay at presyo, at tingnan kung aling mga size ang may stock
+- I-save ang mga damit sa iyong wishlist
+# KUNIN ANG TAMANG SIZE
+- Buksan ang size chart ng damit sa sentimetro o pulgada
+- O ilagay ang iyong taas at timbang: ikukumpara ito ng size advisor sa chart at sasabihin kung paano kakasya ang bawat size
+# UMORDER SA TATLONG HAKBANG
+- Nagmamadali? Pindutin nang matagal ang damit, piliin ang size, at nasa bag mo na ito
+- Tingnan ang bag, piliin ang address, magbayad
+- Magbayad online gamit ang UPI, card o net banking sa pamamagitan ng Razorpay, o mula sa iyong ReeVibes wallet
+- May ilang damit na puwedeng bayaran ng cash pagdating
+- Tingnan ang araw ng pagdating sa iyong postal code bago bumili
+# ALAMIN KUNG NASAAN ANG ORDER MO
+- Sundan ang bawat hakbang mula sa aming bodega hanggang sa iyong pinto
+- Makatanggap ng notification kapag umusad ang iyong order
+- Kanselahin ang order bago ito ipadala, at tingnan kung nasaan na ang iyong refund
+- Isauli ang damit sa loob ng 7 araw mula sa pagkakahatid
+- I-download ang invoice ng bawat order
+# GINAWA PARA SA IYO
+- Maliwanag at madilim na tema
+- Mag-sign in gamit ang Google o ang iyong email address
+- Pareho ang iyong bag, wishlist, mga address, order at wallet sa app at sa reevibes.com
+# ANG IYONG PRIVACY
+P Ginagamit lang ang lokasyon kapag pinindot mo ang "Use my location" para punan ang address. Hindi namin kailanman nakikita o iniimbak ang mga detalye ng iyong card. Puwede mong burahin ang iyong account sa app anumang oras.
+# MAY TANONG?
+P Buksan ang Contact sa app o bisitahin ang https://reevibes.com/contact
+N Maligayang pagdating sa bagong ReeVibes app.
+n Mas mabilis na pamimili gamit ang paghahanap, mga filter at koleksyon
+n Magbayad online o mula sa iyong ReeVibes wallet
+n Sundan ang iyong parsela at mga refund nang paisa-isang hakbang
+n Size advisor at araw ng pagdating sa iyong postal code
+@@ vi
+T ReeVibes: Mua sắm thời trang
+S Thời trang nữ và nam: tìm đúng cỡ, đặt hàng trong 3 bước, theo dõi đơn.
+P ReeVibes là cửa hàng thời trang dành cho nữ và nam. Tìm áo sơ mi, áo thun, váy, áo kiểu, quần jean và quần dài, chọn cỡ vừa với bạn và nhận hàng tận cửa ở mọi nơi chúng tôi giao tại Ấn Độ.
+# TÌM PHONG CÁCH CỦA BẠN
+- Lướt qua các bộ sưu tập trên giá treo và dừng ở món bạn thích
+- Tìm bằng lời của chính bạn, ví dụ "T-shirts under 1000". Lỗi gõ nhỏ không sao cả
+- Lọc theo cỡ, màu và giá, xem cỡ nào còn hàng
+- Lưu món đồ vào danh sách yêu thích
+# CHỌN ĐÚNG CỠ
+- Mở bảng cỡ của từng món theo xentimét hoặc inch
+- Hoặc nhập chiều cao và cân nặng: trợ lý chọn cỡ so với bảng và cho biết mỗi cỡ sẽ vừa thế nào
+# ĐẶT HÀNG TRONG BA BƯỚC
+- Đang vội? Nhấn giữ một món, chọn cỡ, và nó đã ở trong túi của bạn
+- Xem túi, chọn địa chỉ, thanh toán
+- Thanh toán trực tuyến bằng UPI, thẻ hoặc ngân hàng trực tuyến qua Razorpay, hoặc từ ví ReeVibes
+- Một số món có thể trả tiền mặt khi nhận hàng
+- Xem ngày hàng đến mã bưu chính của bạn trước khi mua
+# BIẾT ĐƠN HÀNG ĐANG Ở ĐÂU
+- Theo dõi từng bước từ kho của chúng tôi đến cửa nhà bạn
+- Nhận thông báo khi đơn hàng di chuyển
+- Hủy đơn trước khi gửi và xem tiền hoàn đã đến đâu
+- Trả hàng trong vòng 7 ngày sau khi nhận
+- Tải hóa đơn của mọi đơn hàng
+# DÀNH CHO BẠN
+- Giao diện sáng và tối
+- Đăng nhập bằng Google hoặc địa chỉ email
+- Túi, danh sách yêu thích, địa chỉ, đơn hàng và ví giống nhau trên ứng dụng và trên reevibes.com
+# QUYỀN RIÊNG TƯ CỦA BẠN
+P Vị trí chỉ được dùng khi bạn nhấn "Use my location" để điền địa chỉ. Chúng tôi không bao giờ xem hoặc lưu thông tin thẻ của bạn. Bạn có thể xóa tài khoản trong ứng dụng bất cứ lúc nào.
+# CÓ CÂU HỎI?
+P Mở Contact trong ứng dụng hoặc truy cập https://reevibes.com/contact
+N Chào mừng đến với ứng dụng ReeVibes mới.
+n Mua sắm nhanh hơn với tìm kiếm, bộ lọc và bộ sưu tập
+n Thanh toán trực tuyến hoặc từ ví ReeVibes
+n Theo dõi gói hàng và tiền hoàn từng bước
+n Trợ lý chọn cỡ và ngày hàng đến mã bưu chính của bạn
+@@ th
+T ReeVibes: ช้อปแฟชั่น
+S แฟชั่นหญิงและชาย: หาไซซ์ที่ใช่ สั่งซื้อใน 3 ขั้นตอน ติดตามพัสดุได้
+P ReeVibes คือร้านแฟชั่นสำหรับผู้หญิงและผู้ชาย เลือกดูเสื้อเชิ้ต เสื้อยืด เดรส เสื้อท็อป ยีนส์ และกางเกง เลือกไซซ์ที่พอดี แล้วรับของถึงหน้าประตูบ้านทุกที่ในอินเดียที่เราจัดส่ง
+# ค้นหาสไตล์ของคุณ
+- เลื่อนดูคอลเลกชันบนราวแขวนเสื้อผ้า แล้วหยุดที่ชิ้นที่คุณชอบ
+- ค้นหาด้วยคำพูดของคุณเอง เช่น "T-shirts under 1000" พิมพ์ผิดเล็กน้อยก็ไม่เป็นไร
+- กรองตามไซซ์ สี และราคา พร้อมดูว่าไซซ์ไหนมีของ
+- บันทึกชิ้นที่ชอบไว้ในรายการโปรด
+# ได้ไซซ์ที่พอดี
+- เปิดตารางไซซ์ของแต่ละชิ้นเป็นเซนติเมตรหรือนิ้ว
+- หรือใส่ส่วนสูงและน้ำหนัก ตัวช่วยเลือกไซซ์จะเทียบกับตารางและบอกว่าแต่ละไซซ์จะพอดีแค่ไหน
+# สั่งซื้อในสามขั้นตอน
+- รีบอยู่ใช่ไหม กดค้างที่ชิ้นนั้น เลือกไซซ์ แล้วของก็อยู่ในถุงของคุณ
+- ตรวจถุง เลือกที่อยู่ ชำระเงิน
+- ชำระออนไลน์ด้วย UPI บัตร หรือธนาคารออนไลน์ผ่าน Razorpay หรือจากกระเป๋าเงิน ReeVibes
+- บางชิ้นชำระเงินสดปลายทางได้
+- ดูวันที่ของจะถึงรหัสไปรษณีย์ของคุณก่อนซื้อ
+# รู้ว่าคำสั่งซื้ออยู่ที่ไหน
+- ติดตามทุกขั้นตอนจากคลังสินค้าของเราถึงประตูบ้านคุณ
+- รับการแจ้งเตือนเมื่อคำสั่งซื้อคืบหน้า
+- ยกเลิกคำสั่งซื้อก่อนจัดส่ง และดูว่าเงินคืนถึงขั้นไหนแล้ว
+- คืนสินค้าได้ภายใน 7 วันหลังได้รับของ
+- ดาวน์โหลดใบแจ้งหนี้ของทุกคำสั่งซื้อ
+# ทำมาเพื่อคุณ
+- ธีมสว่างและธีมมืด
+- ลงชื่อเข้าใช้ด้วย Google หรืออีเมลของคุณ
+- ถุง รายการโปรด ที่อยู่ คำสั่งซื้อ และกระเป๋าเงินเหมือนกันทั้งในแอปและที่ reevibes.com
+# ความเป็นส่วนตัวของคุณ
+P เราใช้ตำแหน่งเฉพาะเมื่อคุณแตะ "Use my location" เพื่อกรอกที่อยู่เท่านั้น เราไม่เคยเห็นหรือเก็บข้อมูลบัตรของคุณ คุณลบบัญชีในแอปได้ทุกเมื่อ
+# มีคำถามไหม
+P เปิด Contact ในแอป หรือไปที่ https://reevibes.com/contact
+N ยินดีต้อนรับสู่แอป ReeVibes ใหม่
+n ช้อปได้เร็วขึ้นด้วยการค้นหา ตัวกรอง และคอลเลกชัน
+n ชำระออนไลน์หรือจากกระเป๋าเงิน ReeVibes
+n ติดตามพัสดุและเงินคืนทีละขั้นตอน
+n ตัวช่วยเลือกไซซ์ และวันที่ของจะถึงรหัสไปรษณีย์ของคุณ
+@@ lo-LA
+T ReeVibes: ຊື້ເຄື່ອງແຟຊັນ
+S ແຟຊັນຍິງ ແລະ ຊາຍ: ຊອກຫາຂະໜາດ, ສັ່ງຊື້ໃນ 3 ຂັ້ນຕອນ, ຕິດຕາມໄດ້
+P ReeVibes ແມ່ນຮ້ານແຟຊັນສຳລັບແມ່ຍິງ ແລະ ຜູ້ຊາຍ. ເລືອກເບິ່ງເສື້ອເຊີດ, ເສື້ອຢືດ, ຊຸດກະໂປງ, ເສື້ອທ໋ອບ, ໂສ້ງຢີນ ແລະ ໂສ້ງ, ເລືອກຂະໜາດທີ່ພໍດີ ແລ້ວຮັບເຄື່ອງເຖິງໜ້າປະຕູໃນທຸກບ່ອນທີ່ພວກເຮົາຈັດສົ່ງໃນອິນເດຍ.
+# ຊອກຫາສະໄຕລ໌ຂອງທ່ານ
+- ເລື່ອນເບິ່ງຄໍເລັກຊັນເທິງຮາວແຂວນເຄື່ອງ ແລ້ວຢຸດຢູ່ຊິ້ນທີ່ທ່ານມັກ
+- ຄົ້ນຫາດ້ວຍຄຳເວົ້າຂອງທ່ານເອງ, ເຊັ່ນ "T-shirts under 1000". ພິມຜິດໜ້ອຍໜຶ່ງກໍບໍ່ເປັນຫຍັງ
+- ກັ່ນຕອງຕາມຂະໜາດ, ສີ ແລະ ລາຄາ ແລະ ເບິ່ງວ່າຂະໜາດໃດມີເຄື່ອງ
+- ບັນທຶກຊິ້ນທີ່ມັກໄວ້ໃນລາຍການທີ່ຢາກໄດ້
+# ໄດ້ຂະໜາດທີ່ຖືກຕ້ອງ
+- ເປີດຕາຕະລາງຂະໜາດເປັນຊັງຕີແມັດ ຫຼື ນິ້ວ
+- ຫຼື ໃສ່ສ່ວນສູງ ແລະ ນ້ຳໜັກ: ຕົວຊ່ວຍເລືອກຂະໜາດຈະທຽບກັບຕາຕະລາງ ແລະ ບອກວ່າແຕ່ລະຂະໜາດຈະພໍດີແນວໃດ
+# ສັ່ງຊື້ໃນສາມຂັ້ນຕອນ
+- ຟ້າວບໍ? ກົດຄ້າງໄວ້ທີ່ຊິ້ນນັ້ນ, ເລືອກຂະໜາດ, ແລ້ວມັນຈະຢູ່ໃນຖົງຂອງທ່ານ
+- ກວດຖົງ, ເລືອກທີ່ຢູ່, ຈ່າຍເງິນ
+- ຈ່າຍອອນລາຍດ້ວຍ UPI, ບັດ ຫຼື ທະນາຄານອອນລາຍຜ່ານ Razorpay, ຫຼື ຈາກກະເປົາເງິນ ReeVibes ຂອງທ່ານ
+- ບາງຊິ້ນຈ່າຍເງິນສົດຕອນຮັບເຄື່ອງໄດ້
+- ເບິ່ງມື້ທີ່ເຄື່ອງຈະຮອດລະຫັດໄປສະນີຂອງທ່ານກ່ອນຊື້
+# ຮູ້ວ່າຄຳສັ່ງຊື້ຢູ່ໃສ
+- ຕິດຕາມທຸກຂັ້ນຕອນຈາກສາງຂອງພວກເຮົາເຖິງປະຕູຂອງທ່ານ
+- ຮັບການແຈ້ງເຕືອນເມື່ອຄຳສັ່ງຊື້ຄືບໜ້າ
+- ຍົກເລີກຄຳສັ່ງຊື້ກ່ອນຈັດສົ່ງ ແລະ ເບິ່ງວ່າເງິນຄືນຮອດໃສແລ້ວ
+- ສົ່ງຄືນໄດ້ພາຍໃນ 7 ມື້ຫຼັງໄດ້ຮັບເຄື່ອງ
+- ດາວໂຫຼດໃບເກັບເງິນຂອງທຸກຄຳສັ່ງຊື້
+# ເຮັດມາເພື່ອທ່ານ
+- ຮູບແບບແຈ້ງ ແລະ ມືດ
+- ເຂົ້າສູ່ລະບົບດ້ວຍ Google ຫຼື ອີເມວຂອງທ່ານ
+- ຖົງ, ລາຍການທີ່ຢາກໄດ້, ທີ່ຢູ່, ຄຳສັ່ງຊື້ ແລະ ກະເປົາເງິນຄືກັນທັງໃນແອັບ ແລະ ຢູ່ reevibes.com
+# ຄວາມເປັນສ່ວນຕົວຂອງທ່ານ
+P ໃຊ້ສະຖານທີ່ສະເພາະເມື່ອທ່ານແຕະ "Use my location" ເພື່ອຕື່ມທີ່ຢູ່ເທົ່ານັ້ນ. ພວກເຮົາບໍ່ເຄີຍເຫັນ ຫຼື ເກັບຂໍ້ມູນບັດຂອງທ່ານ. ທ່ານລຶບບັນຊີໃນແອັບໄດ້ທຸກເວລາ.
+# ມີຄຳຖາມບໍ?
+P ເປີດ Contact ໃນແອັບ ຫຼື ເຂົ້າໄປທີ່ https://reevibes.com/contact
+N ຍິນດີຕ້ອນຮັບສູ່ແອັບ ReeVibes ໃໝ່.
+n ຊື້ເຄື່ອງໄວຂຶ້ນດ້ວຍການຄົ້ນຫາ, ຕົວກັ່ນຕອງ ແລະ ຄໍເລັກຊັນ
+n ຈ່າຍອອນລາຍ ຫຼື ຈາກກະເປົາເງິນ ReeVibes
+n ຕິດຕາມພັດສະດຸ ແລະ ເງິນຄືນເທື່ອລະຂັ້ນ
+n ຕົວຊ່ວຍເລືອກຂະໜາດ ແລະ ມື້ທີ່ຈະຮອດລະຫັດໄປສະນີຂອງທ່ານ
+@@ km-KH
+T ReeVibes: ទិញសម្លៀកបំពាក់
+S ម៉ូដស្រី និងប្រុស៖ រកទំហំត្រូវ បញ្ជាទិញក្នុង 3 ជំហាន ហើយតាមដាន
+P ReeVibes គឺជាហាងម៉ូដសម្រាប់ស្ត្រី និងបុរស។ រកមើលអាវ អាវយឺត រ៉ូប អាវស្រី ខោខូវប៊យ និងខោ ជ្រើសទំហំដែលសមនឹងអ្នក ហើយទទួលដល់មាត់ទ្វារនៅគ្រប់ទីកន្លែងដែលយើងដឹកជញ្ជូនក្នុងប្រទេសឥណ្ឌា។
+# ស្វែងរកស្ទីលរបស់អ្នក
+- អូសមើលបណ្ដុំសម្លៀកបំពាក់នៅលើរ៉ាវព្យួរ ហើយឈប់ត្រង់អ្វីដែលអ្នកចូលចិត្ត
+- ស្វែងរកដោយពាក្យផ្ទាល់ខ្លួន ដូចជា "T-shirts under 1000"។ វាយខុសបន្តិចបន្តួចមិនអីទេ
+- ច្រោះតាមទំហំ ពណ៌ និងតម្លៃ ហើយមើលថាទំហំណាមានក្នុងស្តុក
+- រក្សាទុកសម្លៀកបំពាក់ក្នុងបញ្ជីប្រាថ្នា
+# ទទួលបានទំហំត្រឹមត្រូវ
+- បើកតារាងទំហំជាសង់ទីម៉ែត្រ ឬអ៊ីញ
+- ឬបញ្ចូលកម្ពស់ និងទម្ងន់៖ អ្នកណែនាំទំហំប្រៀបធៀបជាមួយតារាង ហើយប្រាប់ថាទំហំនីមួយៗសមយ៉ាងណា
+# បញ្ជាទិញក្នុងបីជំហាន
+- ប្រញាប់មែនទេ? ចុចឱ្យជាប់លើសម្លៀកបំពាក់ ជ្រើសទំហំ ហើយវានៅក្នុងកាបូបរបស់អ្នក
+- ពិនិត្យកាបូប ជ្រើសអាសយដ្ឋាន បង់ប្រាក់
+- បង់តាមអ៊ីនធឺណិតដោយ UPI កាត ឬធនាគារអនឡាញតាម Razorpay ឬពីកាបូបលុយ ReeVibes របស់អ្នក
+- សម្លៀកបំពាក់ខ្លះអាចបង់សាច់ប្រាក់ពេលទទួល
+- មើលថ្ងៃមកដល់តាមលេខកូដប្រៃសណីយ៍របស់អ្នកមុនពេលទិញ
+# ដឹងថាការបញ្ជាទិញនៅឯណា
+- តាមដានគ្រប់ជំហានពីឃ្លាំងរបស់យើងដល់មាត់ទ្វាររបស់អ្នក
+- ទទួលការជូនដំណឹងពេលការបញ្ជាទិញមានដំណើរការ
+- បោះបង់ការបញ្ជាទិញមុនពេលផ្ញើ ហើយមើលថាប្រាក់សងត្រឡប់ដល់ណាហើយ
+- ប្រគល់មកវិញក្នុងរយៈពេល 7 ថ្ងៃក្រោយទទួល
+- ទាញយកវិក្កយបត្រនៃការបញ្ជាទិញនីមួយៗ
+# បង្កើតសម្រាប់អ្នក
+- រចនាប័ទ្មភ្លឺ និងងងឹត
+- ចូលដោយ Google ឬអាសយដ្ឋានអ៊ីមែលរបស់អ្នក
+- កាបូប បញ្ជីប្រាថ្នា អាសយដ្ឋាន ការបញ្ជាទិញ និងកាបូបលុយដូចគ្នាក្នុងកម្មវិធី និងនៅ reevibes.com
+# ឯកជនភាពរបស់អ្នក
+P ទីតាំងត្រូវបានប្រើតែពេលអ្នកចុច "Use my location" ដើម្បីបំពេញអាសយដ្ឋាន។ យើងមិនដែលឃើញ ឬរក្សាទុកព័ត៌មានកាតរបស់អ្នកទេ។ អ្នកអាចលុបគណនីក្នុងកម្មវិធីបានគ្រប់ពេល។
+# មានសំណួរទេ?
+P បើក Contact ក្នុងកម្មវិធី ឬចូលមើល https://reevibes.com/contact
+N សូមស្វាគមន៍មកកាន់កម្មវិធី ReeVibes ថ្មី។
+n ទិញទំនិញលឿនជាងមុនដោយការស្វែងរក តម្រង និងបណ្ដុំ
+n បង់តាមអ៊ីនធឺណិត ឬពីកាបូបលុយ ReeVibes
+n តាមដានកញ្ចប់ និងប្រាក់សងត្រឡប់មួយជំហានម្ដងៗ
+n អ្នកណែនាំទំហំ និងថ្ងៃមកដល់តាមលេខកូដប្រៃសណីយ៍របស់អ្នក
+@@ my-MM
+T ReeVibes: ဖက်ရှင်ဈေးဝယ်
+S အမျိုးသမီး၊ အမျိုးသား ဖက်ရှင်၊ ဆိုဒ်ရှာ၊ ၃ ဆင့်ဖြင့် မှာယူပါ။
+P ReeVibes သည် အမျိုးသမီးနှင့် အမျိုးသားများအတွက် ဖက်ရှင်ဆိုင်ဖြစ်သည်။ ရှပ်အင်္ကျီ၊ တီရှပ်၊ ဂါဝန်၊ အပေါ်ဝတ်၊ ဂျင်းနှင့် ဘောင်းဘီများကို ကြည့်ပါ၊ သင်နှင့်တော်သောဆိုဒ်ကို ရွေးပါ၊ အိန္ဒိယတွင် ကျွန်ုပ်တို့ ပို့ဆောင်သည့် နေရာတိုင်းတွင် အိမ်တံခါးဝအရောက် ရယူပါ။
+# သင့်စတိုင်ကို ရှာပါ
+- အဝတ်တန်းပေါ်ရှိ စုစည်းမှုများကို ရွှေ့ကြည့်ပြီး ကြိုက်သောအထည်တွင် ရပ်ပါ
+- ကိုယ့်စကားလုံးဖြင့် ရှာပါ၊ ဥပမာ "T-shirts under 1000"။ စာလုံးအနည်းငယ် မှားလည်း ရပါသည်
+- ဆိုဒ်၊ အရောင်၊ ဈေးနှုန်းဖြင့် စစ်ထုတ်ပြီး မည်သည့်ဆိုဒ် ရှိသည်ကို ကြည့်ပါ
+- ကြိုက်သောအထည်များကို ဆန္ဒစာရင်းတွင် သိမ်းပါ
+# မှန်ကန်သောဆိုဒ် ရယူပါ
+- အထည်တစ်ခုချင်း၏ ဆိုဒ်ဇယားကို စင်တီမီတာ သို့မဟုတ် လက်မဖြင့် ဖွင့်ကြည့်ပါ
+- သို့မဟုတ် အရပ်နှင့် ကိုယ်အလေးချိန် ထည့်ပါ- ဆိုဒ်အကြံပေးက ဇယားနှင့် နှိုင်းယှဉ်ပြီး ဆိုဒ်တစ်ခုချင်း မည်သို့တော်မည်ကို ပြောပြမည်
+# သုံးဆင့်ဖြင့် မှာယူပါ
+- အလျင်လိုနေပါသလား။ အထည်ကို ဖိထားပါ၊ ဆိုဒ်ရွေးပါ၊ သင့်အိတ်ထဲ ရောက်ပါပြီ
+- အိတ်ကို စစ်ပါ၊ လိပ်စာရွေးပါ၊ ငွေချေပါ
+- Razorpay မှတစ်ဆင့် UPI၊ ကတ် သို့မဟုတ် အင်တာနက်ဘဏ်စနစ်ဖြင့်၊ သို့မဟုတ် သင့် ReeVibes ပိုက်ဆံအိတ်မှ ငွေချေပါ
+- အချို့အထည်များကို ပစ္စည်းရောက်မှ ငွေချေနိုင်သည်
+- မဝယ်မီ သင့်စာတိုက်သင်္ကေတသို့ ရောက်မည့်နေ့ကို ကြည့်ပါ
+# အော်ဒါ ဘယ်ရောက်နေသည်ကို သိပါ
+- ကျွန်ုပ်တို့ဂိုဒေါင်မှ သင့်အိမ်တံခါးဝအထိ အဆင့်တိုင်းကို ကြည့်ပါ
+- အော်ဒါ ရွေ့လျားသည့်အခါ အသိပေးချက် ရယူပါ
+- မပို့မီ အော်ဒါကို ပယ်ဖျက်ပြီး ပြန်အမ်းငွေ ဘယ်အဆင့်ရောက်နေသည်ကို ကြည့်ပါ
+- ပစ္စည်းရပြီး 7 ရက်အတွင်း ပြန်ပို့နိုင်သည်
+- အော်ဒါတိုင်း၏ ပြေစာကို ဒေါင်းလုဒ်လုပ်ပါ
+# သင့်အတွက် ပြုလုပ်ထားသည်
+- အလင်းနှင့် အမှောင် ပုံစံ
+- Google သို့မဟုတ် သင့်အီးမေးလ်လိပ်စာဖြင့် ဝင်ပါ
+- အိတ်၊ ဆန္ဒစာရင်း၊ လိပ်စာများ၊ အော်ဒါများနှင့် ပိုက်ဆံအိတ်တို့သည် အက်ပ်နှင့် reevibes.com တွင် တူညီသည်
+# သင့်ကိုယ်ရေးလုံခြုံမှု
+P လိပ်စာဖြည့်ရန် "Use my location" ကို နှိပ်သည့်အခါမှသာ တည်နေရာကို အသုံးပြုသည်။ သင့်ကတ်အချက်အလက်များကို ကျွန်ုပ်တို့ ဘယ်တော့မှ မကြည့်၊ မသိမ်းပါ။ အက်ပ်ထဲတွင် သင့်အကောင့်ကို အချိန်မရွေး ဖျက်နိုင်သည်။
+# မေးခွန်းရှိပါသလား
+P အက်ပ်ထဲတွင် Contact ကို ဖွင့်ပါ သို့မဟုတ် https://reevibes.com/contact သို့ သွားပါ
+N ReeVibes အက်ပ်အသစ်မှ ကြိုဆိုပါသည်။
+n ရှာဖွေမှု၊ စစ်ထုတ်မှုနှင့် စုစည်းမှုများဖြင့် ပိုမြန်သော ဈေးဝယ်ခြင်း
+n အွန်လိုင်း သို့မဟုတ် ReeVibes ပိုက်ဆံအိတ်မှ ငွေချေပါ
+n ပါဆယ်နှင့် ပြန်အမ်းငွေကို တစ်ဆင့်ချင်း ကြည့်ပါ
+n ဆိုဒ်အကြံပေးနှင့် သင့်စာတိုက်သင်္ကေတသို့ ရောက်မည့်နေ့

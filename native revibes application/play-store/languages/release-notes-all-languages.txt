@@ -1,0 +1,609 @@
+<en-IN>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-IN>
+<af>
+Welkom by die nuwe ReeVibes-app.
+• Vinniger inkopies met soek, filters en versamelings
+• Betaal aanlyn of uit jou ReeVibes-beursie
+• Volg jou pakkie en terugbetalings stap vir stap
+• Grootteadviseur en aankomsdag vir jou poskode
+</af>
+<sq>
+Mirë se erdhe në aplikacionin e ri ReeVibes.
+• Blerje më të shpejta me kërkim, filtra dhe koleksione
+• Paguaj online ose nga portofoli yt ReeVibes
+• Ndiq pakon dhe rimbursimin hap pas hapi
+• Këshilltar mase dhe dita e mbërritjes për kodin tënd postar
+</sq>
+<am>
+ወደ አዲሱ የReeVibes መተግበሪያ እንኳን ደህና መጡ።
+• በፍለጋ፣ በማጣሪያዎችና በስብስቦች ፈጣን ግብይት
+• በመስመር ላይ ወይም ከReeVibes የኪስ ቦርሳዎ ይክፈሉ
+• ጥቅልዎንና ተመላሽ ገንዘብዎን ደረጃ በደረጃ ይከታተሉ
+• የልክ አማካሪ እና ወደ ፖስታ ኮድዎ የሚደርስበት ቀን
+</am>
+<ar>
+مرحباً بك في تطبيق ReeVibes الجديد.
+• تسوق أسرع مع البحث والتصفية والمجموعات
+• ادفع عبر الإنترنت أو من محفظة ReeVibes
+• تابع طردك واسترداد أموالك خطوة بخطوة
+• مستشار المقاسات ويوم الوصول إلى رمزك البريدي
+</ar>
+<hy-AM>
+Բարի գալուստ ReeVibes-ի նոր հավելված։
+• Ավելի արագ գնումներ որոնմամբ, զտիչներով և հավաքածուներով
+• Վճարեք առցանց կամ ձեր ReeVibes դրամապանակից
+• Հետևեք ծանրոցին և գումարի վերադարձին քայլ առ քայլ
+• Չափսի խորհրդատու և ձեր փոստային դասիչին հասնելու օրը
+</hy-AM>
+<az-AZ>
+Yeni ReeVibes tətbiqinə xoş gəlmisən.
+• Axtarış, süzgəc və kolleksiyalarla daha sürətli alış-veriş
+• Onlayn və ya ReeVibes pul kisəndən ödə
+• Bağlamanı və pulun qaytarılmasını addım-addım izlə
+• Ölçü məsləhətçisi və poçt indeksinə çatma günü
+</az-AZ>
+<bn-BD>
+নতুন ReeVibes অ্যাপে স্বাগতম।
+• সার্চ, ফিল্টার ও কালেকশন দিয়ে দ্রুত কেনাকাটা
+• অনলাইনে বা আপনার ReeVibes ওয়ালেট থেকে পেমেন্ট
+• পার্সেল ও রিফান্ড ধাপে ধাপে দেখুন
+• সাইজ অ্যাডভাইজার এবং আপনার পিনকোডে পৌঁছানোর দিন
+</bn-BD>
+<eu-ES>
+Ongi etorri ReeVibes aplikazio berrira.
+• Erosketa azkarragoak bilaketarekin, iragazkiekin eta bildumekin
+• Ordaindu online edo zure ReeVibes zorroarekin
+• Jarraitu paketea eta itzulketak urratsez urrats
+• Neurri-aholkularia eta zure posta-kodera iristeko eguna
+</eu-ES>
+<be>
+Вітаем у новай праграме ReeVibes.
+• Хуткія пакупкі: пошук, фільтры і калекцыі
+• Аплата анлайн або з кашалька ReeVibes
+• Сачыце за пасылкай і вяртаннем грошай крок за крокам
+• Памочнік па памеры і дзень дастаўкі па вашым індэксе
+</be>
+<bg>
+Добре дошли в новото приложение ReeVibes.
+• По-бързо пазаруване с търсене, филтри и колекции
+• Платете онлайн или от портфейла си ReeVibes
+• Следете пратката и възстановяването стъпка по стъпка
+• Съветник за размер и ден на пристигане за вашия пощенски код
+</bg>
+<my-MM>
+ReeVibes အက်ပ်အသစ်မှ ကြိုဆိုပါသည်။
+• ရှာဖွေမှု၊ စစ်ထုတ်မှုနှင့် စုစည်းမှုများဖြင့် ပိုမြန်သော ဈေးဝယ်ခြင်း
+• အွန်လိုင်း သို့မဟုတ် ReeVibes ပိုက်ဆံအိတ်မှ ငွေချေပါ
+• ပါဆယ်နှင့် ပြန်အမ်းငွေကို တစ်ဆင့်ချင်း ကြည့်ပါ
+• ဆိုဒ်အကြံပေးနှင့် သင့်စာတိုက်သင်္ကေတသို့ ရောက်မည့်နေ့
+</my-MM>
+<ca>
+Et donem la benvinguda a la nova aplicació de ReeVibes.
+• Compres més ràpides amb cerca, filtres i col·leccions
+• Paga en línia o amb la teva cartera ReeVibes
+• Segueix el paquet i els reemborsaments pas a pas
+• Assessor de talles i dia d'arribada al teu codi postal
+</ca>
+<zh-HK>
+歡迎使用全新的 ReeVibes 應用程式。
+• 透過搜尋、篩選和系列更快購物
+• 網上付款或使用 ReeVibes 錢包
+• 逐步追蹤包裹和退款
+• 尺碼顧問，以及送達你郵政編號地區的日期
+</zh-HK>
+<zh-CN>
+欢迎使用全新的 ReeVibes 应用。
+• 通过搜索、筛选和系列更快购物
+• 在线付款或使用 ReeVibes 钱包
+• 逐步跟踪包裹和退款
+• 尺码顾问，以及送达你邮编地区的日期
+</zh-CN>
+<zh-TW>
+歡迎使用全新的 ReeVibes 應用程式。
+• 透過搜尋、篩選和系列更快購物
+• 線上付款或使用 ReeVibes 錢包
+• 逐步追蹤包裹和退款
+• 尺寸顧問，以及送達你郵遞區號的日期
+</zh-TW>
+<hr>
+Dobro došli u novu aplikaciju ReeVibes.
+• Brža kupnja uz pretraživanje, filtre i kolekcije
+• Plati online ili iz novčanika ReeVibes
+• Prati paket i povrat novca korak po korak
+• Savjetnik za veličinu i dan dolaska na tvoj poštanski broj
+</hr>
+<cs-CZ>
+Vítejte v nové aplikaci ReeVibes.
+• Rychlejší nakupování s vyhledáváním, filtry a kolekcemi
+• Plaťte online nebo z peněženky ReeVibes
+• Sledujte balík i vrácení peněz krok za krokem
+• Rádce velikostí a den doručení na vaše PSČ
+</cs-CZ>
+<da-DK>
+Velkommen til den nye ReeVibes-app.
+• Hurtigere shopping med søgning, filtre og kollektioner
+• Betal online eller fra din ReeVibes-pung
+• Følg pakke og refusion trin for trin
+• Størrelsesguide og leveringsdag for dit postnummer
+</da-DK>
+<nl-NL>
+Welkom in de nieuwe ReeVibes-app.
+• Sneller winkelen met zoeken, filters en collecties
+• Betaal online of met je ReeVibes-portemonnee
+• Volg je pakket en terugbetaling stap voor stap
+• Maatadviseur en leverdag voor jouw postcode
+</nl-NL>
+<en-AU>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-AU>
+<en-CA>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-CA>
+<en-GB>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-GB>
+<en-US>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-US>
+<en-SG>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-SG>
+<en-ZA>
+Welcome to the new ReeVibes app.
+• Faster shopping with search, filters and collections
+• Pay online or from your ReeVibes wallet
+• Follow your parcel and your refunds step by step
+• Size advisor and arrival day for your pincode
+</en-ZA>
+<et>
+Tere tulemast uude ReeVibes rakendusse.
+• Kiirem ostlemine otsingu, filtrite ja kollektsioonidega
+• Maksa veebis või oma ReeVibesi rahakotist
+• Jälgi pakki ja tagasimakset samm-sammult
+• Suurusenõustaja ja saabumispäev sinu sihtnumbrile
+</et>
+<fil>
+Maligayang pagdating sa bagong ReeVibes app.
+• Mas mabilis na pamimili gamit ang paghahanap, mga filter at koleksyon
+• Magbayad online o mula sa iyong ReeVibes wallet
+• Sundan ang iyong parsela at mga refund nang paisa-isang hakbang
+• Size advisor at araw ng pagdating sa iyong postal code
+</fil>
+<fi-FI>
+Tervetuloa uuteen ReeVibes-sovellukseen.
+• Nopeampaa ostamista haulla, suodattimilla ja mallistoilla
+• Maksa verkossa tai ReeVibes-lompakosta
+• Seuraa pakettia ja hyvitystä vaihe vaiheelta
+• Koko-opas ja saapumispäivä postinumeroosi
+</fi-FI>
+<fr-CA>
+Bienvenue dans la nouvelle application ReeVibes.
+• Magasinage plus rapide avec recherche, filtres et collections
+• Payez en ligne ou avec votre portefeuille ReeVibes
+• Suivez votre colis et vos remboursements étape par étape
+• Conseiller de taille et jour d'arrivée pour votre code postal
+</fr-CA>
+<fr-FR>
+Bienvenue dans la nouvelle appli ReeVibes.
+• Achats plus rapides avec recherche, filtres et collections
+• Payez en ligne ou avec votre portefeuille ReeVibes
+• Suivez votre colis et vos remboursements étape par étape
+• Conseiller de taille et jour d'arrivée pour votre code postal
+</fr-FR>
+<gl-ES>
+Dámosche a benvida á nova aplicación de ReeVibes.
+• Compras máis rápidas con busca, filtros e coleccións
+• Paga en liña ou coa túa carteira ReeVibes
+• Segue o paquete e os reembolsos paso a paso
+• Asesor de tallas e día de chegada ao teu código postal
+</gl-ES>
+<ka-GE>
+კეთილი იყოს თქვენი მობრძანება ახალ ReeVibes აპში.
+• უფრო სწრაფი შოპინგი ძებნით, ფილტრებითა და კოლექციებით
+• გადაიხადეთ ონლაინ ან თქვენი ReeVibes საფულიდან
+• ადევნეთ თვალი ამანათსა და თანხის დაბრუნებას ნაბიჯ-ნაბიჯ
+• ზომის მრჩეველი და მოსვლის დღე თქვენს საფოსტო ინდექსზე
+</ka-GE>
+<de-DE>
+Willkommen in der neuen ReeVibes-App.
+• Schneller einkaufen mit Suche, Filtern und Kollektionen
+• Online oder mit deiner ReeVibes-Geldbörse bezahlen
+• Paket und Erstattung Schritt für Schritt verfolgen
+• Größenberater und Liefertag für deine Postleitzahl
+</de-DE>
+<el-GR>
+Καλώς ήρθατε στη νέα εφαρμογή ReeVibes.
+• Πιο γρήγορες αγορές με αναζήτηση, φίλτρα και συλλογές
+• Πληρώστε online ή από το πορτοφόλι σας ReeVibes
+• Παρακολουθήστε το δέμα και τις επιστροφές βήμα βήμα
+• Σύμβουλος μεγέθους και ημέρα άφιξης στον ταχυδρομικό σας κώδικα
+</el-GR>
+<gu>
+નવી ReeVibes ઍપમાં તમારું સ્વાગત છે.
+• શોધ, ફિલ્ટર અને કલેક્શન સાથે ઝડપી ખરીદી
+• ઑનલાઇન અથવા તમારા ReeVibes વૉલેટમાંથી ચૂકવો
+• તમારું પાર્સલ અને રિફંડ પગલે પગલે જુઓ
+• સાઇઝ ઍડ્વાઇઝર અને તમારા પિનકોડ પર પહોંચવાનો દિવસ
+</gu>
+<iw-IL>
+ברוכים הבאים לאפליקציה החדשה של ReeVibes.
+• קניות מהירות יותר עם חיפוש, סינון וקולקציות
+• שלמו אונליין או מהארנק שלכם ב-ReeVibes
+• עקבו אחרי החבילה וההחזר צעד אחר צעד
+• יועץ מידות ויום ההגעה למיקוד שלכם
+</iw-IL>
+<hi-IN>
+नए ReeVibes ऐप में आपका स्वागत है।
+• खोज, फ़िल्टर और कलेक्शन के साथ तेज़ खरीदारी
+• ऑनलाइन या अपने ReeVibes वॉलेट से भुगतान करें
+• अपना पार्सल और रिफ़ंड कदम-दर-कदम देखें
+• साइज़ एडवाइज़र और आपके पिनकोड पर पहुँचने का दिन
+</hi-IN>
+<hu-HU>
+Üdvözlünk az új ReeVibes alkalmazásban.
+• Gyorsabb vásárlás kereséssel, szűrőkkel és kollekciókkal
+• Fizess online vagy a ReeVibes-tárcádból
+• Kövesd a csomagod és a visszatérítést lépésről lépésre
+• Mérettanácsadó és az érkezés napja az irányítószámodra
+</hu-HU>
+<is-IS>
+Velkomin í nýja ReeVibes-appið.
+• Hraðari innkaup með leit, síum og línum
+• Borgaðu á netinu eða úr ReeVibes-veskinu
+• Fylgstu með pakka og endurgreiðslu skref fyrir skref
+• Stærðarráðgjafi og afhendingardagur fyrir póstnúmerið þitt
+</is-IS>
+<id>
+Selamat datang di aplikasi ReeVibes yang baru.
+• Belanja lebih cepat dengan pencarian, filter, dan koleksi
+• Bayar online atau dari dompet ReeVibes Anda
+• Pantau paket dan pengembalian dana langkah demi langkah
+• Penasihat ukuran dan hari tiba di kode pos Anda
+</id>
+<it-IT>
+Ti diamo il benvenuto nella nuova app ReeVibes.
+• Acquisti più veloci con ricerca, filtri e collezioni
+• Paga online o con il tuo portafoglio ReeVibes
+• Segui il pacco e i rimborsi passo dopo passo
+• Consulente taglie e giorno di arrivo per il tuo codice postale
+</it-IT>
+<ja-JP>
+新しい ReeVibes アプリへようこそ。
+• 検索、絞り込み、コレクションでお買い物がもっと速く
+• オンラインまたは ReeVibes ウォレットでお支払い
+• 荷物と返金の状況を段階ごとに確認
+• サイズアドバイザーと、郵便番号ごとの到着日
+</ja-JP>
+<kn-IN>
+ಹೊಸ ReeVibes ಆ್ಯಪ್‌ಗೆ ಸ್ವಾಗತ.
+• ಹುಡುಕಾಟ, ಫಿಲ್ಟರ್ ಮತ್ತು ಕಲೆಕ್ಷನ್‌ಗಳೊಂದಿಗೆ ವೇಗದ ಶಾಪಿಂಗ್
+• ಆನ್‌ಲೈನ್ ಅಥವಾ ನಿಮ್ಮ ReeVibes ವಾಲೆಟ್‌ನಿಂದ ಪಾವತಿಸಿ
+• ನಿಮ್ಮ ಪಾರ್ಸೆಲ್ ಮತ್ತು ಮರುಪಾವತಿಯನ್ನು ಹಂತ ಹಂತವಾಗಿ ನೋಡಿ
+• ಸೈಜ್ ಅಡ್ವೈಸರ್ ಮತ್ತು ನಿಮ್ಮ ಪಿನ್‌ಕೋಡ್‌ಗೆ ತಲುಪುವ ದಿನ
+</kn-IN>
+<kk>
+Жаңа ReeVibes қолданбасына қош келдіңіз.
+• Іздеу, сүзгілер және топтамалармен жылдам сауда
+• Онлайн немесе ReeVibes әмиянынан төлеңіз
+• Сәлемдеме мен ақшаның қайтарылуын қадам сайын қадағалаңыз
+• Өлшем кеңесшісі және пошта индексіңізге жететін күн
+</kk>
+<km-KH>
+សូមស្វាគមន៍មកកាន់កម្មវិធី ReeVibes ថ្មី។
+• ទិញទំនិញលឿនជាងមុនដោយការស្វែងរក តម្រង និងបណ្ដុំ
+• បង់តាមអ៊ីនធឺណិត ឬពីកាបូបលុយ ReeVibes
+• តាមដានកញ្ចប់ និងប្រាក់សងត្រឡប់មួយជំហានម្ដងៗ
+• អ្នកណែនាំទំហំ និងថ្ងៃមកដល់តាមលេខកូដប្រៃសណីយ៍របស់អ្នក
+</km-KH>
+<ko-KR>
+새로운 ReeVibes 앱에 오신 것을 환영합니다.
+• 검색, 필터, 컬렉션으로 더 빠른 쇼핑
+• 온라인 또는 ReeVibes 지갑으로 결제
+• 택배와 환불을 단계별로 확인
+• 사이즈 도우미와 내 우편번호 도착일
+</ko-KR>
+<ky-KG>
+Жаңы ReeVibes колдонмосуна кош келиңиз.
+• Издөө, чыпкалар жана топтомдор менен тез соода
+• Онлайн же ReeVibes капчыгыңыздан төлөңүз
+• Посылканы жана акча кайтарууну кадам сайын көзөмөлдөңүз
+• Өлчөм кеңешчиси жана почта индексиңизге жетер күн
+</ky-KG>
+<lo-LA>
+ຍິນດີຕ້ອນຮັບສູ່ແອັບ ReeVibes ໃໝ່.
+• ຊື້ເຄື່ອງໄວຂຶ້ນດ້ວຍການຄົ້ນຫາ, ຕົວກັ່ນຕອງ ແລະ ຄໍເລັກຊັນ
+• ຈ່າຍອອນລາຍ ຫຼື ຈາກກະເປົາເງິນ ReeVibes
+• ຕິດຕາມພັດສະດຸ ແລະ ເງິນຄືນເທື່ອລະຂັ້ນ
+• ຕົວຊ່ວຍເລືອກຂະໜາດ ແລະ ມື້ທີ່ຈະຮອດລະຫັດໄປສະນີຂອງທ່ານ
+</lo-LA>
+<lv>
+Laipni lūdzam jaunajā ReeVibes lietotnē.
+• Ātrāka iepirkšanās ar meklēšanu, filtriem un kolekcijām
+• Maksā tiešsaistē vai no sava ReeVibes maka
+• Seko sūtījumam un naudas atmaksai soli pa solim
+• Izmēra padomdevējs un piegādes diena tavam pasta indeksam
+</lv>
+<lt>
+Sveiki atvykę į naująją ReeVibes programėlę.
+• Greitesnis apsipirkimas su paieška, filtrais ir kolekcijomis
+• Mokėkite internetu arba iš ReeVibes piniginės
+• Sekite siuntą ir pinigų grąžinimą žingsnis po žingsnio
+• Dydžio patarėjas ir pristatymo diena pagal jūsų pašto kodą
+</lt>
+<mk-MK>
+Добре дојдовте во новата апликација ReeVibes.
+• Побрзо купување со пребарување, филтри и колекции
+• Платете онлајн или од паричникот ReeVibes
+• Следете го пакетот и враќањето на парите чекор по чекор
+• Советник за големина и ден на пристигнување на вашиот поштенски број
+</mk-MK>
+<ms-MY>
+Selamat datang ke aplikasi ReeVibes yang baharu.
+• Beli-belah lebih pantas dengan carian, penapis dan koleksi
+• Bayar dalam talian atau daripada dompet ReeVibes anda
+• Jejak bungkusan dan bayaran balik langkah demi langkah
+• Penasihat saiz dan hari ketibaan untuk poskod anda
+</ms-MY>
+<ms>
+Selamat datang ke aplikasi ReeVibes yang baharu.
+• Beli-belah lebih pantas dengan carian, penapis dan koleksi
+• Bayar dalam talian atau daripada dompet ReeVibes anda
+• Jejak bungkusan dan bayaran balik langkah demi langkah
+• Penasihat saiz dan hari ketibaan untuk poskod anda
+</ms>
+<ml-IN>
+പുതിയ ReeVibes ആപ്പിലേക്ക് സ്വാഗതം.
+• തിരയൽ, ഫിൽട്ടർ, കളക്ഷൻ എന്നിവയോടെ വേഗത്തിൽ ഷോപ്പിംഗ്
+• ഓൺലൈനായോ ReeVibes വാലറ്റിൽ നിന്നോ പണമടയ്ക്കൂ
+• പാഴ്സലും റീഫണ്ടും ഘട്ടം ഘട്ടമായി കാണൂ
+• സൈസ് അഡ്വൈസറും നിങ്ങളുടെ പിൻകോഡിൽ എത്തുന്ന ദിവസവും
+</ml-IN>
+<mr-IN>
+नवीन ReeVibes ॲपमध्ये तुमचे स्वागत आहे.
+• शोध, फिल्टर आणि कलेक्शनसह जलद खरेदी
+• ऑनलाइन किंवा तुमच्या ReeVibes वॉलेटमधून पैसे भरा
+• तुमचे पार्सल आणि रिफंड टप्प्याटप्प्याने पाहा
+• साइज ॲडव्हायझर आणि तुमच्या पिनकोडवर पोहोचण्याचा दिवस
+</mr-IN>
+<mn-MN>
+Шинэ ReeVibes апп-д тавтай морил.
+• Хайлт, шүүлтүүр, цуглуулгатай илүү хурдан худалдан авалт
+• Онлайнаар эсвэл ReeVibes түрийвчнээсээ төлөөрэй
+• Илгээмж, буцаан олголтоо алхам алхмаар хянаарай
+• Хэмжээний зөвлөх ба таны шуудангийн кодод хүрэх өдөр
+</mn-MN>
+<ne-NP>
+नयाँ ReeVibes एपमा स्वागत छ।
+• खोज, फिल्टर र कलेक्सनसहित छिटो किनमेल
+• अनलाइन वा आफ्नो ReeVibes वालेटबाट भुक्तानी
+• आफ्नो पार्सल र फिर्ता रकम चरणचरणमा हेर्नुहोस्
+• साइज एड्भाइजर र तपाईंको पिनकोडमा पुग्ने दिन
+</ne-NP>
+<no-NO>
+Velkommen til den nye ReeVibes-appen.
+• Raskere shopping med søk, filtre og kolleksjoner
+• Betal på nett eller fra ReeVibes-lommeboken
+• Følg pakke og refusjon trinn for trinn
+• Størrelsesguide og leveringsdag for postnummeret ditt
+</no-NO>
+<fa>
+به برنامه جدید ReeVibes خوش آمدید.
+• خرید سریع‌تر با جست‌وجو، فیلتر و مجموعه‌ها
+• پرداخت آنلاین یا از کیف پول ReeVibes
+• بسته و بازپرداخت خود را مرحله‌به‌مرحله دنبال کنید
+• راهنمای سایز و روز رسیدن به کد پستی شما
+</fa>
+<fa-AE>
+به برنامه جدید ReeVibes خوش آمدید.
+• خرید سریع‌تر با جست‌وجو، فیلتر و مجموعه‌ها
+• پرداخت آنلاین یا از کیف پول ReeVibes
+• بسته و بازپرداخت خود را مرحله‌به‌مرحله دنبال کنید
+• راهنمای سایز و روز رسیدن به کد پستی شما
+</fa-AE>
+<fa-AF>
+به برنامه جدید ReeVibes خوش آمدید.
+• خرید سریع‌تر با جست‌وجو، فیلتر و مجموعه‌ها
+• پرداخت آنلاین یا از کیف پول ReeVibes
+• بسته و بازپرداخت خود را مرحله‌به‌مرحله دنبال کنید
+• راهنمای سایز و روز رسیدن به کد پستی شما
+</fa-AF>
+<fa-IR>
+به برنامه جدید ReeVibes خوش آمدید.
+• خرید سریع‌تر با جست‌وجو، فیلتر و مجموعه‌ها
+• پرداخت آنلاین یا از کیف پول ReeVibes
+• بسته و بازپرداخت خود را مرحله‌به‌مرحله دنبال کنید
+• راهنمای سایز و روز رسیدن به کد پستی شما
+</fa-IR>
+<pl-PL>
+Witamy w nowej aplikacji ReeVibes.
+• Szybsze zakupy dzięki wyszukiwarce, filtrom i kolekcjom
+• Płać online lub z portfela ReeVibes
+• Śledź paczkę i zwroty pieniędzy krok po kroku
+• Doradca rozmiaru i dzień dostawy dla twojego kodu pocztowego
+</pl-PL>
+<pt-BR>
+Boas-vindas ao novo app da ReeVibes.
+• Compras mais rápidas com busca, filtros e coleções
+• Pague on-line ou com sua carteira ReeVibes
+• Acompanhe seu pacote e seus reembolsos passo a passo
+• Consultor de tamanho e dia de chegada no seu CEP
+</pt-BR>
+<pt-PT>
+Damos-lhe as boas-vindas à nova aplicação ReeVibes.
+• Compras mais rápidas com pesquisa, filtros e coleções
+• Pague online ou com a sua carteira ReeVibes
+• Siga a sua encomenda e os reembolsos passo a passo
+• Consultor de tamanhos e dia de chegada ao seu código postal
+</pt-PT>
+<pa>
+ਨਵੀਂ ReeVibes ਐਪ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਆਗਤ ਹੈ।
+• ਖੋਜ, ਫਿਲਟਰ ਅਤੇ ਕਲੈਕਸ਼ਨ ਨਾਲ ਤੇਜ਼ ਖਰੀਦਦਾਰੀ
+• ਔਨਲਾਈਨ ਜਾਂ ਆਪਣੇ ReeVibes ਵਾਲਿਟ ਤੋਂ ਭੁਗਤਾਨ ਕਰੋ
+• ਆਪਣਾ ਪਾਰਸਲ ਅਤੇ ਰਿਫੰਡ ਕਦਮ-ਦਰ-ਕਦਮ ਵੇਖੋ
+• ਸਾਈਜ਼ ਐਡਵਾਈਜ਼ਰ ਅਤੇ ਤੁਹਾਡੇ ਪਿੰਨਕੋਡ 'ਤੇ ਪਹੁੰਚਣ ਦਾ ਦਿਨ
+</pa>
+<ro>
+Bun venit în noua aplicație ReeVibes.
+• Cumpărături mai rapide cu căutare, filtre și colecții
+• Plătește online sau din portofelul ReeVibes
+• Urmărește coletul și rambursările pas cu pas
+• Consultant de mărimi și ziua sosirii la codul tău poștal
+</ro>
+<rm>
+Bainvegni en la nova app da ReeVibes.
+• Cumprar pli svelt cun tschertga, filters e collecziuns
+• Paja online u cun tia bursa ReeVibes
+• Persequitescha pachet e rembursaments pass per pass
+• Cussegliader da grondezzas e di d'arrivada per tes numer postal
+</rm>
+<ru-RU>
+Добро пожаловать в новое приложение ReeVibes.
+• Быстрые покупки: поиск, фильтры и коллекции
+• Оплата онлайн или из кошелька ReeVibes
+• Следите за посылкой и возвратом денег шаг за шагом
+• Помощник по размеру и день доставки по вашему индексу
+</ru-RU>
+<sr>
+Добро дошли у нову ReeVibes апликацију.
+• Бржа куповина уз претрагу, филтере и колекције
+• Платите онлајн или из ReeVibes новчаника
+• Пратите пакет и повраћај новца корак по корак
+• Саветник за величину и дан доласка на ваш поштански број
+</sr>
+<si-LK>
+නව ReeVibes යෙදුමට සාදරයෙන් පිළිගනිමු.
+• සෙවීම, පෙරහන් සහ එකතු සමඟ වේගවත් සාප්පු සවාරි
+• මාර්ගගතව හෝ ඔබේ ReeVibes පසුම්බියෙන් ගෙවන්න
+• ඔබේ පාර්සලය සහ මුදල් ආපසු ලැබීම පියවරෙන් පියවර බලන්න
+• ප්‍රමාණ උපදේශක සහ ඔබේ පින්කෝඩයට ලැබෙන දිනය
+</si-LK>
+<sk>
+Vitajte v novej aplikácii ReeVibes.
+• Rýchlejšie nakupovanie s vyhľadávaním, filtrami a kolekciami
+• Plaťte online alebo z peňaženky ReeVibes
+• Sledujte balík aj vrátenie peňazí krok za krokom
+• Poradca veľkostí a deň doručenia na vaše PSČ
+</sk>
+<sl>
+Dobrodošli v novi aplikaciji ReeVibes.
+• Hitrejše nakupovanje z iskanjem, filtri in kolekcijami
+• Plačajte na spletu ali iz denarnice ReeVibes
+• Spremljajte paket in vračila korak za korakom
+• Svetovalec za velikost in dan dostave na vašo poštno številko
+</sl>
+<es-419>
+Te damos la bienvenida a la nueva app de ReeVibes.
+• Compras más rápidas con búsqueda, filtros y colecciones
+• Paga en línea o con tu billetera ReeVibes
+• Sigue tu paquete y tus reembolsos paso a paso
+• Asesor de tallas y día de llegada a tu código postal
+</es-419>
+<es-ES>
+Te damos la bienvenida a la nueva aplicación de ReeVibes.
+• Compras más rápidas con búsqueda, filtros y colecciones
+• Paga en línea o con tu monedero ReeVibes
+• Sigue tu paquete y tus reembolsos paso a paso
+• Asesor de tallas y día de llegada a tu código postal
+</es-ES>
+<es-US>
+Te damos la bienvenida a la nueva app de ReeVibes.
+• Compras más rápidas con búsqueda, filtros y colecciones
+• Paga en línea o con tu billetera ReeVibes
+• Sigue tu paquete y tus reembolsos paso a paso
+• Asesor de tallas y día de llegada a tu código postal
+</es-US>
+<sw>
+Karibu kwenye programu mpya ya ReeVibes.
+• Ununuzi wa haraka zaidi kwa utafutaji, vichujio na mikusanyiko
+• Lipa mtandaoni au kutoka kwenye pochi yako ya ReeVibes
+• Fuatilia kifurushi na marejesho ya pesa hatua kwa hatua
+• Mshauri wa saizi na siku ya kufika kwa msimbo wako wa posta
+</sw>
+<sv-SE>
+Välkommen till den nya ReeVibes-appen.
+• Snabbare shopping med sök, filter och kollektioner
+• Betala online eller från din ReeVibes-plånbok
+• Följ paket och återbetalning steg för steg
+• Storleksrådgivare och leveransdag för ditt postnummer
+</sv-SE>
+<ta-IN>
+புதிய ReeVibes ஆப்பிற்கு வரவேற்கிறோம்.
+• தேடல், வடிகட்டி, கலெக்‌ஷன்களுடன் வேகமான ஷாப்பிங்
+• ஆன்லைனில் அல்லது ReeVibes வாலட்டிலிருந்து செலுத்துங்கள்
+• பார்சலையும் ரீஃபண்டையும் படிப்படியாகப் பின்தொடருங்கள்
+• அளவு ஆலோசகர், உங்கள் பின்கோடுக்கு வந்து சேரும் நாள்
+</ta-IN>
+<te-IN>
+కొత్త ReeVibes యాప్‌కు స్వాగతం.
+• సెర్చ్, ఫిల్టర్లు, కలెక్షన్లతో వేగంగా షాపింగ్
+• ఆన్‌లైన్‌లో లేదా మీ ReeVibes వాలెట్ నుంచి చెల్లించండి
+• మీ పార్సెల్, రీఫండ్‌ను దశలవారీగా చూడండి
+• సైజ్ అడ్వైజర్, మీ పిన్‌కోడ్‌కు చేరే రోజు
+</te-IN>
+<th>
+ยินดีต้อนรับสู่แอป ReeVibes ใหม่
+• ช้อปได้เร็วขึ้นด้วยการค้นหา ตัวกรอง และคอลเลกชัน
+• ชำระออนไลน์หรือจากกระเป๋าเงิน ReeVibes
+• ติดตามพัสดุและเงินคืนทีละขั้นตอน
+• ตัวช่วยเลือกไซซ์ และวันที่ของจะถึงรหัสไปรษณีย์ของคุณ
+</th>
+<tr-TR>
+Yeni ReeVibes uygulamasına hoş geldin.
+• Arama, filtre ve koleksiyonlarla daha hızlı alışveriş
+• Çevrim içi veya ReeVibes cüzdanınla öde
+• Paketini ve iadelerini adım adım takip et
+• Beden danışmanı ve posta koduna varış günü
+</tr-TR>
+<uk>
+Вітаємо в новому застосунку ReeVibes.
+• Швидкі покупки: пошук, фільтри й колекції
+• Оплата онлайн або з гаманця ReeVibes
+• Стежте за посилкою та поверненням коштів крок за кроком
+• Помічник із розміру й день доставки за вашим індексом
+</uk>
+<ur>
+نئی ReeVibes ایپ میں خوش آمدید۔
+• تلاش، فلٹرز اور کلیکشن کے ساتھ تیز خریداری
+• آن لائن یا اپنے ReeVibes والٹ سے ادائیگی کریں
+• اپنا پارسل اور ریفنڈ مرحلہ وار دیکھیں
+• سائز ایڈوائزر اور آپ کے پن کوڈ پر پہنچنے کا دن
+</ur>
+<vi>
+Chào mừng đến với ứng dụng ReeVibes mới.
+• Mua sắm nhanh hơn với tìm kiếm, bộ lọc và bộ sưu tập
+• Thanh toán trực tuyến hoặc từ ví ReeVibes
+• Theo dõi gói hàng và tiền hoàn từng bước
+• Trợ lý chọn cỡ và ngày hàng đến mã bưu chính của bạn
+</vi>
+<zu>
+Siyakwamukela ku-app entsha ye-ReeVibes.
+• Ukuthenga okusheshayo ngokusesha, izihlungi namaqoqo
+• Khokha ku-inthanethi noma ngewalethi yakho ye-ReeVibes
+• Landela iphasela nemali ebuyiswayo isinyathelo ngesinyathelo
+• Umeluleki wosayizi nosuku lokufika kwikhodi yakho yeposi
+</zu>

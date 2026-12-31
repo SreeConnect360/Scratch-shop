@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReeVibes store texts</title>
+<style>
+:root{--ground:#faf9f7;--card:#fff;--ink:#17150f;--soft:#5d574b;--line:#e2dccf;--gold:#7d6432;--done:#047857}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI","Nirmala UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px}
+p.lead{margin:0 0 22px;color:var(--soft);max-width:62ch}
+.bar{position:sticky;top:0;background:var(--ground);padding:12px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:end;border-bottom:1px solid var(--line);z-index:1}
+label{font-size:14px;font-weight:600;display:grid;gap:4px;flex:1 1 300px}
+select,button{font:inherit;min-height:46px;border-radius:8px;border:1px solid #b9b09d;background:var(--card);color:var(--ink);padding:0 14px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.copy{background:var(--ink);color:#fff;border-color:var(--ink)}
+.copy.done{background:var(--done);border-color:var(--done)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:18px}
+header{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
+h2{font-size:17px;margin:0}
+h2 small{font-weight:400;color:var(--soft);margin-left:8px;font-variant-numeric:tabular-nums}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#progress{color:var(--soft);font-size:14px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Store texts, one language at a time</h1>
+<p class="lead">Choose a language, press Copy, and paste into the same field in Play Console. Your ticks stay on this computer.</p>
+<div class="bar">
+<label>Language<select id="language"></select></label>
+<button id="back" type="button">Previous</button><button id="next" type="button">Done, next language</button>
+</div>
+<p id="progress" role="status"></p>
+<div id="fields"></div>
+</main>
+<script>
+const TEXTS = /*TEXTS*/[];
+const FIELDS = [["name", "App name", 30], ["short", "Short description", 80], ["full", "Full description", 4000], ["notes", "Release notes", 500]];
+const RIGHT_TO_LEFT = /^(ar|fa|iw|ur)/;
+const language = document.querySelector("#language"), fields = document.querySelector("#fields"), progress = document.querySelector("#progress");
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem("store-texts-done") ?? "[]")); } catch { /* The page also works without memory. */ }
+const remember = () => { try { localStorage.setItem("store-texts-done", JSON.stringify([...done])); } catch { /* as above */ } };
+
+async function copy(text, button) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const box = Object.assign(document.createElement("textarea"), { value: text });
+    document.body.append(box); box.select(); document.execCommand("copy"); box.remove();
+  }
+  button.textContent = "Copied"; button.classList.add("done");
+}
+function show() {
+  const item = TEXTS[language.selectedIndex];
+  fields.replaceChildren(...FIELDS.map(([key, label, limit]) => {
+    const section = document.createElement("section"), header = document.createElement("header"), title = document.createElement("h2"), count = document.createElement("small"), button = document.createElement("button"), text = document.createElement("pre");
+    count.textContent = `${[...item[key]].length} of ${limit}`;
+    title.append(label, count);
+    Object.assign(button, { type: "button", className: "copy", textContent: "Copy" });
+    button.setAttribute("aria-label", `Copy the ${label.toLowerCase()}`);
+    button.addEventListener("click", () => copy(item[key], button));
+    text.textContent = item[key]; text.dir = RIGHT_TO_LEFT.test(item.code) ? "rtl" : "ltr"; text.lang = item.code;
+    header.append(title, button); section.append(header, text);
+    return section;
+  }));
+  progress.textContent = `${done.size} of ${TEXTS.length} languages done`;
+}
+function list() {
+  const at = Math.max(0, language.selectedIndex);
+  language.replaceChildren(...TEXTS.map((item) => new Option(`${done.has(item.code) ? "✓ " : ""}${item.language} (${item.code})`, item.code)));
+  language.selectedIndex = at;
+}
+language.addEventListener("change", show);
+document.querySelector("#back").addEventListener("click", () => { language.selectedIndex = Math.max(0, language.selectedIndex - 1); show(); });
+document.querySelector("#next").addEventListener("click", () => { done.add(TEXTS[language.selectedIndex].code); remember(); list(); language.selectedIndex = Math.min(TEXTS.length - 1, language.selectedIndex + 1); show(); scrollTo(0, 0); });
+list(); language.selectedIndex = Math.max(0, TEXTS.findIndex((item) => !done.has(item.code))); show();
+</script>
+</body>
+</html>
