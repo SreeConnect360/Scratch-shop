@@ -51,7 +51,8 @@ public class ShareImages {
     private static final long MOST_PIXELS = 60_000_000;
     private static final int NEEDED_SIDE = 1400;
     private static final int MOST_REDIRECTS = 3;
-    private static final int KEPT = 40;
+    /** About 100 KB each. */
+    static final int KEPT = 120;
     private static final int BAND = 190;
     private static final int LINE = 6;
     private static final Color PAPER = new Color(0xFBF6EC);
@@ -71,9 +72,17 @@ public class ShareImages {
         logo = ImageIO.read(new ByteArrayInputStream(InvoiceDocuments.file("logo.png")));
     }
 
+    boolean isReady(String photo, Shape shape) {
+        return made.containsKey(keyOf(photo, shape));
+    }
+
+    private static String keyOf(String photo, Shape shape) {
+        return shape + " " + photo;
+    }
+
     /** Empty when the photo cannot be used; the caller then sends the photo's own address. */
     public Optional<byte[]> of(String photo, Shape shape) {
-        String key = shape + " " + photo;
+        String key = keyOf(photo, shape);
         byte[] known = made.get(key);
         if (known != null) {
             return Optional.of(known);
@@ -94,8 +103,7 @@ public class ShareImages {
     byte[] draw(BufferedImage photo, Shape shape) throws IOException {
         BufferedImage picture = new BufferedImage(shape.width, shape.height, BufferedImage.TYPE_INT_RGB);
         Graphics2D canvas = picture.createGraphics();
-        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        canvas.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         canvas.setPaint(new GradientPaint(0, 0, PAPER, shape.width, shape.height, PAPER_END));
         canvas.fillRect(0, 0, shape.width, shape.height);
         if (shape == Shape.WIDE) {
