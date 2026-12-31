@@ -8,7 +8,8 @@ interface DeliveryEstimate {
 }
 
 export type DeliveryAnswer = { isAvailable: true; text: string } | { isAvailable: false; text: string };
-const SAVED_PINCODE = "reevibes-pincode";
+/** Only what the shopper chose or typed; without it the first saved address counts. */
+const CHOSEN_PINCODE = "reevibes-delivery-pincode";
 
 export const isPincode = (text: string): boolean => /^[1-9]\d{5}$/.test(text);
 
@@ -20,17 +21,19 @@ export async function checkDelivery(pincode: string): Promise<DeliveryAnswer> {
     : { isAvailable: false, text: `We can't deliver to ${pincode} yet.` };
 }
 
-export function readSavedPincode(): string {
+export function readChosenPincode(): string {
   try {
-    return localStorage.getItem(SAVED_PINCODE) ?? "";
+    return localStorage.getItem(CHOSEN_PINCODE) ?? "";
   } catch {
     return "";
   }
 }
 
-export function savePincode(pincode: string): void {
+/** An empty pincode forgets the choice. */
+export function saveChosenPincode(pincode: string): void {
   try {
-    localStorage.setItem(SAVED_PINCODE, pincode);
+    if (pincode) localStorage.setItem(CHOSEN_PINCODE, pincode);
+    else localStorage.removeItem(CHOSEN_PINCODE);
   } catch (error) {
     console.warn("The pincode was not remembered:", error);
   }

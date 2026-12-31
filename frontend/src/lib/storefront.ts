@@ -1,3 +1,4 @@
+import { fetchStoreContact, type StoreContact } from "./contact";
 import type { Product } from "./data";
 import { fetchBucketsFromSupabase, type Bucket } from "./supabase-buckets";
 import { fetchAdminCatalogFromSupabase } from "./supabase-catalog";
@@ -8,6 +9,7 @@ export interface Storefront {
   products: Product[];
   buckets: Bucket[];
   homepageLayout: Record<string, any> | null;
+  contact: StoreContact | null;
 }
 
 const KEEP_MS = 30_000;
@@ -16,13 +18,14 @@ const PATIENCE_MS = 2_000;
 let kept: { at: number; storefront: Storefront } | null = null;
 
 async function fetchStorefront(): Promise<Storefront | null> {
-  const [products, buckets, layouts] = await Promise.all([
+  const [products, buckets, layouts, contact] = await Promise.all([
     fetchAdminCatalogFromSupabase(),
     fetchBucketsFromSupabase(),
     fetchAllHomepageLayoutsFromSupabase(),
+    fetchStoreContact(),
   ]);
   if (!products) return null;
-  const storefront = { products, buckets: buckets ?? [], homepageLayout: layouts.published };
+  const storefront = { products, buckets: buckets ?? [], homepageLayout: layouts.published, contact };
   kept = { at: Date.now(), storefront };
   return storefront;
 }

@@ -12,6 +12,8 @@ import { SmartImage } from "@/components/shop/SmartImage";
 import { CARD_SIZES, CARD_WIDTHS } from "@/lib/image-size";
 import { cn, isDesktopPointer, prefersReducedMotion } from "@/lib/utils";
 import { getProductSlug } from "@/lib/slug";
+import { confirmWishlistRemoval } from "@/lib/confirm";
+import { describePhoto } from "@/lib/seo";
 import { QuickAddContext } from "@/lib/quick-add-context";
 
 export interface ProductCardProps {
@@ -146,13 +148,14 @@ export const ProductCard = memo(function ProductCard({
     }
   }, []);
 
-  const handleWishlistClick = (e: React.MouseEvent) => {
+  const handleWishlistClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!userId) {
       toast.error("Please login to manage your wishlist.");
       return;
     }
+    if (isFavorite && !(await confirmWishlistRemoval(p.name))) return;
     toggleShopWishlist(userId, p.id);
   };
 
@@ -193,7 +196,7 @@ export const ProductCard = memo(function ProductCard({
           <Link to="/product/$productId" params={{ productId: getProductSlug(p) }} className="block w-full h-full">
             <SmartImage
               src={gallery[activeImgIdx]}
-              alt={p.name}
+              alt={describePhoto(p)}
               widths={CARD_WIDTHS}
               sizes={CARD_SIZES}
               className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
@@ -338,9 +341,7 @@ export const ProductCard = memo(function ProductCard({
                 </span>
               )}
               {percentOff > 0 && (
-                <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-400 tracking-wider uppercase">
-                  {percentOff}% OFF
-                </span>
+                <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"><span aria-hidden="true">↓</span>{percentOff}%<span className="sr-only"> off</span></span>
               )}
             </div>
 
@@ -405,7 +406,7 @@ export const ProductCard = memo(function ProductCard({
         <Link to="/product/$productId" params={{ productId: getProductSlug(p) }} className="block w-full h-full">
           <SmartImage
             src={gallery[activeImgIdx]}
-            alt={p.name}
+            alt={describePhoto(p)}
             widths={CARD_WIDTHS}
             sizes={CARD_SIZES}
             className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
@@ -413,15 +414,16 @@ export const ProductCard = memo(function ProductCard({
         </Link>
         <div className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100 md:block" />
 
-        {percentOff > 0 && (
-          <span className="glass-strong glass absolute left-1.5 top-1.5 z-10 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase text-ink md:left-3 md:top-3 md:px-3 md:py-1 md:text-[10px] md:font-normal md:tracking-[0.18em]">
-            {percentOff}% OFF
+        {stockWarningText && (
+          <span className="absolute left-1.5 top-1.5 z-10 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-black md:left-3 md:top-3 md:px-2.5 md:py-1 md:text-[11px]">
+            {stockWarningText}
           </span>
         )}
 
-        {stockWarningText && (
-          <span className="glass absolute bottom-1.5 left-1.5 rounded-full bg-amber-500/20 border border-amber-500/35 px-1.5 py-0.5 text-[9px] uppercase md:bottom-3 md:left-3 md:px-2.5 md:py-1 md:tracking-[0.1em] font-bold text-amber-300 z-10">
-            {stockWarningText}
+        {rating && (
+          <span className="pointer-events-none absolute bottom-1.5 left-1.5 z-10 flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white transition-opacity duration-300 md:bottom-3 md:left-3 md:px-2.5 md:py-1 md:text-xs md:group-focus-within:opacity-0 md:group-hover:opacity-0">
+            <Star size={11} className="fill-gold text-gold" aria-hidden="true" />
+            <span className="sr-only">Rated</span> {rating.score.toFixed(1)}
           </span>
         )}
 
@@ -508,8 +510,8 @@ export const ProductCard = memo(function ProductCard({
       </div>
 
       {/* details */}
-      <div className="relative z-[2] flex flex-1 flex-col gap-1 p-2 md:gap-3 md:p-4 bg-white dark:bg-black/25">
-        <div className="flex flex-1 flex-col justify-between gap-1 lg:flex-row lg:items-start lg:gap-2.5">
+      <div className="relative z-[2] flex flex-1 flex-col gap-1 p-2 md:gap-2 md:p-4 bg-white dark:bg-black/25">
+        <div className="flex flex-col gap-1">
           <div className="min-w-0">
             {(p.house || p.brand) && (
               <button
@@ -536,23 +538,12 @@ export const ProductCard = memo(function ProductCard({
                 <HoverMarqueeTitle title={p.name} />
               </h3>
             </Link>
-            {rating && (
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted sm:text-xs">
-                <Star size={11} className="fill-gold text-gold" aria-hidden="true" />
-                {rating.score.toFixed(1)}
-              </p>
-            )}
           </div>
-          <div className="flex shrink-0 flex-wrap items-baseline gap-x-1.5 lg:block lg:text-right">
-            <span className="block text-[13px] text-gold font-bold md:text-[15px]">
-              {price}
-            </span>
-            {originalPrice && (
-              <span className="block text-[10px] text-ink-muted line-through md:text-xs">
-                {originalPrice}
-              </span>
-            )}
-          </div>
+          <p className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+            <span className="text-[13px] font-bold text-gold md:text-[15px]">{price}</span>
+            {originalPrice && <s className="text-[11px] text-ink-muted md:text-xs">{originalPrice}</s>}
+            {percentOff > 0 && <span className="text-[11px] font-semibold text-emerald-600 md:text-xs dark:text-emerald-400"><span aria-hidden="true">↓</span>{percentOff}%<span className="sr-only"> off</span></span>}
+          </p>
         </div>
 
         {/* Sizes Row */}

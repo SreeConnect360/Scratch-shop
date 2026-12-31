@@ -40,6 +40,12 @@ export function getOrderTimeline(status: string | undefined): CustomerTimeline {
   return { steps: ORDER_STEPS, current: ORDER_PROGRESS[key] ?? 0, notice: ORDER_NOTICES[key] };
 }
 
+const REFUND_STEPS = ["Order cancelled", "Refund started", "Refunded"] as const;
+
+export function getRefundTimeline(status: string): CustomerTimeline {
+  return { steps: REFUND_STEPS, current: status === "Completed" ? REFUND_STEPS.length - 1 : 1 };
+}
+
 export function getReturnTimeline(status: string | undefined): CustomerTimeline {
   return { steps: RETURN_STEPS, current: RETURN_PROGRESS[(status ?? "").trim().toLowerCase()] ?? 0 };
 }

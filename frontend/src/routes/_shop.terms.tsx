@@ -28,7 +28,7 @@ function TermsPage() {
       </LegalSection>
       <LegalSection title="Orders and payment">
         <ul>
-          <li>You can pay online through Razorpay (UPI, cards and netbanking), from your ReeVibes wallet, or with both. We do not offer cash on delivery.</li>
+          <li>You can pay online through Razorpay (UPI, cards and netbanking) or from your ReeVibes wallet, in one way for each order. Some pieces can also be paid for in cash on delivery. Checkout shows it when it is offered.</li>
           <li>Razorpay handles your card and bank details. We never see or store them.</li>
           <li>We may cancel an order if a piece is sold out, a price was clearly wrong or we suspect fraud. You get a full refund if we do.</li>
         </ul>

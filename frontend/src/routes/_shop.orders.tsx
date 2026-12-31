@@ -7,7 +7,7 @@ import { OrderDetails } from "@/components/account/OrderDetails";
 import { ReturnCard } from "@/components/account/ReturnCard";
 import { ReviewDialog } from "@/components/account/ReviewDialog";
 import { PRIMARY, SECONDARY } from "@/components/account/styles";
-import { Package } from "@/components/icons";
+import { ArrowLeft, Package, RotateCcw } from "@/components/icons";
 import { SignInGate } from "@/components/shop/SignInGate";
 import { useMyOrders } from "@/hooks/use-my-orders";
 import type { MyPurchase } from "@/lib/my-orders";
@@ -68,7 +68,15 @@ function OrdersPage() {
   };
 
   return (
-    <AccountShell active={showsReturns ? "returns" : "orders"} title={openId ? "Your order" : showsReturns ? "Your returns" : "Your orders"}>
+    <AccountShell
+      active="orders"
+      title={openId ? "Your order" : showsReturns ? "Your returns" : "Your orders"}
+      aside={openId ? undefined : (
+        <Link to="/orders" search={{ tab: showsReturns ? "history" : "returns" }} className={SECONDARY}>
+          {showsReturns ? <ArrowLeft className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />} {showsReturns ? "Orders" : "Returns"}
+        </Link>
+      )}
+    >
       {page()}
       {reviewing && <ReviewDialog purchase={reviewing.purchase} startWith={reviewing.stars} onClose={() => setReviewing(null)} onSaved={() => void reload()} />}
     </AccountShell>

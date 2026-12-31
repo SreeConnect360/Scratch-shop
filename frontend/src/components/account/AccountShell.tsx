@@ -1,32 +1,33 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { ListOrdered, MapPin, RotateCcw, User, Wallet } from "@/components/icons";
+import { ListOrdered, MapPin, User, Wallet } from "@/components/icons";
 import { SlidingMarker } from "@/components/motion/SlidingMarker";
 import { cn } from "@/lib/utils";
 
-export type AccountSection = "orders" | "returns" | "profile" | "addresses" | "coupons";
+export type AccountSection = "orders" | "profile" | "addresses" | "coupons";
 
 const SECTIONS = [
-  { id: "orders", label: "Orders", icon: ListOrdered, to: "/orders", search: { tab: "history" } },
-  { id: "returns", label: "Returns", icon: RotateCcw, to: "/orders", search: { tab: "returns" } },
   { id: "profile", label: "Profile", icon: User, to: "/account", search: { tab: "profile" } },
+  { id: "orders", label: "Orders", icon: ListOrdered, to: "/orders", search: { tab: "history" } },
   { id: "addresses", label: "Addresses", icon: MapPin, to: "/account", search: { tab: "addresses" } },
-  { id: "coupons", label: "Coupons", icon: Wallet, to: "/account", search: { tab: "coupons" } },
+  { id: "coupons", label: "Wallet", icon: Wallet, to: "/account", search: { tab: "coupons" } },
 ] as const;
 
 interface AccountShellProps {
   active: AccountSection;
   title: string;
   intro?: string;
+  /** A link at the top right, beside the title. */
+  aside?: ReactNode;
   children: ReactNode;
 }
 
 /** The same menu around every account page: tabs on phones, a side list on larger screens. */
-export function AccountShell({ active, title, intro, children }: AccountShellProps) {
+export function AccountShell({ active, title, intro, aside, children }: AccountShellProps) {
   const spot = SECTIONS.findIndex(({ id }) => id === active);
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-4 text-foreground sm:px-6 lg:px-8 lg:pt-10">
-      <nav aria-label="Your account" className="sticky top-[var(--header-height)] z-30 -mx-4 grid grid-cols-5 border-b border-foreground/10 bg-background/95 backdrop-blur sm:-mx-6 lg:hidden">
+      <nav aria-label="Your account" className="sticky top-[var(--header-height)] z-30 -mx-4 grid grid-cols-4 border-b border-foreground/10 bg-background/95 backdrop-blur sm:-mx-6 lg:hidden">
         {SECTIONS.map(({ id, label, icon: Icon, to, search }) => (
           <Link
             key={id}
@@ -67,9 +68,12 @@ export function AccountShell({ active, title, intro, children }: AccountShellPro
           </div>
         </nav>
         <main className="min-w-0 space-y-6">
-          <header>
-            <h1 className="font-serif text-2xl font-bold sm:text-3xl">{title}</h1>
-            {intro && <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">{intro}</p>}
+          <header className="flex items-center justify-between gap-4">
+            <div>
+              <h1 className="font-serif text-2xl font-bold sm:text-3xl">{title}</h1>
+              {intro && <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">{intro}</p>}
+            </div>
+            {aside}
           </header>
           <div key={title} className="motion-appear space-y-6">{children}</div>
         </main>

@@ -11,6 +11,7 @@ import {
 import appCss from "../styles.css?url";
 import { DEFAULT_THEME, THEME_CHOICE_KEY, ThemeProvider } from "@/hooks/use-theme";
 import { PortalProvider } from "@/lib/portal-state";
+import { pageAddress } from "@/lib/seo";
 import { loadStorefront } from "@/lib/storefront";
 import { SUPABASE_URL } from "@/lib/supabase-catalog";
 import { NoticePage } from "@/components/shop/NoticePage";
@@ -78,8 +79,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const isAdmin = matches.some(({ pathname }) => pathname.startsWith("/admin"));
     return loaderData && !isAdmin ? SHARED_PAGE_HEADERS : { "Cache-Control": "no-store" };
   },
-  head: () => ({
+  head: ({ matches }) => {
+    const page = matches[matches.length - 1];
+    const { url, isListed } = pageAddress(page?.pathname ?? "/", (page?.search ?? {}) as Record<string, unknown>);
+    return {
     meta: [
+      { name: "robots", content: isListed ? "index, follow, max-image-preview:large" : "noindex, follow" },
+      { property: "og:url", content: url },
+      { property: "og:site_name", content: "ReeVibes" },
+      { property: "og:locale", content: "en_IN" },
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "ReeVibes — Indian Fashion, Curated" },
@@ -115,13 +123,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
     links: [
+      { rel: "canonical", href: url },
       { rel: "icon", type: "image/png", href: "/favicon.png?v=2" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://images.unsplash.com" },
       { rel: "preconnect", href: SUPABASE_URL, crossOrigin: "anonymous" },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

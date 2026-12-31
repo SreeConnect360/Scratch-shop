@@ -45,6 +45,8 @@ import { useEscape } from "@/hooks/use-escape";
 import { useMyPurchase } from "@/hooks/use-my-purchase";
 import type { MyPurchase, MyReview } from "@/lib/my-orders";
 import { askApp, isInApp } from "@/lib/native-app";
+import { confirmWishlistRemoval } from "@/lib/confirm";
+import { isPincode } from "@/lib/delivery-estimate";
 import { readAddress } from "@/lib/saved-address";
 import { getProductRating } from "@/lib/product-rating";
 import { getSizeStock } from "@/lib/size-stock";
@@ -52,7 +54,9 @@ import { isListed } from "@/lib/bag";
 import { parseProductInfoMarkup, type ProductSection } from "@/lib/data";
 import { getEligibleCouponsForProduct } from "@/lib/supabase-coupons";
 import { fetchSingleProductFromSupabase } from "@/lib/supabase-catalog";
+import { describePhoto, productHead, productTitle } from "@/lib/seo";
 import { getProductSlug, matchesProductIdentifier } from "@/lib/slug";
+import type { Storefront } from "@/lib/storefront";
 
 const LOW_STOCK = 5;
 
@@ -115,6 +119,11 @@ function CouponExpiryBadge({ expiryDate }: { expiryDate?: string }) {
 }
 
 export const Route = createFileRoute("/_shop/product/$productId")({
+  // What search engines and shared links show. Without the catalogue the page keeps the shop's own title.
+  head: ({ matches, params }) => {
+    const products = (matches[0]?.loaderData as Storefront | null | undefined)?.products;
+    return products ? productHead(products.find((product) => matchesProductIdentifier(product, params.productId))) : {};
+  },
   component: ProductDetail,
 });
 
@@ -220,7 +229,7 @@ function ProductDetail() {
 
   useEffect(() => {
     if (product && isOnSale) {
-      document.title = `${product.name} — ReeVibes`;
+      document.title = productTitle(product);
       recordProductView(product.id);
 
       // Canonical clean URL auto-sync: smoothly rewrite address bar if accessed via legacy ID or unencoded URL
@@ -344,8 +353,11 @@ function ProductDetail() {
   }, [product, state.coupons]);
 
   const userId = state.user?.id;
-  const firstAddress = userId ? state.addresses[userId]?.[0] : undefined;
-  const homePincode = firstAddress ? readAddress(firstAddress, { name: "", phone: "" }).pincode : undefined;
+  const savedAddresses = userId ? state.addresses[userId] : undefined;
+  const deliveryPlaces = useMemo(
+    () => (savedAddresses ?? []).map((saved) => readAddress(saved, { name: "", phone: "" })).filter(({ pincode }) => isPincode(pincode)),
+    [savedAddresses],
+  );
   const isFavorite = userId ? (state.shopWishlist[userId] || []).includes(product?.id || "") : false;
 
   const { purchase, reload: reloadPurchase } = useMyPurchase(userId, product?.id);
@@ -472,11 +484,12 @@ function ProductDetail() {
     .find((text) => text && text !== product.description?.trim());
 
   // Actions
-  const handleWishlistToggle = () => {
+  const handleWishlistToggle = async () => {
     if (!userId) {
       setShowAuthModal(true);
       return;
     }
+    if (isFavorite && !(await confirmWishlistRemoval(product.name))) return;
     toggleShopWishlist(userId, product.id);
     toast.success(!isFavorite ? `${product.name} added to wishlist!` : `${product.name} removed from wishlist.`);
   };
@@ -669,7 +682,7 @@ function ProductDetail() {
           {/* ─── LEFT: HERO IMAGE GALLERY (MOBILE & DESKTOP) ────────────────── */}
           <div className="lg:col-span-6 relative w-full lg:sticky lg:top-24 lg:self-start">
             
-            <ProductGallery key={product.id} photos={mediaGallery} name={product.name}>
+            <ProductGallery key={product.id} photos={mediaGallery} name={product.name} alt={describePhoto(product)}>
             {/* Top Overlay Buttons (Back, Share) */}
             <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-start justify-between">
               <button
@@ -1252,7 +1265,7 @@ function ProductDetail() {
               </div>
             )}
 
-            <DeliveryCheck homePincode={homePincode} />
+            <DeliveryCheck places={deliveryPlaces} />
 
             {/* Authenticity & Protection Trust Cards */}
             <div className="grid grid-cols-3 gap-2 py-2 text-center text-[11px] sm:text-xs text-muted-foreground">

@@ -31,12 +31,19 @@ export async function saveNotificationState(userId: string, { readAt, dismissed 
   await request(STATE, { method: "POST", body: JSON.stringify(row) }, "resolution=merge-duplicates,return=representation");
 }
 
-/** Order updates and review reminders are personal and automatic, so they stay out of the admin list. */
-export const fetchSentNotifications = (): Promise<ShopNotification[]> =>
-  request(`${TABLE}?select=${FIELDS}&kind=not.in.(order,review)&order=created_at.desc&limit=${ADMIN_LIMIT}`);
+/** How far a message reached outside the shop. Null until the server has passed it on. */
+export interface SentNotification extends ShopNotification {
+  sent_browsers: number | null;
+  sent_phones: number | null;
+  send_failures: number | null;
+}
 
-/** Shown in the shop at once. The server then passes it on to browsers. */
-export async function sendNotification(draft: NotificationDraft): Promise<ShopNotification> {
+/** Order updates and review reminders are personal and automatic, so they stay out of the admin list. */
+export const fetchSentNotifications = (): Promise<SentNotification[]> =>
+  request(`${TABLE}?select=${FIELDS},sent_browsers,sent_phones,send_failures&kind=not.in.(order,review)&order=created_at.desc&limit=${ADMIN_LIMIT}`);
+
+/** Shown in the shop at once. The server then passes it on to browsers and phones. */
+export async function sendNotification(draft: NotificationDraft): Promise<SentNotification> {
   const row = {
     kind: draft.kind,
     title: draft.title.trim(),
@@ -49,9 +56,16 @@ export async function sendNotification(draft: NotificationDraft): Promise<ShopNo
   };
   const [saved] = await request<ShopNotification[]>(`${TABLE}?select=${FIELDS}`, { method: "POST", body: JSON.stringify(row) }, "return=representation");
   if (!saved) throw new Error("The notification was not sent. Sign in again and retry.");
-  // If the server is asleep it picks the message up by itself once it wakes.
-  apiPost("/api/push/send").catch((error) => console.warn("Browsers get this notification a little later:", error));
-  return saved;
+  const waiting = { sent_browsers: null, sent_phones: null, send_failures: null };
+  try {
+    await apiPost("/api/push/send");
+    const [passedOn] = await request<SentNotification[]>(`${TABLE}?select=sent_browsers,sent_phones,send_failures&id=eq.${saved.id}`);
+    return { ...saved, ...waiting, ...passedOn };
+  } catch (error) {
+    // If the server is asleep it picks the message up by itself once it wakes.
+    console.warn("Browsers and phones get this notification a little later:", error);
+    return { ...saved, ...waiting };
+  }
 }
 
 export async function deleteNotification(id: string): Promise<void> {
@@ -59,5 +73,11 @@ export async function deleteNotification(id: string): Promise<void> {
   if (removed.length === 0) throw new Error("The notification was not removed. Reload the page and try again.");
 }
 
-export const fetchBrowserAudience = (): Promise<number> =>
-  apiGet<{ customers: number }>("/api/push/audience").then(({ customers }) => customers);
+/** Customers a message can reach outside the shop, and what stops it from reaching phones. */
+export interface PushAudience {
+  customers: number;
+  phones: number;
+  phoneProblem: string | null;
+}
+
+export const fetchPushAudience = (): Promise<PushAudience> => apiGet("/api/push/audience");

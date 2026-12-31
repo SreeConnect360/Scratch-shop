@@ -17,7 +17,7 @@ function AboutPage() {
       <LegalSection title="How we work">
         <ul>
           <li>Shipping is free on every order.</li>
-          <li>You pay online through Razorpay, from your ReeVibes wallet, or with both together.</li>
+          <li>You pay online through Razorpay or from your ReeVibes wallet. Some pieces can also be paid for on delivery.</li>
           <li>You can follow each order from <OrdersLink />.</li>
           <li>If something is not right, you have 7 days after delivery to <PageLink to="/returns">return it</PageLink>.</li>
         </ul>

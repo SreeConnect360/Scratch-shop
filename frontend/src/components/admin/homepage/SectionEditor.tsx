@@ -130,6 +130,19 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
         <PictureField label="Cover photo" field="coverImage" section={section} shape="aspect-[3/1]" onChange={update} />
       </>
     ),
+    showroom: () => (
+      <>
+        <Note>The clothes rail from the Collections page, with the pieces of one bucket. Shoppers swipe it and tap a piece to look closer.</Note>
+        <div className="max-w-80">
+          <AdminField label="Bucket on the rail">
+            <select className={FIELD_CLASS} value={buckets.find(({ id: bucketId }) => bucketId === section.bucketId)?.id ?? ""} onChange={(event) => update({ bucketId: event.target.value })}>
+              <option value="">The first bucket with products</option>
+              {buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.name}{bucket.hidden ? " (hidden)" : ""}</option>)}
+            </select>
+          </AdminField>
+        </div>
+      </>
+    ),
     bestSellers: () => automatic("Rank by real sales", "Until at least three products have sold, this shows a mix called “More to discover”."),
     limitedStock: () => (
       <div className="max-w-60">
@@ -170,11 +183,7 @@ export function SectionEditor({ id, layout, products, buckets, reviews, onChange
     footer: () => (
       <>
         <AdminField label="About the store"><textarea rows={3} className={TEXTAREA_CLASS} value={section.aboutText ?? ""} onChange={(event) => update({ aboutText: event.target.value })} /></AdminField>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Phone" hint="Leave empty to hide it." type="tel" value={section.phone} onChange={(phone) => update({ phone })} />
-          <TextField label="Email" type="email" value={section.email} onChange={(email) => update({ email: email.trim() })} />
-        </div>
-        {text("address", "Address", "Leave empty to hide it.")}
+        <Note>Email, phone and address are under Contact details in the menu.</Note>
       </>
     ),
     chatbot: () => <Note>A chat button in the corner of the shop that helps shoppers find products and orders. Use the switch above to turn it on or off.</Note>,

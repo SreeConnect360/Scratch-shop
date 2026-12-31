@@ -4,13 +4,15 @@ import { FadeUp } from "@/components/motion/Reveal";
 import { springs } from "@/lib/motion";
 import { ProductGrid } from "@/components/shop/ProductGrid";
 import { SectionHeading } from "@/components/shop/SectionHeading";
-import { arrangeProducts, SORT_OPTIONS, type SortId } from "@/lib/product-sort";
+import { FilterPanel } from "@/components/shop/filters/FilterPanel";
+import { formatRupees } from "@/lib/product-pricing";
+import { correctWords, countChoices, matchesChoices, matchesWish, NO_CHOICES, readWish, withoutPart, type ShopChoices, type WishPart } from "@/lib/shop-search";
+import { arrangeProducts, type SortId } from "@/lib/product-sort";
 import { isListed } from "@/lib/bag";
 import { getGroupName, isForGender, isInGroup, listGroups } from "@/lib/product-groups";
-import { isSoldOut } from "@/lib/size-stock";
 import { usePortal } from "@/lib/portal-state";
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { ChevronDown, Crown, Search, X } from "@/components/icons";
+import { useState, useEffect, useMemo } from "react";
+import { Crown, Search, Sliders, X } from "@/components/icons";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { findCollection, getCollectionSlug, slugify } from "@/lib/slug";
@@ -31,13 +33,17 @@ function getPageName({ view, bucketId, tag, brand, gender, category }: z.infer<t
   if (bucketId || view === "collections") return "Collections";
   if (tag === "New" || tag === "New Arrivals") return "New Arrivals";
   if (tag) return tag;
-  if (brand) return "Designer Edit";
+  if (brand) return brand.replace(/-/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
   return [gender === "All" ? "" : gender, category].filter(Boolean).join(" ") || "All Fashion";
 }
 
 export const Route = createFileRoute("/_shop/categories")({
   validateSearch: (search) => categoriesSearchSchema.parse(search),
-  head: ({ match }) => ({ meta: [{ title: `${getPageName(match.search)} — ReeVibes` }] }),
+  head: ({ match }) => {
+    const name = getPageName(match.search);
+    const description = `Shop ${name.toLowerCase()} at ReeVibes. Free delivery across India and returns within 7 days.`;
+    return { meta: [{ title: `${name} — ReeVibes` }, { name: "description", content: description }, { property: "og:title", content: `${name} — ReeVibes` }, { property: "og:description", content: description }] };
+  },
   component: CategoriesPage,
 });
 
@@ -61,129 +67,6 @@ function FilterHighlight({ id }: { id: string }) {
   );
 }
 
-interface StyleFilters {
-  gender?: "Men" | "Women" | "Unisex";
-  category?: string;
-  categories?: string[];
-  size?: string;
-  color?: string;
-  priceLimit?: number;
-  tag?: string;
-  fabric?: string;
-  brand?: string;
-  discountLimit?: number; // e.g. minimum discount percentage
-  customTags?: string[];
-}
-
-function parseStyleQuery(q: string): StyleFilters {
-  let query = q.toLowerCase().replace(/['’]s\b/g, "");
-  
-  // Strip conversational filler words
-  query = query.replace(/\b(show|me|find|get|please|i|want|search|for|a|an|the|look|display|view|products|related|to|items|matching)\b/g, " ").replace(/\s+/g, " ").trim();
-  
-  const filters: StyleFilters = {};
-
-  // 1. Gender Match
-  if (/\b(men|man|gentlemen|boy|male)s?\b/.test(query)) {
-    filters.gender = "Men";
-  } else if (/\b(women|woman|lady|ladies|girl|female)s?\b/.test(query)) {
-    filters.gender = "Women";
-  } else if (/\b(unisex|both|all)s?\b/.test(query)) {
-    filters.gender = "Unisex";
-  }
-
-  // 2. Category Match (check T-Shirts first)
-  const matchedCategories: string[] = [];
-  if (/\b(t-shirt|t shirt|tshirt)s?\b/.test(query)) matchedCategories.push("T-Shirts");
-  if (/\bshirts?\b/.test(query) && !matchedCategories.includes("T-Shirts")) matchedCategories.push("Shirts");
-  if (/\b(top|blouse)s?\b/.test(query)) matchedCategories.push("Tops");
-  if (/\b(bottom|pant|trouser|jean|skirt)s?\b/.test(query)) matchedCategories.push("Bottoms");
-  if (/\b(accessories|accessory|bag|shoe|heel|belt)s?\b/.test(query)) matchedCategories.push("Accessories");
-  if (/\b(couture|gown|dress)es?\b/.test(query)) matchedCategories.push("Couture");
-  if (/\bhoodies?\b/.test(query)) matchedCategories.push("Hoodies");
-  if (/\bcargos?\b/.test(query)) matchedCategories.push("Cargos");
-
-  if (matchedCategories.length > 0) {
-    filters.categories = matchedCategories;
-    filters.category = matchedCategories[0];
-  }
-
-  // 3. Size Match (XS, S, M, L, XL, 2XL, 3XL, 4XL, XXL, XXXL, XXXXL)
-  const sizeMatch = query.match(/\b(xs|s|m|l|xl|2xl|3xl|4xl|xxl|xxxl|xxxxl)\b/);
-  if (sizeMatch) {
-    filters.size = sizeMatch[1].toUpperCase();
-  }
-
-  // 4. Price Limit Match
-  const priceMatch = query.match(/\b(?:under|below|less than|max|budget)\s*(?:rs\.?|inr|₹)?\s*(\d+[\d,]*)\b/);
-  if (priceMatch) {
-    const rawVal = priceMatch[1].replace(/,/g, "");
-    filters.priceLimit = parseInt(rawVal, 10);
-  } else {
-    const fallbackPriceMatch = query.match(/(?:rs\.?|inr|₹)\s*(\d+[\d,]*)\b/);
-    if (fallbackPriceMatch) {
-      const rawVal = fallbackPriceMatch[1].replace(/,/g, "");
-      filters.priceLimit = parseInt(rawVal, 10);
-    }
-  }
-
-  // 5. Color Match
-  const colors = ["black", "white", "red", "blue", "green", "pink", "yellow", "orange", "grey", "gray", "purple", "gold", "silver", "brown", "beige", "navy", "noir"];
-  for (const c of colors) {
-    if (new RegExp(`\\b${c}\\b`).test(query)) {
-      filters.color = c === "noir" ? "black" : c;
-      break;
-    }
-  }
-
-  // 6. Tag Match
-  if (/\b(new|latest|arrival)s?\b/.test(query)) {
-    filters.tag = "New Arrivals";
-  } else if (/\b(trend|trending|popular|hot)s?\b/.test(query)) {
-    filters.tag = "Trending";
-  } else if (/\b(best|bestseller|best selling)s?\b/.test(query)) {
-    filters.tag = "Bestsellers";
-  }
-
-  // 7. Fabric Match
-  const fabrics = ["cotton", "silk", "polyester", "denim", "leather", "wool", "linen", "velvet", "satin", "crepe", "georgette", "nylon", "viscose"];
-  for (const f of fabrics) {
-    if (new RegExp(`\\b${f}\\b`).test(query)) {
-      filters.fabric = f;
-      break;
-    }
-  }
-
-  // 8. Discount Match
-  const discountMatch = query.match(/\b(\d+)\s*%\s*(?:off|discount)?\b/) || query.match(/\b(?:off|discount of)\s*(\d+)\s*%\b/);
-  if (discountMatch) {
-    filters.discountLimit = parseInt(discountMatch[1], 10);
-  }
-
-  // 9. Custom Tags Match
-  const customTagsList = ["hoodie", "cargo", "jacket", "coat", "suit", "blazer", "trench", "sweater", "cardigan", "shorts"];
-  const matchedTags: string[] = [];
-  for (const t of customTagsList) {
-    if (new RegExp(`\\b${t}s?\\b`).test(query)) {
-      matchedTags.push(t);
-    }
-  }
-  if (matchedTags.length > 0) {
-    filters.customTags = matchedTags;
-  }
-
-  // 10. Brand Match
-  const knownBrands = ["maison lumière", "atelier reine", "studio onyx", "curvy couture", "rose éternelle", "velvet & co", "atelier royale", "maison curation"];
-  for (const b of knownBrands) {
-    if (query.includes(b)) {
-      filters.brand = b;
-      break;
-    }
-  }
-
-  return filters;
-}
-
 function CategoriesPage() {
   const { state, isProductsLoading } = usePortal();
   const searchParams = Route.useSearch();
@@ -199,21 +82,16 @@ function CategoriesPage() {
     return ((state.products || []) as any[]).filter(isListed);
   }, [state.products]);
 
-  const parsedFilters = useMemo(() => parseStyleQuery(searchParams.q || ""), [searchParams.q]);
-  
-  const genderFilter = searchParams.gender || parsedFilters.gender || "All";
-  const categoriesFilter = parsedFilters.categories || [];
-  const sizeFilter = parsedFilters.size || "";
-  const colorFilter = parsedFilters.color || "";
-  const priceLimitFilter = parsedFilters.priceLimit || null;
-  const tagFilter = searchParams.tag || parsedFilters.tag || "";
+  const wish = useMemo(() => readWish(correctWords(searchParams.q || "", products)), [searchParams.q, products]);
+  const genderFilter = searchParams.gender || wish.gender || "All";
+  const tagFilter = searchParams.tag || wish.tag || "";
   // Addresses carry slugs ("atelier-royale"); show and match the real brand name.
   const brandFilter = useMemo(() => {
     const wanted = searchParams.brand;
-    if (!wanted) return parsedFilters.brand || "";
+    if (!wanted) return "";
     const names = products.flatMap((p: any) => [p.house, p.brand]).filter(Boolean) as string[];
     return names.find((name) => slugify(name) === slugify(wanted)) ?? wanted.replace(/-/g, " ");
-  }, [products, searchParams.brand, parsedFilters.brand]);
+  }, [products, searchParams.brand]);
   const activeBucket = findCollection(state.buckets, searchParams.bucketId);
   const activeBucketSlug = activeBucket && getCollectionSlug(activeBucket, state.buckets);
 
@@ -262,129 +140,18 @@ function CategoriesPage() {
 
   const categoryFilter = searchParams.category
     ? getGroupName(searchParams.category.replace(/-/g, " "))
-    : parsedFilters.category || "All";
-
-  const parsePrice = useCallback((priceStr: string): number => {
-    return Number(priceStr.replace(/[^0-9.]/g, ""));
-  }, []);
+    : wish.categories[0] ?? "All";
 
   const filteredProducts = useMemo(() => {
-
-    const list = products.filter(p => {
-      // 1. Bucket ID Search
-      if (searchParams.bucketId) {
-        if (!activeBucket || !activeBucket.productIds.includes(p.id)) return false;
-      }
-
-      // 2. Gender filtering
-      if (!isForGender(p, genderFilter)) return false;
-
-      // 3. Category filtering
-      if (categoriesFilter.length > 0 && !searchParams.category) {
-        if (!categoriesFilter.some((category) => isInGroup(p, category))) return false;
-      } else if (categoryFilter !== "All" && !isInGroup(p, categoryFilter)) {
-        return false;
-      }
-
-      // 4. Size filtering
-      if (sizeFilter) {
-        const productSizes = p.sizes || ["XS", "S", "M", "L", "XL", "XXL"];
-        if (!productSizes.includes(sizeFilter)) {
-          return false;
-        }
-      }
-
-      // 5. Color filtering
-      if (colorFilter) {
-        const nameLower = (p.name || "").toLowerCase();
-        const houseLower = (p.house || "").toLowerCase();
-        const isBlack = colorFilter === "black" && (nameLower.includes("black") || nameLower.includes("noir") || houseLower.includes("noir"));
-        const genericMatch = nameLower.includes(colorFilter) || houseLower.includes(colorFilter);
-        if (!isBlack && !genericMatch) {
-          return false;
-        }
-      }
-
-      // 6. Price Limit filtering
-      if (priceLimitFilter !== null) {
-        const priceVal = parsePrice(p.price);
-        if (priceVal > priceLimitFilter) {
-          return false;
-        }
-      }
-
-      // 6.1 Fabric filtering
-      if (parsedFilters.fabric) {
-        const fabricLower = (p.fabricMaterial || "").toLowerCase();
-        if (!fabricLower.includes(parsedFilters.fabric)) {
-          return false;
-        }
-      }
-
-      // 6.2 Discount filtering
-      if (parsedFilters.discountLimit !== undefined) {
-        const actual = parseFloat(String(p.originalPrice || "").replace(/[^0-9.]/g, ""));
-        const disc = parseFloat(String(p.price || "").replace(/[^0-9.]/g, ""));
-        const pct = (actual && disc && actual > disc) ? Math.round(((actual - disc) / actual) * 100) : 0;
-        if (pct < parsedFilters.discountLimit) {
-          return false;
-        }
-      }
-
-      // 6.3 Custom Tags filtering
-      if (parsedFilters.customTags && parsedFilters.customTags.length > 0) {
-        const productTags = (p.tags || []).map((t: string) => t.toLowerCase());
-        const hasMatchingTag = parsedFilters.customTags.some(t => 
-          productTags.some((pt: string) => pt.includes(t)) || (p.name || "").toLowerCase().includes(t)
-        );
-        if (!hasMatchingTag) {
-          return false;
-        }
-      }
-
-      // 6.4 Brand filtering
-      if (brandFilter) {
-        const bLower = brandFilter.trim().toLowerCase();
-        const pHouse = (p.house || "").trim().toLowerCase();
-        const pBrand = (p.brand || "").trim().toLowerCase();
-        const matchesBrand = pHouse === bLower || pBrand === bLower || pHouse.includes(bLower) || pBrand.includes(bLower);
-        if (!matchesBrand) return false;
-      }
-
-      // 7. Tag filtering
-      if (tagFilter === "New" || tagFilter === "New Arrivals") {
-        // All published catalog items are eligible for new releases curation
-      } else if (tagFilter === "Trending") {
-        // All published items are eligible for trending curation, ranked by orders/rating/reviews
-      } else if (tagFilter === "Bestsellers") {
-        const purchases = productOrdersCount[p.id] || state.productPurchases?.[p.id] || 0;
-        if (p.tag !== "Bestseller" && purchases < 1) return false;
-      }
-
-      // 8. Keyword match for remaining parts
-      const remainingQuery = styleInput
-        .replace(/\b(show|me|find|get|please|i|want|search|for|a|an|the|look|display|view|products|related|to|items|matching)\b/gi, "")
-        .replace(/\b(men|man|gentlemen|boy|male|women|woman|lady|ladies|girl|female)s?\b/gi, "")
-        .replace(/\b(t-custom-custom-shirts?|t-shirts?|t shirts?|tshirts?|shirts?|tops?|bottoms?|pants?|trousers?|accessories?|couture|gown|dress)s?\b/gi, "")
-        .replace(/\b(xs|s|m|l|xl|2xl|3xl|4xl|xxl|xxxl|xxxxl)\b/gi, "")
-        .replace(/\b(black|white|red|blue|green|pink|yellow|orange|grey|gray|purple|gold|silver|brown|beige|navy|noir|cotton|silk|polyester|denim|leather|wool|linen|velvet|satin|crepe|georgette|nylon|viscose)\b/gi, "")
-        .replace(/\b(?:under|below|less than|max|budget)\s*(?:rs\.?|inr|₹)?\s*\d+[\d,]*\b/gi, "")
-        .replace(/(?:rs\.?|inr|₹)\s*\d+[\d,]*\b/gi, "")
-        .replace(/\b(new|latest|arrival|trend|trending|popular|hot|best|bestseller|best selling)s?\b/gi, "")
-        .replace(/\b\d+\s*%\s*(?:off|discount)?\b/gi, "")
-        .replace(/\b(?:off|discount of)\s*\d+\s*%\b/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-      if (remainingQuery) {
-        const keywords = remainingQuery.toLowerCase().split(/\s+/);
-        const nameLower = (p.name || "").toLowerCase();
-        const houseLower = (p.house || "").toLowerCase();
-        const matches = keywords.every((kw: string) => nameLower.includes(kw) || houseLower.includes(kw));
-        if (!matches) return false;
-      }
-
-      return true;
+    // Buttons on the page win over typed words.
+    const wanted = { ...wish, gender: null, categories: searchParams.category ? [] : wish.categories };
+    const list = products.filter((product: any) => {
+      if (searchParams.bucketId && !activeBucket?.productIds.includes(product.id)) return false;
+      if (!isForGender(product, genderFilter)) return false;
+      if (searchParams.category && !isInGroup(product, categoryFilter)) return false;
+      if (brandFilter && ![product.house, product.brand].some((name) => slugify(name || "").includes(slugify(brandFilter)))) return false;
+      if (tagFilter === "Bestsellers" && product.tag !== "Bestseller" && !(productOrdersCount[product.id] > 0)) return false;
+      return matchesWish(product, wanted);
     });
 
     // Sort logic
@@ -416,17 +183,17 @@ function CategoriesPage() {
     }
 
     return list;
-  }, [products, searchParams, genderFilter, categoryFilter, categoriesFilter, sizeFilter, colorFilter, priceLimitFilter, tagFilter, brandFilter, productOrdersCount, parsedFilters, styleInput, parsePrice, activeBucket, state.productViews, state.productCartAdditions, state.productPurchases, state.productReviews]);
+  }, [products, searchParams, genderFilter, categoryFilter, tagFilter, brandFilter, productOrdersCount, wish, activeBucket, state.productReviews]);
 
   // Dedicated New Arrivals layout: active when on New Arrivals tag without a restrictive sub-filter
   const isNewArrivalsView = (tagFilter === "New" || tagFilter === "New Arrivals") && genderFilter === "All" && categoryFilter === "All" && !brandFilter;
 
   const [sort, setSort] = useState<SortId>("featured");
-  const [isInStockOnly, setIsInStockOnly] = useState(false);
-  const hasSoldOut = isInStockOnly || filteredProducts.some(isSoldOut);
+  const [choices, setChoices] = useState<ShopChoices>(NO_CHOICES);
+  const [isFiltering, setIsFiltering] = useState(false);
   const visibleProducts = useMemo(
-    () => arrangeProducts(filteredProducts, sort, isInStockOnly),
-    [filteredProducts, sort, isInStockOnly],
+    () => arrangeProducts(filteredProducts.filter((product: any) => matchesChoices(product, choices)), sort, choices.isInStockOnly),
+    [filteredProducts, sort, choices],
   );
 
   const newArrivalSections = useMemo(() => {
@@ -509,92 +276,38 @@ function CategoriesPage() {
     });
   };
 
-  const clearFilter = (filterType: string) => {
-    let newQ = styleInput;
-    if (filterType === "brand") {
-      navigate({
-        to: "/categories",
-        search: (prev: any) => {
-          const next = { ...prev };
-          delete next.brand;
-          return next;
-        },
-      });
-      return;
-    }
-    if (filterType === "gender") {
-      newQ = newQ.replace(/\b(men|man|gentlemen|boy|male|women|woman|lady|ladies|girl|female|unisex)(['’]?s)?\b/gi, "").trim();
-    }
-    if (filterType === "tag") {
-      navigate({
-        to: "/categories",
-        search: (prev: any) => {
-          const next = { ...prev };
-          delete next.tag;
-          return next;
-        },
-      });
-      return;
-    }
-    if (filterType === "bucketId") {
-      navigate({
-        to: "/categories",
-        search: (prev: any) => {
-          const next = { ...prev };
-          delete next.bucketId;
-          return next;
-        },
-      });
-      return;
-    }
-
-    if (filterType === "category") {
-      navigate({
-        to: "/categories",
-        search: (prev: any) => {
-          const next = { ...prev };
-          delete next.category;
-          return next;
-        },
-        replace: true,
-      });
-      newQ = newQ.replace(/\b(shirts?|t-shirts?|t shirts?|tshirts?|tops?|bottoms?|pants?|trousers?|accessories?|couture|gown|dress)es?\b/gi, "").trim();
-    } else if (filterType === "size") {
-      newQ = newQ.replace(/\b(xs|s|m|l|xl|xxl)\b/gi, "").trim();
-    } else if (filterType === "color") {
-      const colorsPattern = new RegExp(`\\b(black|white|red|blue|green|pink|yellow|orange|grey|gray|purple|gold|silver|brown|beige|navy|noir)\\b`, "gi");
-      newQ = newQ.replace(colorsPattern, "").trim();
-    } else if (filterType === "priceLimit") {
-      newQ = newQ.replace(/\b(?:under|below|less than|max|budget)\s*(?:rs\.?|inr|₹)?\s*\d+[\d,]*\b/gi, "").trim();
-      newQ = newQ.replace(/(?:rs\.?|inr|₹)\s*\d+[\d,]*\b/gi, "").trim();
-    }
-
-    navigate({
-      to: "/categories",
-      search: (prev: any) => ({ ...prev, q: newQ || undefined }),
-      replace: true,
-    });
-  };
+  const leaveOut = (key: "brand" | "tag" | "bucketId") =>
+    navigate({ to: "/categories", search: ({ [key]: _gone, ...rest }: any) => rest, replace: true });
 
   const clearAllFilters = () => {
     setStyleInput("");
-    setIsInStockOnly(false);
+    setChoices(NO_CHOICES);
     navigate({ to: "/categories", search: () => ({}), replace: true });
   };
 
-  // Active filter tags array
-  const activeChips: { label: string; type: string }[] = [];
   // Gender and category have their own buttons below; they are listed here only when they come from typed words.
-  if (genderFilter !== "All" && !searchParams.gender) activeChips.push({ label: genderFilter, type: "gender" });
-  if (categoryFilter !== "All" && !searchParams.category) activeChips.push({ label: categoriesFilter.join(", "), type: "category" });
-  if (sizeFilter) activeChips.push({ label: `Size ${sizeFilter}`, type: "size" });
-  if (colorFilter) activeChips.push({ label: colorFilter, type: "color" });
-  if (priceLimitFilter !== null) activeChips.push({ label: `Under ₹${priceLimitFilter.toLocaleString()}`, type: "priceLimit" });
-  if (tagFilter) activeChips.push({ label: tagFilter, type: "tag" });
-  if (brandFilter) activeChips.push({ label: brandFilter, type: "brand" });
-  if (searchParams.bucketId) {
-    activeChips.push({ label: activeBucket?.name ?? "Collection", type: "bucketId" });
-  }
+  const spoken: [WishPart, string | false | null][] = [
+    ["gender", !searchParams.gender && wish.gender],
+    ["categories", !searchParams.category && wish.categories.join(", ")],
+    ["size", wish.size && `Size ${wish.size}`],
+    ["color", wish.color],
+    ["price", wish.maxPrice !== null && `Under ${formatRupees(wish.maxPrice)}`],
+    ["discount", wish.minDiscount !== null && `${wish.minDiscount}% off or more`],
+    ["tag", !searchParams.tag && wish.tag],
+  ];
+  const { sizes, colors, minPrice, maxPrice } = choices;
+  const activeChips: { label: string; onRemove: () => void }[] = [
+    ...spoken.flatMap(([part, label]) => (label ? [{ label, onRemove: () => handleSearchChange(withoutPart(wish, part)) }] : [])),
+    ...(searchParams.tag ? [{ label: searchParams.tag, onRemove: () => leaveOut("tag") }] : []),
+    ...(brandFilter ? [{ label: brandFilter, onRemove: () => leaveOut("brand") }] : []),
+    ...(searchParams.bucketId ? [{ label: activeBucket?.name ?? "Collection", onRemove: () => leaveOut("bucketId") }] : []),
+    ...sizes.map((size) => ({ label: `Size ${size}`, onRemove: () => setChoices({ ...choices, sizes: sizes.filter((other) => other !== size) }) })),
+    ...colors.map((color) => ({ label: color, onRemove: () => setChoices({ ...choices, colors: colors.filter((other) => other !== color) }) })),
+    ...(minPrice !== null || maxPrice !== null
+      ? [{ label: minPrice === null ? `Up to ${formatRupees(maxPrice!)}` : maxPrice === null ? `From ${formatRupees(minPrice)}` : `${formatRupees(minPrice)} to ${formatRupees(maxPrice)}`, onRemove: () => setChoices({ ...choices, minPrice: null, maxPrice: null }) }]
+      : []),
+    ...(choices.isInStockOnly ? [{ label: "In stock only", onRemove: () => setChoices({ ...choices, isInStockOnly: false }) }] : []),
+  ];
 
   return (
     <div className="space-y-3 pb-16 sm:space-y-8 public-layout">
@@ -649,7 +362,7 @@ function CategoriesPage() {
           {activeChips.map((chip, idx) => (
             <div key={idx} className="flex items-center gap-1.5 bg-accent/10 border border-accent/35 text-accent rounded-full py-1.5 px-3 text-[10px] uppercase tracking-wider font-bold shadow-sm">
               <span>{chip.label}</span>
-              <button aria-label={`Remove ${chip.label}`} onClick={() => clearFilter(chip.type)} className="p-0.5 rounded-full hover:bg-accent/25 transition-all text-accent cursor-pointer">
+              <button aria-label={`Remove ${chip.label}`} onClick={chip.onRemove} className="p-0.5 rounded-full hover:bg-accent/25 transition-all text-accent cursor-pointer">
                 <X className="w-3 h-3" />
               </button>
             </div>
@@ -734,35 +447,17 @@ function CategoriesPage() {
                 })}
               </div>}
 
-              {hasSoldOut && <button
+              <button
                 type="button"
-                aria-pressed={isInStockOnly}
-                onClick={() => setIsInStockOnly((current) => !current)}
-                className={cn(
-                  "min-h-10 rounded-full border px-4 text-xs font-semibold transition-colors duration-200 cursor-pointer",
-                  isInStockOnly
-                    ? "border-gold/50 bg-gold/15 text-gold"
-                    : "border-white/10 text-muted-foreground hover:text-foreground",
-                )}
+                aria-haspopup="dialog"
+                onClick={() => setIsFiltering(true)}
+                className="ml-auto inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-foreground/15 px-4 text-xs font-semibold text-foreground transition-colors hover:border-accent"
               >
-                In stock only
-              </button>}
-
-              <label className="relative flex min-h-10 items-center rounded-full border border-white/10 text-xs font-semibold ml-auto">
-                <span className="sr-only">Sort pieces</span>
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as SortId)}
-                  className="min-h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-4 pr-9 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-gold [&>option]:bg-background [&>option]:text-foreground"
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-muted-foreground" />
-              </label>
+                <Sliders className="h-4 w-4 text-accent" /> Sort and filter
+                {countChoices(choices) + Number(sort !== "featured") > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold tabular-nums text-black">{countChoices(choices) + Number(sort !== "featured")}</span>
+                )}
+              </button>
 
               <span aria-live="polite" className="text-xs text-muted-foreground tabular-nums max-sm:w-full">
                 {visibleProducts.length} {visibleProducts.length === 1 ? "piece" : "pieces"}
@@ -770,6 +465,10 @@ function CategoriesPage() {
             </div>
           </div>
         </section>
+      )}
+
+      {isFiltering && (
+        <FilterPanel products={filteredProducts} count={visibleProducts.length} choices={choices} sort={sort} onChange={setChoices} onSort={setSort} onClose={() => setIsFiltering(false)} />
       )}
 
       {/* Main Content Area: Collections Grid OR New Arrivals Multi-Row View OR Standard Product Grid */}

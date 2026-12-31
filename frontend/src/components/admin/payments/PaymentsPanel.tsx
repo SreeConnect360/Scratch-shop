@@ -4,7 +4,7 @@ import type { AdminOrder } from "@/lib/fulfillment";
 import { describePaymentMessage } from "@/lib/payment-messages";
 import { getPaymentTotals, hasActiveDowntime } from "@/lib/payment-totals";
 import { fetchRazorpayWebhookEvents, type RazorpayWebhookEvent } from "@/lib/supabase-razorpay-webhooks";
-import { describePayment, formatRupees, formatWhen, getOnlineRefundDue, isCashOnDelivery, summarizeItems } from "../fulfillment/fulfillment-view";
+import { describePayment, formatRupees, formatWhen, getRefundDue, isCashOnDelivery, summarizeItems } from "../fulfillment/fulfillment-view";
 import { ActionButton, SearchBox, StageTabs, useAction } from "../fulfillment/shared";
 
 const RAZORPAY_WEBHOOK_URL = "https://api.reevibes.com/api/webhooks/razorpay";
@@ -50,7 +50,7 @@ function Figure({ label, amount, note }: { label: string; amount: number; note: 
 }
 
 function OrderPayment({ order, onOpenOrder, onOpenCustomer }: { order: AdminOrder } & Omit<PaymentsPanelProps, "orders">) {
-  const due = getOnlineRefundDue(order);
+  const due = getRefundDue(order);
   return (
     <li className="grid items-center gap-x-6 gap-y-2 py-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.4fr)_auto]">
       <div className="min-w-0">
@@ -103,7 +103,7 @@ export function PaymentsPanel({ orders, onOpenOrder, onOpenCustomer }: PaymentsP
       online: newestFirst.filter(paidOnline),
       wallet: newestFirst.filter(usedWallet),
       cash: newestFirst.filter(isCashOnDelivery),
-      due: newestFirst.filter((order) => getOnlineRefundDue(order) > 0),
+      due: newestFirst.filter((order) => getRefundDue(order) > 0),
     };
   }, [orders]);
   const counts: Record<View, number> = {

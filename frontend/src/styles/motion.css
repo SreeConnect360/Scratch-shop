@@ -173,3 +173,24 @@ body:has([role="dialog"][data-state="open"], [role="alertdialog"]) :is(.ai-assis
   height: max(100%, 44px);
   translate: -50% -50%;
 }
+
+/* An order went through: the screen moves from the shop's dark to green, and confetti flies out once from behind the tick. */
+.order-placed {
+  background-color: #047857;
+  background-image: radial-gradient(circle at 50% 38%, #10b981 0%, transparent 62%);
+  animation: motion-appear var(--motion-base) var(--motion-enter), order-placed-color 1100ms var(--motion-move) backwards;
+}
+@keyframes order-placed-color {
+  from { background-color: #17130a; }
+  45% { background-color: #8a6a14; }
+}
+.confetti { opacity: 0; animation: confetti-fly 1700ms cubic-bezier(0.15, 0.7, 0.3, 1) var(--wait) 1; }
+@keyframes confetti-fly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(0.4); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 11rem)) rotate(var(--spin)) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-placed { animation: none; }
+  .confetti { display: none; }
+}

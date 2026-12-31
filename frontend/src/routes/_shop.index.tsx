@@ -10,6 +10,7 @@ import { HeroBanner } from "@/components/home/HeroBanner";
 import { Rail } from "@/components/home/Rail";
 import { RailProduct } from "@/components/home/RailProduct";
 import { ReviewsSection, type FeaturedReview } from "@/components/home/ReviewsSection";
+import { ShowroomSection } from "@/components/home/ShowroomSection";
 import { getActiveSlides, SubBanner } from "@/components/home/SubBanner";
 import { HomeSkeleton } from "@/components/shop/Skeletons";
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed";
@@ -23,7 +24,9 @@ import {
 } from "@/lib/homepage-content";
 import { getSectionTitle } from "@/lib/homepage-layout";
 import { DEFAULT_HOMEPAGE_LAYOUT, usePortal } from "@/lib/portal-state";
+import { storeScripts } from "@/lib/seo";
 import { getCollectionSlug } from "@/lib/slug";
+import type { Storefront } from "@/lib/storefront";
 import { cn } from "@/lib/utils";
 
 const RAIL_SIZE = 8;
@@ -31,9 +34,12 @@ const MIN_SOLD_FOR_CHART = 3;
 const CUSTOM_LINE_SIZE = 6;
 const RECENT_SIZE = 8;
 const DEFAULT_LOW_STOCK = 5;
+/** These reach from edge to edge. */
+const WIDE_SECTIONS = new Set(["hero", "showroom"]);
 
 export const Route = createFileRoute("/_shop/")({
-  head: () => ({
+  head: ({ matches }) => ({
+    scripts: storeScripts((matches[0]?.loaderData as Storefront | null | undefined)?.contact),
     meta: [
       { title: "ReeVibes — Fashion for women and men" },
       { name: "description", content: "Shop new arrivals, best sellers and curated collections at ReeVibes. Free shipping and 7-day returns." },
@@ -91,6 +97,11 @@ function ShopHome() {
           products={pickProducts(products, bucket.productIds)}
         />
       );
+    },
+    showroom: () => {
+      const filled = collections.filter((bucket) => !bucket.hidden && pickProducts(products, bucket.productIds).length > 0);
+      const bucket = filled.find(({ id }) => id === layout.showroom?.bucketId) ?? filled[0];
+      return bucket && <ShowroomSection collection={bucket} slug={getCollectionSlug(bucket, collections)} products={products} />;
     },
     bestSellers: () => {
       const chosen = layout.bestSellers?.autoMode ? [] : pickProducts(products, layout.bestSellers?.manualProducts);
@@ -160,7 +171,7 @@ function ShopHome() {
         const content = lines[id] ? lines[id]() : renderAddedSection(id);
         if (!content) return null;
         return (
-          <section key={id} id={id} className={cn(id !== "hero" && "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8")}>
+          <section key={id} id={id} className={cn(!WIDE_SECTIONS.has(id) && "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8")}>
             {content}
           </section>
         );

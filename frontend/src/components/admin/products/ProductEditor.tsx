@@ -4,7 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { AdminCard } from "@/components/layout/AdminCommon";
 import type { Product } from "@/lib/data";
-import { getDraftProblems, isPublished, matchCategory, parseMoney, type ProductDraft } from "@/lib/product-draft";
+import { fillFromText, getDraftProblems, isPublished, matchCategory, parseMoney, type ProductDraft } from "@/lib/product-draft";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { AdminField, FIELD_CLASS, TEXTAREA_CLASS } from "../AdminField";
 import { ActionButton } from "../fulfillment/shared";
@@ -27,6 +28,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     </AdminCard>
   );
 }
+
+/** Fields the care text and the search result are written from. */
+const DESCRIBING = new Set<keyof ProductDraft>(["name", "description", "color", "fabric", "type", "category"]);
 
 const hasProblems = (draft: ProductDraft) => Object.keys(getDraftProblems(draft)).length > 0;
 
@@ -51,9 +55,12 @@ export function ProductEditor({ initialDrafts, categories, onSave, onClose }: Pr
 
   const update = (patch: Partial<ProductDraft>) =>
     setDrafts((current) => current.map((entry) => (entry.key === draft.key ? { ...entry, ...patch } : entry)));
+  /** The title and description fill the empty boxes below them, and keep what they filled up to date. */
+  const describe = (patch: Partial<ProductDraft>, isForced = false) =>
+    setDrafts((current) => current.map((entry) => (entry.key === draft.key ? fillFromText(entry, { ...entry, ...patch }, categories, isForced) : entry)));
   const bind = (field: "name" | "brand" | "description" | "category" | "price" | "oldPrice" | "color" | "fabric" | "type" | "badge" | "sku" | "storyTitle" | "story" | "details" | "seoTitle" | "seoDescription") => ({
     value: draft[field],
-    onChange: (event: { target: { value: string } }) => update({ [field]: event.target.value }),
+    onChange: (event: { target: { value: string } }) => (DESCRIBING.has(field) ? describe : update)({ [field]: event.target.value }),
   });
 
   const handleClose = () => {
@@ -129,14 +136,14 @@ export function ProductEditor({ initialDrafts, categories, onSave, onClose }: Pr
         <div className="space-y-6">
           <Group title="The product">
             <AdminField label="Name" error={problems.name}><input className={FIELD_CLASS} aria-invalid={Boolean(problems.name)} {...bind("name")} /></AdminField>
-            <AdminField label="Description" hint="Shown under the name on the product page."><textarea rows={4} className={TEXTAREA_CLASS} {...bind("description")} /></AdminField>
+            <AdminField label="Description" hint="Shown under the name on the product page. Colour, fabric, category, care and the search result are filled in from the name and this text."><textarea rows={4} className={TEXTAREA_CLASS} {...bind("description")} /></AdminField>
             <div className="grid gap-4 sm:grid-cols-2">
               <AdminField label="Category" hint="Pick one from the list, or type a new one." error={problems.category}>
                 <input className={FIELD_CLASS} list="product-categories" aria-invalid={Boolean(problems.category)} {...bind("category")} onBlur={() => update({ category: matchCategory(draft.category, categories) })} />
                 <datalist id="product-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist>
               </AdminField>
               <AdminField label="For">
-                <select className={FIELD_CLASS} value={draft.gender} onChange={(event) => update({ gender: event.target.value as Product["gender"] })}>
+                <select className={FIELD_CLASS} value={draft.gender} onChange={(event) => describe({ gender: event.target.value as Product["gender"] })}>
                   <option>Women</option><option>Men</option><option>Unisex</option>
                 </select>
               </AdminField>
@@ -160,6 +167,15 @@ export function ProductEditor({ initialDrafts, categories, onSave, onClose }: Pr
               <AdminField label="Colour"><input className={FIELD_CLASS} {...bind("color")} /></AdminField>
             </div>
           </Group>
+          <Group title="Payment">
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm text-foreground">
+              <span>
+                Cash on delivery
+                <span className="block text-xs text-muted-foreground">Shown at checkout when every piece in the bag allows it.</span>
+              </span>
+              <Switch checked={draft.codEnabled} onCheckedChange={(codEnabled) => update({ codEnabled })} />
+            </label>
+          </Group>
           <details className="liquid-glass p-6">
             <summary className="cursor-pointer font-serif text-lg text-foreground">More details <span className="font-sans text-sm text-muted-foreground">(optional)</span></summary>
             <div className="mt-4 space-y-4">
@@ -174,6 +190,7 @@ export function ProductEditor({ initialDrafts, categories, onSave, onClose }: Pr
               <AdminField label="Care and specifications" hint="Write *#Heading#* for a section, **Text** for a subheading and *Label : value* for each line.">
                 <textarea rows={6} className={TEXTAREA_CLASS} placeholder={"*#Care#*\n*Wash : Cold, inside out*"} {...bind("details")} />
               </AdminField>
+              <ActionButton onClick={() => describe({}, true)}>Write care and search texts again</ActionButton>
               <AdminField label="Title in search results"><input className={FIELD_CLASS} {...bind("seoTitle")} /></AdminField>
               <AdminField label="Description in search results"><textarea rows={2} className={TEXTAREA_CLASS} {...bind("seoDescription")} /></AdminField>
             </div>

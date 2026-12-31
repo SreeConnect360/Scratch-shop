@@ -1,5 +1,9 @@
 export { isListed as isPublished } from "./bag";
 import type { Product } from "./data";
+import {
+  readFacts, writeKeywords, writeSearchDescription, writeSearchTitle, writeSpecifications, type DescribedProduct,
+} from "./product-facts";
+import { withoutOffer } from "./quick-offer";
 import { getStockRow, parseUnits, sortSizes } from "./stock-table";
 
 export interface SizeDraft {
@@ -34,6 +38,8 @@ export interface ProductDraft {
   details: string;
   seoTitle: string;
   seoDescription: string;
+  /** Shoppers may pay for it in cash when it arrives. */
+  codEnabled: boolean;
 }
 
 export type DraftField = "name" | "price" | "oldPrice" | "category" | "photos" | "sizes";
@@ -58,10 +64,13 @@ export function createBlankDraft(): ProductDraft {
     key: newKey(), name: "", brand: DEFAULT_BRAND, description: "", category: "", gender: "Women", price: "", oldPrice: "",
     photos: [], sizes: ["S", "M", "L", "XL"].map((size) => ({ size, units: "" })), color: "", fabric: "", type: "", badge: "",
     sku: newSku(), storyTitle: "", story: "", details: "", seoTitle: "", seoDescription: "",
+    codEnabled: false,
   };
 }
 
-export function toDraft(product: Product): ProductDraft {
+/** The usual price is edited, not the offer's, so ending an offer brings back the right one. */
+export function toDraft(shown: Product): ProductDraft {
+  const product = withoutOffer(shown);
   const price = parseMoney(product.price);
   const oldPrice = parseMoney(product.originalPrice);
   const photos = product.images?.filter(Boolean) ?? [];
@@ -87,6 +96,36 @@ export function toDraft(product: Product): ProductDraft {
     details: product.productInfo ?? "",
     seoTitle: product.seoTitle ?? "",
     seoDescription: product.seoDescription ?? "",
+    codEnabled: Boolean(product.codEnabled),
+  };
+}
+
+const DEFAULT_GENDER: Product["gender"] = "Women";
+
+/**
+ * Fills what the title and the description say: colour, fabric, category, who it is for, care and specifications, and
+ * the search result. It replaces only its own words and empty boxes; anything the owner wrote stays. With `isForced`
+ * the care and search texts are written again even over the owner's.
+ */
+export function fillFromText(before: ProductDraft, after: ProductDraft, categories: readonly string[], isForced = false): ProductDraft {
+  const old = readFacts(before.name, before.description, categories);
+  const now = readFacts(after.name, after.description, categories);
+  const follow = (current: string, was: string, is: string) => (current.trim() === "" || current === was ? is || (current === was ? "" : current) : current);
+  const isNew = !after.source;
+  const facts: ProductDraft = {
+    ...after,
+    color: follow(after.color, old.color, now.color),
+    fabric: follow(after.fabric, old.fabric, now.fabric),
+    category: follow(after.category, old.category, now.category),
+    gender: isNew && now.gender && after.gender === (old.gender || DEFAULT_GENDER) ? now.gender : after.gender,
+  };
+  const rewrite = (current: string, write: (product: DescribedProduct) => string) =>
+    isForced || current.trim() === "" || current === write(before) ? write(facts) : current;
+  return {
+    ...facts,
+    details: rewrite(facts.details, writeSpecifications),
+    seoTitle: rewrite(facts.seoTitle, writeSearchTitle),
+    seoDescription: rewrite(facts.seoDescription, writeSearchDescription),
   };
 }
 
@@ -153,6 +192,8 @@ export function finalizeDraft(draft: ProductDraft, isLive: boolean): Omit<Produc
     productInfo: draft.details.trim(),
     seoTitle: draft.seoTitle.trim(),
     seoDescription: draft.seoDescription.trim(),
+    seoKeywords: writeKeywords(draft),
+    codEnabled: draft.codEnabled,
     status: isLive ? "PUBLISHED" : "UNPUBLISHED",
     visibility: isLive ? "VISIBLE" : "HIDDEN",
   } as Omit<Product, "id">;

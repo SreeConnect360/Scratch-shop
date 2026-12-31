@@ -4,7 +4,7 @@ import { DEFAULT_HOMEPAGE_LAYOUT } from "./portal-state";
 export type HomepageLayout = Record<string, any> & { sectionOrder: string[] };
 
 const EDITABLE_SECTIONS = [
-  "announcement", "hero", "categories", "trending", "newArrivals", "campaign", "collections",
+  "announcement", "hero", "categories", "trending", "newArrivals", "campaign", "collections", "showroom",
   "bestSellers", "limitedStock", "influencerPicks", "reviews", "recentlyViewed", "brandStory", "footer", "chatbot",
 ] as const;
 
@@ -23,7 +23,13 @@ export function normalizeHomepageLayout(saved: Record<string, any>): HomepageLay
   const savedOrder: string[] = Array.isArray(saved.sectionOrder) ? saved.sectionOrder : defaults.sectionOrder;
   const known = savedOrder.filter((id) => !RETIRED_SECTIONS.includes(id));
   const missing = EDITABLE_SECTIONS.filter((id) => !known.includes(id));
-  return { ...defaults, ...saved, ...sections, sectionOrder: [...known, ...missing] };
+  return { ...defaults, ...saved, ...sections, sectionOrder: missing.reduce<string[]>(insertSection, known) };
+}
+
+/** The rail starts right after the collection it belongs to; anything else goes last. */
+function insertSection(order: string[], id: string): string[] {
+  const spot = id === "showroom" ? order.indexOf("collections") : -1;
+  return spot === -1 ? [...order, id] : [...order.slice(0, spot + 1), id, ...order.slice(spot + 1)];
 }
 
 export function getMovableSections(order: readonly string[]): string[] {
@@ -74,7 +80,8 @@ const SECTION_NAMES: Record<string, string> = {
   trending: "Trending",
   newArrivals: "New arrivals",
   campaign: "Campaign",
-  collections: "Collections",
+  collections: "Collection with cover",
+  showroom: "Collections rail (3D)",
   bestSellers: "Best sellers",
   limitedStock: "Almost sold out",
   influencerPicks: "Hand-picked",

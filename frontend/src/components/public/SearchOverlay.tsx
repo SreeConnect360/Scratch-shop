@@ -7,7 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, ArrowRight } from "@/components/icons";
 import { Link, useRouter } from "@tanstack/react-router";
 import { getProductPricing } from "@/lib/product-pricing";
+import { searchProducts } from "@/lib/shop-search";
 import { getProductSlug } from "@/lib/slug";
+
+const MOST_RESULTS = 6;
 
 interface SearchOverlayProps {
   isOpen: boolean;
@@ -21,12 +24,9 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
   const inputRef = useRef<HTMLInputElement>(null);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return products.filter((p) => 
-      (p.name || "").toLowerCase().includes(q) || 
-      (p.house || "").toLowerCase().includes(q)
-    ).slice(0, 6);
+    if (!query.trim()) return [];
+    const { exact, near } = searchProducts(products, query);
+    return [...exact, ...near].slice(0, MOST_RESULTS);
   }, [query, products]);
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search luxury fashion curation…"
+                placeholder="Search clothes, brands, colours"
                 aria-label="Search products"
                 className="w-full [&::-webkit-search-cancel-button]:hidden bg-transparent text-lg text-ink placeholder:text-ink-muted/50 focus:outline-none border-none outline-none ring-0 text-foreground"
               />
@@ -95,7 +95,7 @@ export default function SearchOverlay({ isOpen, onClose, products }: SearchOverl
               <ul role="list" className="motion-stagger border-t border-white/10 p-2 space-y-1">
                 {results.length === 0 && (
                   <li className="px-4 py-6 text-center text-sm text-ink-muted">
-                    Nothing found for “{query}” — try different tags or collections.
+                    Nothing found for “{query}”. Try fewer or other words.
                   </li>
                 )}
                 {results.map((p) => (

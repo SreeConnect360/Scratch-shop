@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { LogOut } from "@/components/icons";
 import type { PlatformUser } from "@/lib/data";
+import { onlyLetters } from "@/lib/names";
 import { splitPhone } from "@/lib/phone";
 import { COUNTRIES, DIALING_CODES } from "@/lib/places";
 import { usePortal, type PortalUser } from "@/lib/portal-state";
@@ -29,6 +30,9 @@ export function ProfileSection({ user }: { user: PortalUser }) {
   const saved = readForm(user);
   const isChanged = (Object.keys(form) as (keyof typeof form)[]).some((key) => form[key] !== saved[key]);
   const change = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [key]: event.target.value });
+
+  /** Letters of any language, spaces, and the marks real names have. */
+  const changeName = (key: "firstName" | "lastName") => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: onlyLetters(event.target.value) });
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -64,8 +68,8 @@ export function ProfileSection({ user }: { user: PortalUser }) {
     <>
       <form onSubmit={save} noValidate className={`${CARD} space-y-5 p-5 sm:p-6`}>
         <div className="grid gap-5 sm:grid-cols-2">
-          <LabelledField label="First name"><input autoComplete="given-name" value={form.firstName} onChange={change("firstName")} className={FIELD} /></LabelledField>
-          <LabelledField label="Last name" isOptional><input autoComplete="family-name" value={form.lastName} onChange={change("lastName")} className={FIELD} /></LabelledField>
+          <LabelledField label="First name"><input autoComplete="given-name" value={form.firstName} onChange={changeName("firstName")} className={FIELD} /></LabelledField>
+          <LabelledField label="Last name" isOptional><input autoComplete="family-name" value={form.lastName} onChange={changeName("lastName")} className={FIELD} /></LabelledField>
           <div className="space-y-1.5">
             <p className="text-sm font-semibold text-foreground">Email</p>
             <p className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-foreground/10 pl-4 text-sm text-muted-foreground">

@@ -8,7 +8,7 @@ import { useInBrowser } from "@/hooks/use-in-browser";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   LayoutGrid, Users, Menu, X, ShoppingBag, Truck,
-  RefreshCw, Ticket, Star, Layers, CreditCard, Palette, Boxes, ArrowUpRight, Bell
+  RefreshCw, Ticket, Star, Contact, Layers, CreditCard, Palette, Boxes, ArrowUpRight, Bell
 } from "lucide-react";
 import { BrandLogo, ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ShopAdminPortal } from "./ShopAdminPortal";
@@ -26,6 +26,7 @@ const SHOP_NAV = [
   { to: "/admin", search: { tab: "coupons" }, label: "Coupons", icon: Ticket },
   { to: "/admin", search: { tab: "notifications" }, label: "Notifications", icon: Bell },
   { to: "/admin", search: { tab: "reviews" }, label: "Reviews", icon: Star },
+  { to: "/admin", search: { tab: "contact" }, label: "Contact details", icon: Contact },
 ] as const;
 
 function NavList({ id, onClick }: { id: string; onClick?: () => void }) {

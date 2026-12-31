@@ -73,6 +73,10 @@ export function apiGet<T>(path: string): Promise<T> {
   return apiSend("GET", path);
 }
 
+export function apiDelete<T>(path: string): Promise<T> {
+  return apiSend("DELETE", path);
+}
+
 export function apiPost<T>(path: string, body: unknown = {}): Promise<T> {
   return apiSend("POST", path, body);
 }

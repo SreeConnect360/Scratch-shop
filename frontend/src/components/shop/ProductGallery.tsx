@@ -8,6 +8,8 @@ import { SmartImage } from "./SmartImage";
 type Props = {
   photos: string[];
   name: string;
+  /** What the photos show, also for image search. */
+  alt: string;
   /** Buttons laid over the top of the photo. */
   children?: ReactNode;
 };
@@ -16,7 +18,7 @@ const ARROW =
   "absolute top-1/2 z-10 hidden h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/80 md:flex";
 
 /** Product photos: swipe or use the arrows to browse, press one to open it full screen. */
-export function ProductGallery({ photos, name, children }: Props) {
+export function ProductGallery({ photos, name, alt, children }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -74,7 +76,7 @@ export function ProductGallery({ photos, name, children }: Props) {
               onClick={() => setIsOpen(true)}
               className="h-full w-full shrink-0 cursor-zoom-in snap-start snap-always"
             >
-              <SmartImage src={photo} widths={GALLERY_WIDTHS} sizes={GALLERY_SIZES} isFirst={place === 0} loading="eager" alt={place === 0 ? name : ""} className="h-full w-full object-cover" />
+              <SmartImage src={photo} widths={GALLERY_WIDTHS} sizes={GALLERY_SIZES} isFirst={place === 0} loading="eager" alt={place === 0 ? alt : `${alt}, photo ${place + 1}`} className="h-full w-full object-cover" />
             </button>
           ))}
         </div>

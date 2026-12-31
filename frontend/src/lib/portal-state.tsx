@@ -5,13 +5,15 @@
 
 import { readBag, withoutDeleted } from "./bag";
 import { leavePush } from "./browser-push";
-import { CONTACT_EMAIL } from "./contact";
+import { CONTACT_EMAIL, DEFAULT_CONTACT, fetchStoreContact, type StoreContact } from "./contact";
 import { photoList } from "./photo-address";
 import type { SavedRecord } from "./fulfillment";
 import type { SavedStock } from "./supabase-size-stock";
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import { useInBrowser } from "@/hooks/use-in-browser";
 import { BACKEND_URL } from "./config";
+import type { AddressDraft } from "./saved-address";
+import { readOffer, withOffer, withoutOffer, type QuickOffer } from "./quick-offer";
 import { atMostEvery, isChangeNotice, LAST_CHANGE_KEY } from "./shop-sync";
 import {
   apiFetch,
@@ -332,6 +334,14 @@ export type PortalState = {
     customerName?: string;
     cancelReason?: string;
     cancelNote?: string;
+    ownCourier?: boolean;
+    trackingUrl?: string;
+    paymentDetail?: string;
+    refundStatus?: string;
+    refundAmount?: number;
+    refundTo?: string;
+    refundReference?: string;
+    refundProblem?: string;
   }>>;
   coupons: ShopCoupon[];
   walletGiftCards: WalletGiftCard[];
@@ -346,6 +356,7 @@ export type PortalState = {
   productPurchases: Record<string, number>; // Keep track of purchases for trending logic
   homepageLayout: any;
   homepageLayoutDraft: any;
+  contact: StoreContact;
 };
 
 const DEFAULT_REVIEWS: Record<string, ProductReview[]> = {};
@@ -473,6 +484,11 @@ export const DEFAULT_HOMEPAGE_LAYOUT = {
     focalY: 50,
     scale: 1.0
   },
+  /** The clothes rail of the Collections page. Off until the admin turns it on. */
+  showroom: {
+    enabled: false,
+    bucketId: ""
+  },
   collections: {
     enabled: true,
     title: "Premium Collection",
@@ -582,7 +598,8 @@ const DEFAULT: PortalState = {
   productCartAdditions: {},
   productPurchases: {},
   homepageLayout: DEFAULT_HOMEPAGE_LAYOUT,
-  homepageLayoutDraft: DEFAULT_HOMEPAGE_LAYOUT
+  homepageLayoutDraft: DEFAULT_HOMEPAGE_LAYOUT,
+  contact: DEFAULT_CONTACT
 };
 
 /** Tells the admin that a change is only on this screen and did not reach the database. */
@@ -601,7 +618,8 @@ function requireSaved<T extends { ok: boolean; error?: string }>(result: T): T {
 }
 
 /** The shop reads the database; the backend keeps its own copy, which only needs to follow. */
-function mirrorProductToBackend(method: "POST" | "PUT", path: string, product: Record<string, any>): void {
+function mirrorProductToBackend(method: "POST" | "PUT", path: string, edited: Record<string, any>): void {
+  const product: Record<string, any> = withoutOffer(edited);
   const prices = ["price", "originalPrice"].filter(key => product[key] !== undefined)
     .map(key => [key, String(product[key] ?? "").replace(/[^0-9.]/g, "")]);
   const body = { ...product, ...Object.fromEntries(prices) };
@@ -747,6 +765,8 @@ function mergeCarts(saved: CartItem[], added: CartItem[]): CartItem[] {
   return [...saved, ...added.filter((c) => !savedKeys.has(key(c)))];
 }
 
+/** The server's word for it; Shiprocket collects cash only when the method contains "COD". */
+export const CASH_ON_DELIVERY = "Cash on Delivery (COD)";
 const ORDER_ATTEMPTS = 3;
 const ORDER_RETRY_DELAY_MS = 1500;
 
@@ -794,11 +814,15 @@ type Ctx = {
   removeAddress: (userId: string, index: number) => void;
   updateAddress: (userId: string, index: number, address: string) => void;
   setMajorAddress: (userId: string, address: string) => void;
-  createOrder: (userId: string, order: { items: CartItem[]; total: number; address: string; appliedCoupon?: string; paymentStatus?: string; razorpayPaymentId?: string; razorpayOrderId?: string; razorpaySignature?: string; walletAmountUsed?: number; razorpayAmountPaid?: number; paymentMethod?: string }) => Promise<string>;
+  createOrder: (userId: string, order: { items: CartItem[]; total: number; address: string; deliverTo?: AddressDraft; appliedCoupon?: string; paymentStatus?: string; razorpayPaymentId?: string; razorpayOrderId?: string; razorpaySignature?: string; walletAmountUsed?: number; razorpayAmountPaid?: number; paymentMethod?: string }) => Promise<string>;
   /** Shows an order or return the server has just changed, without waiting for the next reload. */
   applySavedOrder: (saved: SavedRecord) => void;
   applySavedReturn: (saved: SavedRecord) => void;
   applySavedStock: (id: string, stock: SavedStock) => void;
+  /** Shows the balance the server answered with. */
+  setWalletBalance: (userId: string, walletBalance: number) => void;
+  setContact: (contact: StoreContact) => void;
+  setOffer: (productId: string, offer: QuickOffer | undefined) => void;
   cancelOrder: (userId: string, orderId: string, reason?: string, note?: string) => Promise<any>;
   addCoupon: (coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string }) => Promise<void>;
   updateCoupon: (originalCode: string, coupon: { code: string; discount: number; type?: "fixed" | "percentage" | "wallet"; expiryDate?: string; usageLimit?: number; userEligibility?: string; productType?: string; brand?: string; active?: boolean }) => Promise<void>;
@@ -870,8 +894,8 @@ interface PortalProviderProps {
 
 function applyStorefront(state: PortalState, storefront: Storefront | null): PortalState {
   if (!storefront) return state;
-  const { products, buckets, homepageLayout } = storefront;
-  return { ...state, products, buckets, homepageLayout: homepageLayout ?? state.homepageLayout };
+  const { products, buckets, homepageLayout, contact } = storefront;
+  return { ...state, products, buckets, homepageLayout: homepageLayout ?? state.homepageLayout, contact: contact ?? state.contact };
 }
 
 export function PortalProvider({ storefront, children }: PortalProviderProps) {
@@ -988,13 +1012,15 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
         supabaseCouponsRes,
         supabaseGiftCardsRes,
         supabaseCustomersRes,
-        supabaseOrdersRes
+        supabaseOrdersRes,
+        contactRes
       ] = await Promise.allSettled([
         ...catalog,
         fetchCouponsFromSupabase(),
         fetchWalletGiftCardsFromSupabase(),
         fetchCustomerAccountsFromSupabase(),
-        fetchAllShopOrdersFromSupabase()
+        fetchAllShopOrdersFromSupabase(),
+        fetchStoreContact()
       ]);
 
       await showCatalog;
@@ -1068,7 +1094,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
 
               const primaryImg = imgs[0] || p.image || p.img || "";
 
-              return {
+              return withOffer({
                 ...p,
                 id: String(p.id),
                 house: p.house || p.brand || "ReeVibes",
@@ -1076,7 +1102,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
                 images: imgs.length > 0 ? imgs : [primaryImg],
                 image: primaryImg,
                 img: primaryImg
-              };
+              }, readOffer(p));
             });
           }
         }
@@ -1288,6 +1314,14 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
             statusHistoryJson: typeof o.status_history_json === "object" ? JSON.stringify(o.status_history_json) : (o.status_history_json || undefined),
             walletAmountUsed: o.wallet_amount_used ? Number(o.wallet_amount_used) : undefined,
             razorpayAmountPaid: o.razorpay_amount_paid ? Number(o.razorpay_amount_paid) : undefined,
+            ownCourier: Boolean(o.own_courier),
+            trackingUrl: o.tracking_url || undefined,
+            paymentDetail: o.payment_detail || undefined,
+            refundStatus: o.refund_status || undefined,
+            refundAmount: o.refund_amount ? Number(o.refund_amount) : undefined,
+            refundTo: o.refund_to || undefined,
+            refundReference: o.refund_reference || undefined,
+            refundProblem: o.refund_problem || undefined,
             cancelReason: o.cancel_reason || undefined,
             cancelNote: o.cancel_note || undefined
           });
@@ -1442,7 +1476,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           const match = mappedCustomers.find((u: any) => u.id === currentUser.id || u.email?.toLowerCase() === currentUser.email?.toLowerCase());
           if (match) {
             if (match.status?.toLowerCase() === "suspended") {
-              toast.error(`This account has been suspended. For any questions, email ${CONTACT_EMAIL}`);
+              toast.error(`This account has been suspended. For any questions, email ${s.contact.email}`);
               nextUser = null;
             } else {
               nextUser = {
@@ -1521,6 +1555,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
 
         return {
           ...s,
+          contact: (contactRes.status === "fulfilled" ? contactRes.value : null) ?? s.contact,
           user: nextUser,
           vendors: mappedVendors,
           // What could not be loaded stays as it was. An empty shelf would drop real pieces from the bag.
@@ -1570,7 +1605,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           if (msg.data.type === "ACCOUNT_SUSPENDED") {
             setState(s => {
               if (s.user && (s.user.id === msg.data.userId || s.user.email?.toLowerCase() === msg.data.email?.toLowerCase())) {
-                toast.error(`This account has been suspended. For any questions, email ${CONTACT_EMAIL}`);
+                toast.error(`This account has been suspended. For any questions, email ${s.contact.email}`);
                 const next = { ...s, user: null };
                 save(next);
                 return next;
@@ -1747,11 +1782,14 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
     setMajorAddress: (userId, address) => storeAddresses(userId, list => [address, ...list.filter(saved => saved !== address)]),
     createOrder: async (userId, order) => {
       const walletUsed = order.walletAmountUsed || 0;
-      const razorpayPaid = order.razorpayAmountPaid ?? order.total - walletUsed;
+      const isCash = order.paymentMethod === CASH_ON_DELIVERY;
+      const razorpayPaid = isCash ? 0 : order.razorpayAmountPaid ?? order.total - walletUsed;
       const placed = await placeOrder({
         itemsJson: JSON.stringify(order.items),
         total: order.total,
         address: order.address,
+        deliverTo: order.deliverTo,
+        paymentMethod: order.paymentMethod,
         walletAmountUsed: walletUsed,
         razorpayAmountPaid: razorpayPaid,
         razorpayOrderId: order.razorpayOrderId || null,
@@ -1761,7 +1799,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       });
       lastCartMutationRef.current = Date.now();
       const orderId = placed.id;
-      const payMethod = walletUsed > 0 && razorpayPaid > 0 ? "Wallet + Razorpay" : walletUsed > 0 ? "ReeVibes Wallet" : "Razorpay Gateway";
+      const payMethod = isCash ? CASH_ON_DELIVERY : walletUsed > 0 ? "ReeVibes Wallet" : "Razorpay Gateway";
       const newOrder = {
         id: orderId,
         date: new Date().toISOString(),
@@ -1769,7 +1807,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
         total: order.total,
         status: "Processing",
         address: order.address,
-        paymentStatus: "Paid" as any,
+        paymentStatus: (isCash ? "Pending" : "Paid") as any,
         razorpayPaymentId: order.razorpayPaymentId || undefined,
         razorpayOrderId: order.razorpayOrderId || undefined,
         razorpaySignature: order.razorpaySignature || undefined,
@@ -1855,9 +1893,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
           id: `n-${Date.now()}`,
           icon: "order",
           title: "Order Placed Successfully",
-          body: walletUsed > 0 && razorpayPaid > 0
-            ? `Your order ${orderId} of ₹${order.total.toLocaleString()} was placed. (Paid ₹${walletUsed.toLocaleString()} via Wallet + ₹${razorpayPaid.toLocaleString()} via Razorpay)`
-            : `Your order ${orderId} for ₹${order.total.toLocaleString()} has been placed.`,
+          body: `Your order ${orderId} for ₹${order.total.toLocaleString()} has been placed.`,
           time: "now",
           unread: true
         };
@@ -1903,6 +1939,15 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
       notifyBroadcastSync();
       fetchBackendState(true);
     },
+    setWalletBalance: (userId, walletBalance) => storeSaved(s => ({
+      user: s.user?.id === userId ? { ...s.user, walletBalance } : s.user,
+      users: (s.users || []).map(u => u.id === userId ? { ...u, walletBalance } : u),
+      wallets: { ...s.wallets, [userId]: walletBalance },
+    })),
+    setContact: (contact) => storeSaved(() => ({ contact })),
+    setOffer: (productId, offer) => storeSaved(s => ({
+      products: s.products.map(p => p.id === productId ? withOffer(withoutOffer(p), offer) : p),
+    })),
     applySavedStock: (id, stock) => {
       setState(s => ({ ...s, products: s.products.map(p => p.id === id ? { ...p, ...stock } : p) }));
       notifyBroadcastSync();
@@ -2034,7 +2079,7 @@ export function PortalProvider({ storefront, children }: PortalProviderProps) {
         : await upsertCatalogProductToSupabase({ ...existing, ...patch, id, slug });
       const saved = requireSaved(result).product;
       setState(s => {
-        const next = { ...s, products: (s.products || []).map(p => p.id === id ? { ...p, ...patch, ...saved, id } : p) };
+        const next = { ...s, products: (s.products || []).map(p => p.id === id ? { ...withoutOffer(p), ...patch, ...saved, id } : p) };
         save(next);
         return next;
       });

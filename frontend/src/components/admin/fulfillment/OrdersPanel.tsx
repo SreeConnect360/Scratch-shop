@@ -5,7 +5,7 @@ import type { AdminOrder, SavedRecord } from "@/lib/fulfillment";
 import { ConfirmOrderDialog } from "./ConfirmOrderDialog";
 import { OrderDetailsDialog } from "./OrderDetailsDialog";
 import {
-  ORDER_STAGES, describePayment, describeSizes, formatRupees, formatWhen, getOnlineRefundDue, getOrderStage, getStatusTone, summarizeItems,
+  ORDER_STAGES, describePayment, describeSizes, formatRupees, formatWhen, getRefundDue, getOrderStage, getStatusTone, summarizeItems,
   type OrderStage,
 } from "./fulfillment-view";
 import { ActionButton, SearchBox, StageTabs } from "./shared";
@@ -96,7 +96,7 @@ interface OrderRowProps {
 }
 
 function OrderRow({ order, onOpen, onConfirm }: OrderRowProps) {
-  const refundDue = getOnlineRefundDue(order);
+  const refundDue = getRefundDue(order);
   const isWaiting = getOrderStage(order) === "confirm";
   return (
     <li className="grid items-center gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_auto]">
@@ -108,7 +108,7 @@ function OrderRow({ order, onOpen, onConfirm }: OrderRowProps) {
         <span className="text-sm tabular-nums">{formatRupees(order.total)}</span>
         <StatusChip status={order.status} tone={getStatusTone(order.status)} />
         <span className="w-full text-xs text-muted-foreground">
-          {refundDue > 0 ? `${formatRupees(refundDue)} still to refund` : order.trackingNumber && order.shiprocketOrderId ? `${order.courierPartner ?? "Courier"} · ${order.trackingNumber}` : describePayment(order)}
+          {refundDue > 0 ? `${formatRupees(refundDue)} still to refund` : order.trackingNumber && (order.shiprocketOrderId || order.ownCourier) ? `${order.courierPartner ?? "Courier"} · ${order.trackingNumber}` : describePayment(order)}
         </span>
       </div>
       <div className="flex gap-2 sm:justify-end">

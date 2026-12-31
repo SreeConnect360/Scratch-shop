@@ -2,7 +2,8 @@ import { isListed } from "@/lib/bag";
 import { ProductGridSkeleton } from "@/components/shop/Skeletons";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { searchProducts } from "@/lib/shop-search";
 import { usePortal } from "@/lib/portal-state";
 import { ArrowRight } from "@/components/icons";
 import { FadeUp } from "@/components/motion/Reveal";
@@ -23,15 +24,14 @@ export const Route = createFileRoute("/_shop/search")({
   component: SearchResultsPage,
 });
 
+const ENOUGH = 8;
+const MOST_NEAR = 12;
+
 function SearchResultsPage() {
   const { q = "" } = Route.useSearch();
   const { state, toggleShopWishlist, addToShopCart, isProductsLoading } = usePortal();
 
-  // Display all live published products from database catalog
-  const products = (state.products || []).filter(
-    p => isListed(p) &&
-    p.visibility !== "HIDDEN"
-  );
+  const products = useMemo(() => (state.products || []).filter(isListed), [state.products]);
   const user = state.user;
   const wishlist = state.shopWishlist[user?.id || ""];
 
@@ -47,68 +47,10 @@ function SearchResultsPage() {
 
   const cardVariant = isDesktop ? "horizontal" as const : "default" as const;
 
-  // Split query into keywords
-  const keywords = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
-
-  let mainProducts: typeof products = [];
-  let relatedProducts: typeof products = [];
-
-  if (keywords.length > 0) {
-    products.forEach((p: any) => {
-      let score = 0;
-      keywords.forEach((kw: string) => {
-        const name = (p.name || "").toLowerCase();
-        const house = (p.house || "").toLowerCase();
-        const category = (p.category || "").toLowerCase();
-        const gender = (p.gender || "").toLowerCase();
-        const fabric = (p.fabricMaterial || "").toLowerCase();
-        const tags = (p.tags || []).map((t: string) => t.toLowerCase());
-        const tag = (p.tag || "").toLowerCase();
-
-        // Check gender
-        if (["men", "man", "gentlemen", "boy", "male"].includes(kw)) {
-          if (gender === "men" || gender === "unisex") {
-            score++;
-            return;
-          }
-        }
-        if (["women", "woman", "lady", "ladies", "girl", "female"].includes(kw)) {
-          if (gender === "women" || gender === "unisex") {
-            score++;
-            return;
-          }
-        }
-
-        // Check category (handle plurals/singulars)
-        const catNorm = category.replace("s", "");
-        const kwNorm = kw.replace("s", "");
-        if (catNorm.includes(kwNorm) || kwNorm.includes(catNorm)) {
-          score++;
-          return;
-        }
-
-        // Check general text fields
-        if (
-          name.includes(kw) ||
-          house.includes(kw) ||
-          fabric.includes(kw) ||
-          tag.includes(kw) ||
-          tags.some((t: string) => t.includes(kw))
-        ) {
-          score++;
-          return;
-        }
-      });
-
-      if (score === keywords.length) {
-        mainProducts.push(p);
-      } else if (score > 0) {
-        relatedProducts.push(p);
-      }
-    });
-  } else {
-    mainProducts = products;
-  }
+  const { exact, near, corrected } = useMemo(() => searchProducts(products, q), [products, q]);
+  const mainProducts = exact;
+  // A full page of what was asked for needs no second-best list below it.
+  const relatedProducts = exact.length >= ENOUGH ? [] : near.slice(0, MOST_NEAR);
 
   const totalFound = mainProducts.length + relatedProducts.length;
 
@@ -116,7 +58,8 @@ function SearchResultsPage() {
     <div className="min-h-[70svh] py-6 sm:py-12 px-4 lg:px-8 max-w-5xl mx-auto">
       <FadeUp className="mb-5 sm:mb-8">
         <h1 className="text-balance font-serif text-2xl leading-tight tracking-tight sm:text-4xl">Results for “{q || "everything"}”</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{isProductsLoading ? "Searching…" : `${totalFound} ${totalFound === 1 ? "piece" : "pieces"} found`}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{isProductsLoading && products.length === 0 ? "Searching…" : `${mainProducts.length} ${mainProducts.length === 1 ? "piece" : "pieces"} found`}</p>
+        {corrected && <p className="mt-1 text-sm text-foreground">Showing results for “{corrected}”</p>}
       </FadeUp>
 
       {/* Product Lists */}

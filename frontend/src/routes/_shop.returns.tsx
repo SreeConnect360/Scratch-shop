@@ -36,7 +36,7 @@ function ReturnsPage() {
       </LegalSection>
       <LegalSection title="Cancelling an order">
         <p>You can cancel from <OrdersLink /> while the cancel button is shown. After the order is on its way it cannot be cancelled, but you can return it once it arrives.</p>
-        <p>When you cancel, any wallet money returns to your wallet at once. We refund the part you paid online to the original payment method.</p>
+        <p>When an order is cancelled, by you or by us, wallet money returns to your wallet at once. Money you paid online goes back to the same UPI ID, card or bank account, usually within 3 days. The order shows how far the refund is.</p>
         <p>If we have to cancel, for example because a piece turned out to be sold out, you get a full refund.</p>
       </LegalSection>
       <LegalSection title="Exchanges">

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, Pencil, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { AdminCard, StatusChip } from "@/components/layout/AdminCommon";
 import type { Product } from "@/lib/data";
@@ -11,7 +11,10 @@ import { getStockRow } from "@/lib/stock-table";
 import { FIELD_CLASS, ICON_BUTTON_CLASS } from "../AdminField";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ActionButton, SearchBox, StageTabs, useAction } from "../fulfillment/shared";
+import { formatRupees } from "@/lib/product-pricing";
+import { placesLeft, type QuickOffer } from "@/lib/quick-offer";
 import { ProductEditor } from "./ProductEditor";
+import { QuickOfferDialog } from "./QuickOfferDialog";
 
 type Filter = "all" | "live" | "hidden";
 type Sort = "newest" | "name" | "price-low" | "price-high";
@@ -35,15 +38,17 @@ interface ProductsPanelProps {
   createProduct: (product: Omit<Product, "id">) => Promise<void>;
   updateProduct: (id: string, patch: Partial<Product>) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
+  setOffer: (productId: string, offer: QuickOffer | undefined) => void;
 }
 
-export function ProductsPanel({ products, createProduct, updateProduct, deleteProduct }: ProductsPanelProps) {
+export function ProductsPanel({ products, createProduct, updateProduct, deleteProduct, setOffer }: ProductsPanelProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<ProductDraft[] | null>(null);
   const [deletingIds, setDeletingIds] = useState<string[] | null>(null);
+  const [offeringId, setOfferingId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const { busy, run } = useAction();
 
@@ -55,6 +60,7 @@ export function ProductsPanel({ products, createProduct, updateProduct, deletePr
   }), [products]);
   const visible = byFilter[filter].filter((product) => matchesSearch(product, search)).sort(COMPARE[sort]);
   const checked = visible.filter(({ id }) => checkedIds.includes(id));
+  const offering = products.find(({ id }) => id === offeringId);
   const deleting = products.filter(({ id }) => deletingIds?.includes(id));
 
   const setVisibility = (targets: Product[], isLive: boolean) =>
@@ -161,18 +167,21 @@ export function ProductsPanel({ products, createProduct, updateProduct, deletePr
                   checked={checkedIds.includes(product.id)}
                   onChange={(event) => setCheckedIds(event.target.checked ? [...checkedIds, product.id] : checkedIds.filter((id) => id !== product.id))}
                 />
-                <button type="button" onClick={() => setDrafts([toDraft(product)])} className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left">
+                <button type="button" onClick={() => setDrafts([toDraft(product)])} className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-left sm:max-w-80">
                   <img src={product.image} alt="" width={48} height={64} loading="lazy" className="h-16 w-12 shrink-0 rounded-md object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-foreground">{product.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{[product.category, product.gender].filter(Boolean).join(" · ")}</span>
                     <span className="mt-1 block text-xs tabular-nums text-foreground sm:hidden">{product.price} · {units > 0 ? `${units} units` : "No stock"}</span>
                   </span>
-                  <span className="hidden w-28 text-right text-sm tabular-nums text-foreground sm:block">
+                </button>
+                <OfferButton product={product} onClick={() => setOfferingId(product.id)} />
+                <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => setDrafts([toDraft(product)])} className="ml-auto hidden shrink-0 cursor-pointer items-center gap-4 sm:flex">
+                  <span className="w-28 text-right text-sm tabular-nums text-foreground">
                     {product.price}
                     {parseMoney(product.originalPrice) > parseMoney(product.price) && <s className="block text-xs text-muted-foreground">{product.originalPrice}</s>}
                   </span>
-                  <span className={`hidden w-24 text-right text-sm tabular-nums sm:block ${units > 0 ? "text-muted-foreground" : "text-rose-500"}`}>{units > 0 ? `${units} units` : "No stock"}</span>
+                  <span className={`w-24 text-right text-sm tabular-nums ${units > 0 ? "text-muted-foreground" : "text-rose-500"}`}>{units > 0 ? `${units} units` : "No stock"}</span>
                 </button>
                 <span className="hidden w-24 text-center md:block"><StatusChip status={isLive ? "In shop" : "Hidden"} tone={isLive ? "success" : "neutral"} /></span>
                 <div className="flex shrink-0">
@@ -188,6 +197,8 @@ export function ProductsPanel({ products, createProduct, updateProduct, deletePr
         </ul>
       </AdminCard>
 
+      {offering && <QuickOfferDialog key={offering.id} product={offering} onSaved={(offer) => setOffer(offering.id, offer)} onClose={() => setOfferingId(null)} />}
+
       {deleting.length > 0 && (
         <ConfirmDialog
           title={deleting.length === 1 ? `Delete "${deleting[0].name}"?` : `Delete ${deleting.length} products?`}
@@ -199,5 +210,22 @@ export function ProductsPanel({ products, createProduct, updateProduct, deletePr
         />
       )}
     </div>
+  );
+}
+
+function OfferButton({ product, onClick }: { product: Product; onClick: () => void }) {
+  const { offer } = product;
+  const left = offer ? placesLeft(offer) : 0;
+  const isRunning = offer !== undefined && left > 0;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={isRunning ? `Quick offer on ${product.name}: ${formatRupees(offer.price)}, ${left} customers left` : `Quick offer on ${product.name}`}
+      className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${isRunning ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-foreground/15 text-muted-foreground hover:border-accent hover:text-foreground"}`}
+    >
+      <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+      {isRunning ? <span className="tabular-nums">{formatRupees(offer.price)} · {left} left</span> : <span className="max-sm:sr-only">Quick offer</span>}
+    </button>
   );
 }

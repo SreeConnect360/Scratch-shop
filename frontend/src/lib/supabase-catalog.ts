@@ -1,5 +1,6 @@
 import { supabaseSessionHeader } from "./auth-session";
 import { type Product } from "./data";
+import { readOffer, withOffer, withoutOffer } from "./quick-offer";
 import { slugify } from "./slug";
 
 export const SUPABASE_URL =
@@ -107,7 +108,7 @@ export function mapSupabaseRowToProduct(row: any): Product {
   const rawOrigPrice = row.original_price ? String(row.original_price).replace(/[^0-9.]/g, "") : rawPrice;
   const formattedOrigPrice = `₹${parseFloat(rawOrigPrice || rawPrice || "0").toLocaleString("en-IN")}`;
 
-  return {
+  const stored = {
     id: String(row.id),
     slug: row.slug || (row.name ? slugify(row.name) : undefined),
     name: row.name || "Untitled Creation",
@@ -159,9 +160,11 @@ export function mapSupabaseRowToProduct(row: any): Product {
     discountLimitBuyers: row.discount_limit_buyers || undefined,
     discountExpiryDate: row.discount_expiry_date || undefined,
     discountBuyersCount: row.discount_buyers_count || 0,
+    codEnabled: Boolean(row.cod_enabled),
     createdAt: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || new Date().toISOString(),
   } as Product;
+  return withOffer(stored, readOffer(row));
 }
 
 /**
@@ -311,6 +314,7 @@ export async function patchCatalogProductInSupabase(
     }
     if (patch.inStock !== undefined) fieldsToUpdate.in_stock = Boolean(patch.inStock);
 
+    if (patch.codEnabled !== undefined) fieldsToUpdate.cod_enabled = Boolean(patch.codEnabled);
     if (patch.isFeatured !== undefined) fieldsToUpdate.is_featured = Boolean(patch.isFeatured);
     if (patch.isNew !== undefined) fieldsToUpdate.is_new = Boolean(patch.isNew);
     if (patch.isNewArrival !== undefined) fieldsToUpdate.is_new_arrival = Boolean(patch.isNewArrival);
@@ -349,8 +353,9 @@ export async function patchCatalogProductInSupabase(
 /**
  * Upserts (inserts or updates) a complete product record in Supabase `admin_product_catalog`.
  */
-export async function upsertCatalogProductToSupabase(p: any): Promise<{ ok: boolean; product?: Product; error?: string }> {
+export async function upsertCatalogProductToSupabase(edited: any): Promise<{ ok: boolean; product?: Product; error?: string }> {
   try {
+    const p = withoutOffer(edited);
     const id = String(p.id || `pr-${Date.now()}`);
 
     // Safeguard: if this is a partial update without a name, route to PATCH so we never wipe existing data
@@ -441,6 +446,7 @@ export async function upsertCatalogProductToSupabase(p: any): Promise<{ ok: bool
       seo_title: p.seoTitle || "",
       seo_description: p.seoDescription || "",
       seo_keywords: p.seoKeywords || "",
+      cod_enabled: Boolean(p.codEnabled),
       raw_json: JSON.stringify({ ...p, id }),
       updated_at: new Date().toISOString(),
     };

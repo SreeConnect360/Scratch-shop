@@ -22,7 +22,9 @@ import Particles from "@/components/public/Particles";
 import BottomNav from "@/components/public/BottomNav";
 import { MobileMenu } from "@/components/public/MobileMenu";
 import { HELP_PAGES } from "@/components/shop/LegalPage";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { PushInvite } from "@/components/shop/PushInvite";
+import { ConfirmHost } from "@/components/shop/ConfirmHost";
+import { phoneLink } from "@/lib/contact";
 import { countCategories } from "@/lib/homepage-content";
 import { QuickAddContext } from "@/lib/quick-add-context";
 import { useEscape } from "@/hooks/use-escape";
@@ -86,6 +88,7 @@ export const Route = createFileRoute("/_shop")({
 
 function ShopLayout() {
   const { state, addToShopCart, signOut } = usePortal();
+  const { contact } = state;
 
   const { shopCount } = useCartTotal();
   const navigate = useNavigate();
@@ -309,7 +312,7 @@ function ShopLayout() {
                       {[
                         { tab: "profile", label: "Profile" },
                         { tab: "orders", label: "My Orders" },
-                        { tab: "coupons", label: "Coupons and wallet" },
+                        { tab: "coupons", label: "Wallet and coupons" },
                         { tab: "addresses", label: "Address" },
                       ].map((item) => (
                         <Link
@@ -428,9 +431,9 @@ function ShopLayout() {
                 </div>
                 <div className="col-span-2 space-y-3 text-xs text-muted-foreground md:col-span-1">
                   <div className="text-foreground font-serif font-semibold uppercase tracking-wider not-mono text-xs">Contact us</div>
-                  {layout?.footer?.phone?.trim() && <div>Phone: <a href={`tel:${layout.footer.phone.replace(/[^+\d]/g, "")}`} className="hover:text-accent transition-colors">{layout.footer.phone}</a></div>}
-                  <div>Email: <a href={`mailto:${layout?.footer?.email || CONTACT_EMAIL}`} className="hover:text-accent transition-colors">{layout?.footer?.email || CONTACT_EMAIL}</a></div>
-                  {layout?.footer?.address && <div className="not-mono text-xs mt-2">{layout.footer.address}</div>}
+                  {contact.phone && <div>Phone: <a href={phoneLink(contact.phone)} className="hover:text-accent transition-colors">{contact.phone}</a></div>}
+                  <div>Email: <a href={`mailto:${contact.email}`} className="hover:text-accent transition-colors">{contact.email}</a></div>
+                  {contact.address && <div className="not-mono text-xs mt-2 whitespace-pre-line">{contact.address}</div>}
                 </div>
               </div>
               <div className="border-t border-white/10 mt-6 pt-4 md:mt-10 md:pt-6 text-center text-[10px] text-muted-foreground">
@@ -445,6 +448,8 @@ function ShopLayout() {
         )}
       </div>
 
+      <ConfirmHost />
+      {user && <PushInvite key={user.id} />}
       <AnimatePresence>
         {quickAddProduct && (
           <QuickAddModal

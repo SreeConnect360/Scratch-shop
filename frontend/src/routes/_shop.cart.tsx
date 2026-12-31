@@ -7,16 +7,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { RollingNumber } from "@/components/motion/RollingNumber";
-import { SuccessTick } from "@/components/motion/SuccessTick";
+import { OrderPlaced } from "@/components/shop/checkout/OrderPlaced";
+import { PaymentStep, type PayMethod } from "@/components/shop/checkout/PaymentStep";
+import { confirmBagRemoval } from "@/lib/confirm";
+import { payOnline } from "@/lib/pay";
 import { easings, presence, seconds, springs } from "@/lib/motion";
 import { growFromPress, shake } from "@/lib/motion-actions";
-import { usePortal } from "@/lib/portal-state";
+import { CASH_ON_DELIVERY, usePortal } from "@/lib/portal-state";
+import { readAddress, writeAddress, type AddressDraft } from "@/lib/saved-address";
 import { apiPost } from "@/lib/auth-session";
 import { getProductSlug } from "@/lib/slug";
 import { z } from "zod";
-import { CONTACT_EMAIL } from "@/lib/contact";
-import { askApp, isInApp } from "@/lib/native-app";
-import { loadRazorpay } from "@/lib/razorpay";
 import {
   Trash2,
   Tag,
@@ -28,13 +29,9 @@ import {
   ChevronRight,
   Edit2,
   Save,
-  CheckCircle2,
-  CreditCard,
-  Wallet,
   X,
   AlertCircle,
   Navigation,
-  Loader2
 } from "@/components/icons";
 import { toast } from "sonner";
 import { getCurrentLocation, reverseGeocodeCoordinates, fetchPincodeDetails, parseAddressComponents } from "@/lib/locationService";
@@ -357,7 +354,6 @@ function ShopCart() {
 
   // Geolocation & Payment states
   const [isLocating, setIsLocating] = useState(false);
-  const [useWalletSplit, setUseWalletSplit] = useState(false);
 
   // Fetch new pin code details when pin code reaches 6 digits (DOES NOT auto-fill street address)
   useEffect(() => {
@@ -431,8 +427,7 @@ function ShopCart() {
     }
   };
 
-  // Payment simulated state
-  const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "card" | "wallet">("razorpay");
+  const [paymentMethod, setPaymentMethod] = useState<PayMethod>("online");
 
   // Coupon state
   const [couponCode, setCouponCode] = useState("");
@@ -448,13 +443,7 @@ function ShopCart() {
   } | null>(null);
 
   // Full-screen Order Confirmation state
-  const [confirmedOrder, setConfirmedOrder] = useState<{
-    orderId: string;
-    total: number;
-    walletUsed: number;
-    razorpayPaid: number;
-    itemsCount: number;
-  } | null>(null);
+  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
 
   // Automatically select all items on load or when new items are added
   useEffect(() => {
@@ -516,6 +505,11 @@ function ShopCart() {
     return getCouponDiscount(eligibleSubtotal, activeCoupon);
   }, [payableItems, selectedTotal, activeCoupon, state.products]);
 
+  // Cash is offered only when the store allows it for every piece in the order.
+  const allowsCash = payableItems.length > 0 && payableItems.every((item) => state.products?.find((product) => product.id === item.productId)?.codEnabled);
+  const payMethod: PayMethod = paymentMethod === "cash" && !allowsCash ? "online" : paymentMethod;
+  const walletBalance = user ? state.wallets[user.id] ?? user.walletBalance ?? 0 : 0;
+
   const cashbackAmount = useMemo(() => {
     if (!activeCoupon || activeCoupon.type !== "wallet") return 0;
     return Number(activeCoupon.discount) || 0;
@@ -523,51 +517,11 @@ function ShopCart() {
 
   const finalTotal = useMemo(() => Math.max(0, selectedTotal - discountAmount), [selectedTotal, discountAmount]);
 
-  // Address parsing helper
-  const getParsedAddresses = () => {
-    const rawList = user ? state.addresses[user.id] || [] : [];
-    return rawList.map((addrStr: any) => {
-      if (!addrStr) {
-        return { name: user ? `${user.firstName} ${user.lastName}` : "Customer Name", address: "", phone: user?.phone || "" };
-      }
-      if (typeof addrStr === "object") {
-        const street = addrStr.street_address || addrStr.street || addrStr.address || "";
-        const city = addrStr.city || "";
-        const stateVal = addrStr.state || "";
-        const zip = addrStr.zip_code || addrStr.zip || addrStr.pincode || "";
-        const country = addrStr.country || "";
-        const fullAddrStr = [street, city, stateVal, zip, country].filter(Boolean).join(", ");
-        return {
-          name: addrStr.full_name || addrStr.name || (user ? `${user.firstName} ${user.lastName}` : "Customer Name"),
-          address: fullAddrStr || JSON.stringify(addrStr),
-          phone: addrStr.phone || user?.phone || ""
-        };
-      }
-      try {
-        if (typeof addrStr === "string" && addrStr.trim().startsWith("{")) {
-          const parsed = JSON.parse(addrStr);
-          const street = parsed.street_address || parsed.street || parsed.address || "";
-          const city = parsed.city || "";
-          const stateVal = parsed.state || "";
-          const zip = parsed.zip_code || parsed.zip || parsed.pincode || "";
-          const country = parsed.country || "";
-          const fullAddrStr = [street, city, stateVal, zip, country].filter(Boolean).join(", ");
-          return {
-            name: parsed.full_name || parsed.name || (user ? `${user.firstName} ${user.lastName}` : "Customer Name"),
-            address: fullAddrStr || addrStr,
-            phone: parsed.phone || user?.phone || ""
-          };
-        }
-      } catch (e) { /* ignore */ }
-      return {
-        name: user ? `${user.firstName} ${user.lastName}` : "Customer Name",
-        address: String(addrStr),
-        phone: user?.phone || ""
-      };
-    });
-  };
-
-  const parsedAddresses = getParsedAddresses();
+  /** Saved addresses in one shape, whichever way they were stored, with the whole address in one line for display. */
+  const parsedAddresses: (AddressDraft & { address: string })[] = (user ? state.addresses[user.id] || [] : []).map((saved) => {
+    const fields = readAddress(saved, { name: user ? `${user.firstName} ${user.lastName}`.trim() : "", phone: user?.phone || "" });
+    return { ...fields, address: JSON.parse(writeAddress(fields)).address };
+  });
 
   const handleToggleSelectAll = () => {
     if (validSelectedKeys.length === availableKeys.length) {
@@ -908,14 +862,11 @@ function ShopCart() {
     toast.error(reason);
   };
 
-  // Place order final checkout
   const handleFinalOrderSubmit = async () => {
     if (!user || isPlacingOrder) return;
-    const selectedAddressText = parsedAddresses[activeAddressIdx]
-      ? `${parsedAddresses[activeAddressIdx].name}, ${parsedAddresses[activeAddressIdx].address}, Phone: ${parsedAddresses[activeAddressIdx].phone}`
-      : "";
-
-    if (!selectedAddressText) {
+    const chosen = parsedAddresses[activeAddressIdx];
+    const { address: addressLine, ...deliverTo } = chosen ?? { address: "" };
+    if (!chosen) {
       toast.error("Please select a shipping address.");
       setCheckoutStep("address");
       return;
@@ -924,47 +875,37 @@ function ShopCart() {
     // Someone may have bought the last one, or its price may have changed, since the bag was opened.
     setIsPlacingOrder(true);
     const catalogue = await fetchAdminCatalogFromSupabase();
-    setIsPlacingOrder(false);
     const problem = catalogue && findCheckoutProblem(checkoutItems, catalogue, state.coupons || []);
     if (problem) {
+      setIsPlacingOrder(false);
       toast.error(problem);
       fetchBackendState(true);
       setCheckoutStep("cart");
       return;
     }
 
-    const currentWalletBal = state.wallets[user.id] ?? 0;
-    const effectiveWalletUsed = (paymentMethod === "wallet" || useWalletSplit) ? Math.min(currentWalletBal, finalTotal) : 0;
-    const netOnlinePayable = Math.max(0, finalTotal - effectiveWalletUsed);
-
     const placeOrder = async (payment?: RazorpayPayment) => {
-      setIsPlacingOrder(true);
       const progress = toast.loading("Placing your order...");
       try {
         const orderId = await createOrder(user.id, {
           items: checkoutItems,
           total: finalTotal,
-          address: selectedAddressText,
+          address: `${chosen.name}, ${addressLine}, Phone: ${chosen.phone}`,
+          deliverTo: deliverTo as AddressDraft,
+          paymentMethod: payMethod === "cash" ? CASH_ON_DELIVERY : undefined,
           appliedCoupon: appliedCoupon || undefined,
-          walletAmountUsed: effectiveWalletUsed,
-          razorpayAmountPaid: netOnlinePayable,
+          walletAmountUsed: payMethod === "wallet" ? finalTotal : 0,
+          razorpayAmountPaid: payMethod === "online" ? finalTotal : 0,
           razorpayPaymentId: payment?.razorpay_payment_id,
           razorpayOrderId: payment?.razorpay_order_id,
           razorpaySignature: payment?.razorpay_signature
         });
-        toast.success("Thank you! Order placed successfully.");
-        setConfirmedOrder({
-          orderId,
-          total: finalTotal,
-          walletUsed: effectiveWalletUsed,
-          razorpayPaid: netOnlinePayable,
-          itemsCount: checkoutItems.length
-        });
+        setPlacedOrderId(orderId);
       } catch (err) {
         const reason = errorMessage(err);
         if (payment) {
           toast.error(
-            `Your payment went through but the order was not recorded. Please don't pay again. Email ${CONTACT_EMAIL} with payment ID ${payment.razorpay_payment_id}. (${reason})`,
+            `Your payment went through but the order was not recorded. Please don't pay again. Email ${state.contact.email} with payment ID ${payment.razorpay_payment_id}. (${reason})`,
             { duration: Infinity }
           );
         } else {
@@ -973,69 +914,31 @@ function ShopCart() {
         }
       } finally {
         toast.dismiss(progress);
-        setIsPlacingOrder(false);
       }
     };
 
-    // Case 1: Covered 100% by Wallet
-    if (netOnlinePayable === 0) {
-      await placeOrder();
-      return;
-    }
-
-    // Case 2: Split Payment or Full Online Payment via Razorpay
-    setIsPlacingOrder(true);
-    const loadingToast = toast.loading(`Initializing payment gateway for ₹${netOnlinePayable.toLocaleString()}...`);
     try {
-      if (!isInApp()) await loadRazorpay();
-      const data = await apiPost<{ order_id: string; amount: number; currency: string }>("/api/create-order", {
-        amount: Math.round(netOnlinePayable * 100), // paise
+      if (payMethod !== "online") {
+        await placeOrder();
+        return;
+      }
+      const opened = await apiPost<{ order_id: string; amount: number; currency: string }>("/api/create-order", {
+        amount: Math.round(finalTotal * 100), // paise
         currency: "INR",
         // The server works the amount out itself and refuses to start a payment that differs.
         itemsJson: JSON.stringify(checkoutItems),
         appliedCoupon: appliedCoupon || null,
-        walletAmountUsed: effectiveWalletUsed
       });
-      const isProdDomain = ["reevibes.com", "www.reevibes.com", "shop.reevibes.com"].includes(window.location.hostname);
-      const keyId = import.meta.env.VITE_VITE_RAZORPAY_KEY_ID ||
-                    import.meta.env.VITE_RAZORPAY_KEY_ID ||
-                    (isProdDomain ? "rzp_live_TD6rmV4Xstddju" : "rzp_test_TD5IJ7If16ZHbr");
-      const payment = {
-        key: keyId,
-        amount: data.amount,
-        currency: data.currency,
-        name: "ReeVibes",
-        description: effectiveWalletUsed > 0
-          ? `Split Payment: ₹${effectiveWalletUsed.toLocaleString()} Wallet + ₹${netOnlinePayable.toLocaleString()} Razorpay`
-          : "Order from ReeVibes",
-        image: "https://reevibes.com/favicon.png",
-        order_id: data.order_id,
-        prefill: {
-          name: `${user.firstName} ${user.lastName}`,
-          email: user.email,
-          contact: user.phone || ""
-        },
-        theme: { color: "#D4AF37" }
-      };
-      if (isInApp()) {
-        const paid = await askApp("pay", payment);
-        if (paid) await placeOrder(paid);
-        else refuse("The payment was cancelled.");
-        return;
-      }
-      const rzp = new (window as any).Razorpay({
-        ...payment,
-        handler: (paid: RazorpayPayment) => placeOrder(paid),
-        modal: { ondismiss: () => toast.error("Payment checkout window cancelled.") }
+      const paid = await payOnline({
+        orderId: opened.order_id, amount: opened.amount, currency: opened.currency, description: "Order from ReeVibes", payer: user, onFailed: refuse,
       });
-      rzp.on("payment.failed", (response: any) => refuse(`Payment Failed: ${response.error.description}`));
-      rzp.open();
+      if (paid) await placeOrder(paid);
+      else refuse("The payment was not finished, so no order was placed.");
     } catch (err) {
       console.error("Payment could not start:", err);
       refuse(`Payment could not start, so no order was placed. ${errorMessage(err)}`);
       fetchBackendState(true);
     } finally {
-      toast.dismiss(loadingToast);
       setIsPlacingOrder(false);
     }
   };
@@ -1153,7 +1056,7 @@ function ShopCart() {
                       <button
                         type="button"
                         aria-label="Remove item"
-                        onClick={() => removeFromShopCart(item.productId, item.selectedSize)}
+                        onClick={async () => { if (await confirmBagRemoval(item.name)) removeFromShopCart(item.productId, item.selectedSize); }}
                         className="tap-area absolute top-3 right-3 sm:top-4 sm:right-4 text-rose-400/80 hover:text-rose-400 p-2 rounded-full hover:bg-rose-500/10 border border-transparent transition-all cursor-pointer z-10"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1601,152 +1504,19 @@ function ShopCart() {
             </div>
           )}
 
-          {checkoutStep === "payment" && (
-            <div className="liquid-glass motion-rise p-6 space-y-6">
-              <div className="flex items-center gap-2 border-b border-white/10 pb-4">
-                <CreditCard className="w-5 h-5 text-accent" />
-                <h3 className="font-serif text-xl">Select Secure Payment Method</h3>
-              </div>
-
-              {/* Payment Methods Options */}
-              <div className="grid gap-4 sm:grid-cols-3">
-                <button
-                  type="button"
-                  onClick={() => { setPaymentMethod("razorpay"); setUseWalletSplit(false); }}
-                  className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
-                    paymentMethod === "razorpay" && !useWalletSplit
-                      ? "border-accent bg-accent/10 text-foreground"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <CheckCircle2 className={`w-5 h-5 self-end -mr-2 -mt-2 ${paymentMethod === "razorpay" && !useWalletSplit ? "text-accent" : "text-transparent"}`} />
-                  <ShoppingBag className="w-6 h-6 text-accent" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Razorpay Online</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => { setPaymentMethod("card"); setUseWalletSplit(false); }}
-                  className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
-                    paymentMethod === "card" && !useWalletSplit
-                      ? "border-accent bg-accent/10 text-foreground"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <CheckCircle2 className={`w-5 h-5 self-end -mr-2 -mt-2 ${paymentMethod === "card" && !useWalletSplit ? "text-accent" : "text-transparent"}`} />
-                  <CreditCard className="w-6 h-6 text-accent" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Credit / Debit Card</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => { setPaymentMethod("wallet"); setUseWalletSplit(false); }}
-                  className={`p-5 border rounded-2xl flex flex-col items-center justify-center gap-3 transition-all ${
-                    paymentMethod === "wallet" && !useWalletSplit
-                      ? "border-accent bg-accent/10 text-foreground"
-                      : "border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <CheckCircle2 className={`w-5 h-5 self-end -mr-2 -mt-2 ${paymentMethod === "wallet" && !useWalletSplit ? "text-accent" : "text-transparent"}`} />
-                  <Wallet className="w-6 h-6 text-accent" />
-                  <div className="text-center">
-                    <span className="text-xs font-bold uppercase tracking-wider block">Wallet Only</span>
-                    <span className="text-[10px] font-mono text-accent mt-1 block">₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()}</span>
-                  </div>
-                </button>
-              </div>
-
-              {/* Partial Wallet Split Payment Option */}
-              {(state.wallets[user?.id || ""] ?? 0) > 0 && (
-                <div className={`p-5 rounded-2xl border transition-all ${
-                  useWalletSplit ? "bg-accent/10 border-accent shadow-lg" : "bg-white/5 border-white/10"
-                }`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center text-accent shrink-0">
-                        <Wallet className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                          Pay with ReeVibes wallet + Online Razorpay Split
-                        </h4>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Use available ₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()} wallet balance & pay remaining online
-                        </p>
-                      </div>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        checked={useWalletSplit}
-                        onChange={(e) => {
-                          setUseWalletSplit(e.target.checked);
-                          if (e.target.checked) setPaymentMethod("razorpay");
-                        }}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-transform after:duration-200 transition-colors peer-checked:bg-accent"></div>
-                    </label>
-                  </div>
-
-                  {useWalletSplit && (
-                    <div className="motion-rise mt-4 pt-3 border-t border-white/10 space-y-2 text-xs">
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>Total Product Price:</span>
-                        <span className="font-mono text-foreground font-semibold">₹{finalTotal.toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between text-accent font-semibold">
-                        <span>ReeVibes wallet Balance Applied:</span>
-                        <span className="font-mono">- ₹{Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal).toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between text-foreground font-bold pt-2 border-t border-white/10 text-sm">
-                        <span>Net Remaining Amount Payable Online:</span>
-                        <span className="font-mono text-emerald-400">
-                          ₹{Math.max(0, finalTotal - Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal)).toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Wallet Pay Insufficient Funds Info (when wallet only is chosen without split) */}
-              {paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal && (
-                <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-300 space-y-2">
-                  <p>⚠️ Your wallet balance (₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()}) is insufficient for ₹{finalTotal.toLocaleString()}. Enable Split Payment above to pay the rest online.</p>
-                  <div className="flex gap-4 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => { setUseWalletSplit(true); setPaymentMethod("razorpay"); }}
-                      className="text-xs text-accent font-bold underline"
-                    >
-                      Enable Split Payment (₹{(state.wallets[user?.id || ""] ?? 0).toLocaleString()} Wallet + ₹{(finalTotal - (state.wallets[user?.id || ""] ?? 0)).toLocaleString()} Online)
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-4">
-                <button
-                  onClick={() => setCheckoutStep("address")}
-                  className="bg-white/5 hover:bg-white/10 border border-white/10 px-5 py-2.5 rounded-full text-xs text-foreground transition-colors"
-                >
-                  Back to Address
-                </button>
-                <button
-                  ref={payButton}
-                  aria-busy={isPlacingOrder}
-                  onClick={handleFinalOrderSubmit}
-                  disabled={isPlacingOrder || (paymentMethod === "wallet" && !useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal)}
-                  className="bg-gradient-to-r from-accent to-accent-rose text-obsidian px-8 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-[opacity,filter] hover:brightness-105 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-                >
-                  {isPlacingOrder && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
-                  {useWalletSplit && (state.wallets[user?.id || ""] ?? 0) < finalTotal
-                    ? `Pay Remaining ₹${(finalTotal - Math.min((state.wallets[user?.id || ""] ?? 0), finalTotal)).toLocaleString()} via Razorpay`
-                    : "Confirm Payment & Place Order"}
-                </button>
-              </div>
-            </div>
+          {checkoutStep === "payment" && user && (
+            <PaymentStep
+              user={user}
+              total={finalTotal}
+              balance={walletBalance}
+              allowsCash={allowsCash}
+              method={payMethod}
+              onMethod={setPaymentMethod}
+              isPlacing={isPlacingOrder}
+              payButton={payButton}
+              onPay={() => void handleFinalOrderSubmit()}
+              onBack={() => setCheckoutStep("address")}
+            />
           )}
 
         </div>
@@ -2147,89 +1917,12 @@ function ShopCart() {
       )}
       </AnimatePresence>
 
-      {/* Fullscreen Order Confirmed Emerald Animation Overlay */}
-      {confirmedOrder && (
-        <div className="fixed inset-0 z-[300] bg-gradient-to-br from-emerald-950 via-emerald-900 to-black flex flex-col items-center justify-center p-6 text-center text-white overflow-y-auto motion-backdrop">
-          {/* Glowing background light effects */}
-          <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
-
-          <SuccessTick className="mb-6 h-28 w-28 shrink-0 text-emerald-300 sm:h-36 sm:w-36" />
-
-          {/* Typography */}
-          <div className="motion-stagger space-y-2 max-w-lg">
-            <div className="inline-block px-4 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-mono font-bold uppercase tracking-widest mb-1">
-              Payment Successful • Order Placed
-            </div>
-            <h1 className="font-serif text-3xl sm:text-5xl font-bold tracking-widest text-emerald-300 uppercase drop-shadow-md">
-              Order Confirmed!
-            </h1>
-            <p className="text-xs sm:text-sm text-emerald-100/80 leading-relaxed font-sans">
-              Thank you for your order! We are preparing it for shipping.
-            </p>
-          </div>
-
-          {/* Order Summary Card */}
-          <div style={{ animationDelay: "240ms" }} className="motion-rise mt-8 w-full max-w-md bg-white/10 backdrop-blur-xl border border-white/15 rounded-3xl p-6 text-left space-y-4 shadow-2xl">
-            <div className="flex justify-between items-center border-b border-white/10 pb-3">
-              <span className="text-xs text-emerald-200/70 uppercase tracking-wider font-semibold">Order Reference:</span>
-              <span className="font-mono text-sm font-bold text-accent">#{confirmedOrder.orderId}</span>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between text-emerald-100/90">
-                <span>Items Purchased:</span>
-                <span className="font-bold text-white">{confirmedOrder.itemsCount} Items</span>
-              </div>
-
-              {confirmedOrder.walletUsed > 0 && (
-                <div className="flex justify-between text-accent font-medium">
-                  <span>Paid via ReeVibes wallet:</span>
-                  <span className="font-mono">₹{confirmedOrder.walletUsed.toLocaleString()}</span>
-                </div>
-              )}
-
-              {confirmedOrder.razorpayPaid > 0 && (
-                <div className="flex justify-between text-emerald-100/90">
-                  <span>Paid Online (Razorpay):</span>
-                  <span className="font-mono text-white">₹{confirmedOrder.razorpayPaid.toLocaleString()}</span>
-                </div>
-              )}
-
-              <div className="flex justify-between text-white font-bold pt-2 border-t border-white/10 text-sm">
-                <span>Total Amount Paid:</span>
-                <span className="font-mono text-emerald-300">₹{confirmedOrder.total.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <div className="pt-2 flex items-center justify-between text-[11px] text-emerald-200/80 font-mono">
-              <span>Estimated Delivery:</span>
-              <span className="text-accent font-bold">See your order page</span>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div style={{ animationDelay: "360ms" }} className="motion-rise mt-8 flex flex-col sm:flex-row gap-3 w-full max-w-md">
-            <button
-              onClick={() => {
-                setConfirmedOrder(null);
-                navigate({ to: "/account", search: { tab: "orders" } as any });
-              }}
-              className="flex-1 bg-accent hover:bg-accent/90 text-white font-bold text-xs uppercase tracking-widest py-3.5 rounded-full shadow-lg transition-colors cursor-pointer"
-            >
-              View Order Details
-            </button>
-            <button
-              onClick={() => {
-                setConfirmedOrder(null);
-                navigate({ to: "/categories" });
-              }}
-              className="flex-1 bg-white/10 hover:bg-white/20 text-white border border-white/15 font-bold text-xs uppercase tracking-widest py-3.5 rounded-full transition-all cursor-pointer"
-            >
-              Continue Shopping
-            </button>
-          </div>
-        </div>
+      {placedOrderId && (
+        <OrderPlaced
+          orderId={placedOrderId}
+          onOpenOrder={() => navigate({ to: "/orders", search: { order: placedOrderId } as any })}
+          onKeepShopping={() => navigate({ to: "/categories" })}
+        />
       )}
 
     </div>

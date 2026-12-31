@@ -18,6 +18,17 @@ export interface TrackingEvent {
   place: string | null;
 }
 
+/** Money on its way back after a cancelled order. */
+export interface OrderRefund {
+  status: "Processing" | "Completed" | "Failed";
+  amount: number;
+  /** "ReeVibes Wallet", or what was paid with, such as "UPI (name@bank)". */
+  to: string | null;
+  reference: string | null;
+  startedAt: string | null;
+  doneAt: string | null;
+}
+
 export interface MyOrder {
   id: string;
   status: string;
@@ -28,8 +39,12 @@ export interface MyOrder {
   expectedDate: string | null;
   courierPartner: string | null;
   trackingNumber: string | null;
+  /** The courier's own page, for parcels the store booked itself. */
+  trackingUrl: string | null;
   paymentMethod: string | null;
   paymentStatus: string | null;
+  paymentDetail: string | null;
+  refund: OrderRefund | null;
   walletAmountUsed: number;
   razorpayAmountPaid: number;
   cancelReason: string | null;
@@ -113,6 +128,7 @@ export const readOrder = (raw: Raw): MyOrder => ({
   walletAmountUsed: Number(raw.walletAmountUsed) || 0,
   razorpayAmountPaid: Number(raw.razorpayAmountPaid) || 0,
   events: raw.events ?? [],
+  refund: raw.refund ? { ...raw.refund, amount: Number(raw.refund.amount) || 0 } : null,
 });
 
 export const readReturn = (raw: Raw): MyReturn => ({
@@ -211,6 +227,11 @@ export function formatMoment(value: string | null): string {
   return Number.isNaN(date.getTime())
     ? ""
     : date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+}
+
+/** Where the parcel was seen last, while it is still travelling. */
+export function placeOf(order: MyOrder): string | null {
+  return isOnItsWay(order) ? order.events.find(({ place }) => place)?.place ?? null : null;
 }
 
 /** The one line people look for: where is it, or when does it come. */

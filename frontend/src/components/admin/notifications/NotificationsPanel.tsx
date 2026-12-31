@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminCard, StatusChip } from "@/components/layout/AdminCommon";
 import type { Product } from "@/lib/data";
-import { formatAge, type NotificationKind, type ShopNotification } from "@/lib/notification-feed";
+import { formatAge, type NotificationKind } from "@/lib/notification-feed";
 import type { usePortal } from "@/lib/portal-state";
-import { deleteNotification, fetchBrowserAudience, fetchSentNotifications, sendNotification } from "@/lib/shop-notifications";
+import { deleteNotification, fetchPushAudience, fetchSentNotifications, sendNotification, type PushAudience, type SentNotification } from "@/lib/shop-notifications";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ActionButton, useAction } from "../fulfillment/shared";
 import { NotificationComposer } from "./NotificationComposer";
@@ -23,10 +23,10 @@ interface NotificationsPanelProps {
 }
 
 export function NotificationsPanel({ products, coupons, buckets, customers }: NotificationsPanelProps) {
-  const [sent, setSent] = useState<ShopNotification[] | null>(null);
+  const [sent, setSent] = useState<SentNotification[] | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
-  const [reach, setReach] = useState<number | null>(null);
-  const [removing, setRemoving] = useState<ShopNotification | null>(null);
+  const [reach, setReach] = useState<PushAudience | null>(null);
+  const [removing, setRemoving] = useState<SentNotification | null>(null);
   const { busy, run } = useAction();
 
   const load = useCallback(() => {
@@ -39,7 +39,7 @@ export function NotificationsPanel({ products, coupons, buckets, customers }: No
 
   useEffect(() => {
     load();
-    fetchBrowserAudience().then(setReach).catch((error) => console.warn("The browser audience is unknown:", error));
+    fetchPushAudience().then(setReach).catch((error) => console.warn("The browser audience is unknown:", error));
   }, [load]);
 
   const nameOf = (id: string) => {
@@ -51,8 +51,18 @@ export function NotificationsPanel({ products, coupons, buckets, customers }: No
     <div className="space-y-6">
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         New products, new collections and discounts are announced to every signed-in customer automatically, and a customer hears when a piece in their bag gets cheaper.
-        {reach !== null && ` ${reach} ${reach === 1 ? "customer gets" : "customers get"} notifications in the browser too.`}
       </p>
+      {reach && (
+        <dl className="grid max-w-xl grid-cols-2 gap-6 border-y border-border-subtle py-4">
+          <Reach label="In a browser" count={reach.customers} />
+          <Reach label="On a phone with the app" count={reach.phones} />
+        </dl>
+      )}
+      {reach?.phoneProblem && (
+        <p role="status" className="max-w-prose rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-relaxed">
+          Phones get no notifications right now. {reach.phoneProblem} Copy the whole key file from Firebase (Project settings, Service accounts, Generate new private key) into that setting on Render, then save.
+        </p>
+      )}
 
       <NotificationComposer
         products={products}
@@ -85,6 +95,7 @@ export function NotificationsPanel({ products, coupons, buckets, customers }: No
                 </div>
                 <p className="text-sm text-muted-foreground sm:text-right">
                   {entry.user_id ? nameOf(entry.user_id) : "All customers"} · {entry.source === "auto" ? "automatic" : "by you"} · {formatAge(Date.parse(entry.created_at), Date.now())}
+                  {entry.sent_browsers !== null && <span className="block text-xs">Delivered to {count(entry.sent_browsers, "browser")} and {count(entry.sent_phones ?? 0, "phone")}{entry.send_failures ? `, ${entry.send_failures} failed` : ""}</span>}
                 </p>
                 <ActionButton variant="ghost" onClick={() => setRemoving(entry)}>Remove<span className="sr-only"> {entry.title}</span></ActionButton>
               </li>
@@ -106,6 +117,17 @@ export function NotificationsPanel({ products, coupons, buckets, customers }: No
           onCancel={() => setRemoving(null)}
         />
       )}
+    </div>
+  );
+}
+
+const count = (total: number, noun: string) => `${total} ${noun}${total === 1 ? "" : "s"}`;
+
+function Reach({ label, count: total }: { label: string; count: number }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-serif text-2xl tabular-nums">{total} {total === 1 ? "customer" : "customers"}</dd>
     </div>
   );
 }

@@ -19,10 +19,11 @@ import { PaymentsPanel } from "@/components/admin/payments/PaymentsPanel";
 import { getAttentionItems } from "@/lib/admin-attention";
 import { DEFAULT_LOW_STOCK } from "@/lib/stock-table";
 import { OrdersPanel } from "@/components/admin/fulfillment/OrdersPanel";
+import { ContactPanel } from "@/components/admin/contact/ContactPanel";
 import { ReturnsPanel } from "@/components/admin/fulfillment/ReturnsPanel";
 
 export function ShopAdminPortal({ tab, show }: { tab: string; show?: string }) {
-  const { state, fetchBackendState, createProduct, updateProduct, deleteProduct, applySavedOrder, applySavedReturn, applySavedStock, suspendCustomer, reactivateCustomer, addCoupon, updateCoupon, removeCoupon, toggleCouponActive, moderateReview, deleteReview, addWalletCredit, updateHomepageLayoutDraft, publishHomepageLayout, revertHomepageLayout, createBucket, updateBucket, deleteBucket, reorderBuckets, addWalletGiftCard, updateWalletGiftCard, toggleWalletGiftCardStatus, deleteWalletGiftCard } = usePortal();
+  const { state, fetchBackendState, createProduct, updateProduct, deleteProduct, setOffer, setContact, applySavedOrder, applySavedReturn, applySavedStock, suspendCustomer, reactivateCustomer, addCoupon, updateCoupon, removeCoupon, toggleCouponActive, moderateReview, deleteReview, addWalletCredit, updateHomepageLayoutDraft, publishHomepageLayout, revertHomepageLayout, createBucket, updateBucket, deleteBucket, reorderBuckets, addWalletGiftCard, updateWalletGiftCard, toggleWalletGiftCardStatus, deleteWalletGiftCard } = usePortal();
   const navigate = useNavigate();
 
   // Dynamic products list from state
@@ -155,8 +156,10 @@ export function ShopAdminPortal({ tab, show }: { tab: string; show?: string }) {
         />
       )}
 
+      {tab === "contact" && <ContactPanel onSaved={setContact} />}
+
       {tab === "products" && (
-        <ProductsPanel products={productsList} createProduct={createProduct} updateProduct={updateProduct} deleteProduct={deleteProduct} />
+        <ProductsPanel products={productsList} createProduct={createProduct} updateProduct={updateProduct} deleteProduct={deleteProduct} setOffer={setOffer} />
       )}
 
       {/* 3.5 STOCK */}

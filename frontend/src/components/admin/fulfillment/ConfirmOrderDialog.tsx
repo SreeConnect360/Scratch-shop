@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { confirmOrder, getShipmentDraft, type AdminOrder, type Parcel, type SavedRecord, type ShipmentDraft, type ShippingAddress } from "@/lib/fulfillment";
 import { formatRupees, summarizeItems } from "./fulfillment-view";
+import { OwnCourierForm } from "./OwnCourierForm";
 import { ActionButton, useAction } from "./shared";
+
+const WAYS = [
+  { id: "shiprocket", label: "Shiprocket" },
+  { id: "own", label: "Another courier" },
+] as const;
 
 interface ConfirmOrderDialogProps {
   order: AdminOrder;
@@ -31,6 +37,7 @@ const INPUT_CLASS = "mt-1 min-h-10 w-full rounded-lg border border-foreground/15
 export function ConfirmOrderDialog({ order, onClose, onSaved }: ConfirmOrderDialogProps) {
   const [draft, setDraft] = useState<ShipmentDraft | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [way, setWay] = useState<(typeof WAYS)[number]["id"]>("shiprocket");
   const { busy, run } = useAction();
 
   useEffect(() => {
@@ -59,14 +66,36 @@ export function ConfirmOrderDialog({ order, onClose, onSaved }: ConfirmOrderDial
         <DialogHeader>
           <DialogTitle>Confirm {order.id}</DialogTitle>
           <DialogDescription>
-            {summarizeItems(order)} · {formatRupees(order.total)}. Confirming sends the order to Shiprocket. No courier is booked and nothing is charged until you do that there.
+            {summarizeItems(order)} · {formatRupees(order.total)}. {way === "shiprocket"
+              ? "Confirming sends the order to Shiprocket. No courier is booked and nothing is charged until you do that there."
+              : "Use this when you handed the parcel to a courier yourself. You keep its tracking up to date here."}
           </DialogDescription>
         </DialogHeader>
 
-        {loadError && <p role="alert" className="text-sm text-rose-500">{loadError}</p>}
-        {!draft && !loadError && <p className="py-8 text-center text-sm text-muted-foreground">Reading the address…</p>}
+        <div role="radiogroup" aria-label="How do you send it?" className="grid grid-cols-2 gap-2">
+          {WAYS.map(({ id, label }) => (
+            <button key={id} type="button" role="radio" aria-checked={way === id} onClick={() => setWay(id)} className={`min-h-11 cursor-pointer rounded-lg border px-4 text-sm font-medium transition-colors ${way === id ? "border-accent bg-accent/10 text-foreground" : "border-foreground/15 text-muted-foreground hover:text-foreground"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
 
-        {draft && (
+        {way === "own" && (
+          <div className="space-y-4">
+            {draft && (
+              <address className="rounded-lg border border-border-subtle p-3 text-sm not-italic leading-relaxed">
+                <strong className="font-medium">{draft.address.name || "No name given"}</strong>, {draft.address.phone || "no phone"}<br />
+                {[draft.address.street, draft.address.city, draft.address.state].filter(Boolean).join(", ")} {draft.address.pincode}
+              </address>
+            )}
+            <OwnCourierForm order={order} onSaved={onSaved} onClose={onClose} />
+          </div>
+        )}
+
+        {loadError && <p role="alert" className="text-sm text-rose-500">{loadError}</p>}
+        {way === "shiprocket" && !draft && !loadError && <p className="py-8 text-center text-sm text-muted-foreground">Reading the address…</p>}
+
+        {way === "shiprocket" && draft && (
           <form onSubmit={handleSubmit} className="space-y-5">
             {draft.missing.length > 0 && (
               <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">

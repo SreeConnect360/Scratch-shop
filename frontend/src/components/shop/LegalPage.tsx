@@ -1,6 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { usePortal } from "@/lib/portal-state";
 
 interface LegalPageProps {
   title: string;
@@ -18,7 +18,7 @@ export const HELP_PAGES: { label: string; to: LinkProps["to"] }[] = [
   { label: "Privacy policy", to: "/privacy" },
 ];
 
-export const POLICY_DATE = "Last updated: 27 December 2026";
+export const POLICY_DATE = "Last updated: 31 December 2026";
 const INLINE_LINK = "text-foreground underline underline-offset-4 transition-colors hover:text-accent";
 
 /** Plain reading layout for the help and policy pages; colours come from the shop theme. */
@@ -52,15 +52,20 @@ export function LegalPage({ title, intro, dateLine, children }: LegalPageProps) 
   );
 }
 
-export function LegalSection({ title, children }: { title: string; children: ReactNode }) {
+/** `id` gives the section its own link, such as /privacy#delete-account. */
+export function LegalSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section className="max-w-prose space-y-4 py-8 leading-relaxed text-foreground/80 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+    <section id={id} className="max-w-prose scroll-mt-28 space-y-4 py-8 leading-relaxed text-foreground/80 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-foreground [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
       <h2 className="text-balance font-serif text-2xl text-foreground">{title}</h2>
       {children}
     </section>
   );
 }
 
-export const EmailLink = () => <a href={`mailto:${CONTACT_EMAIL}`} className={INLINE_LINK}>{CONTACT_EMAIL}</a>;
+/** The address the owner saved under Contact details. */
+export function EmailLink() {
+  const { email } = usePortal().state.contact;
+  return <a href={`mailto:${email}`} className={INLINE_LINK}>{email}</a>;
+}
 export const PageLink = ({ children, ...link }: LinkProps & { children: ReactNode }) => <Link {...link} className={INLINE_LINK}>{children}</Link>;
 export const OrdersLink = () => <PageLink to="/account" search={{ tab: "orders" }}>My orders</PageLink>;

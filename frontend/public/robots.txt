@@ -1,4 +1,23 @@
+# Pages of one person, and typed searches that repeat other pages.
 User-agent: *
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /orders
+Disallow: /wishlist
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /search
+Allow: /
+
+# Image search shows the clothes, not the store's own pictures. The small icon stays open: Google puts it next to the results.
+User-agent: Googlebot-Image
+Disallow: /reevibes_logo.png
+Disallow: /share-image.png
+Disallow: /apple-touch-icon.png
+Disallow: /assets/logo
 Allow: /
 
 Sitemap: https://reevibes.com/sitemap.xml

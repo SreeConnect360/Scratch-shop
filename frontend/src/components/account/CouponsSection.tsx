@@ -1,10 +1,11 @@
-import { useState } from "react";
 import { toast } from "sonner";
-import { Copy, Loader2, Wallet } from "@/components/icons";
+import { Copy, Wallet } from "@/components/icons";
 import { formatDay, formatMoney } from "@/lib/my-orders";
 import { usePortal, type PortalUser } from "@/lib/portal-state";
 import { isCouponValid, type SupabaseShopCoupon } from "@/lib/supabase-coupons";
-import { CARD, FIELD, PRIMARY } from "./styles";
+import { AddMoney } from "./AddMoney";
+import { GiftCardForm } from "./GiftCardForm";
+import { CARD } from "./styles";
 
 const offer = ({ type, discount }: SupabaseShopCoupon): string =>
   type === "percentage" ? `${discount}% off` : type === "fixed" ? `${formatMoney(Number(discount))} off` : `${formatMoney(Number(discount))} back to your wallet`;
@@ -16,33 +17,9 @@ const lastDay = ({ expiryDate }: SupabaseShopCoupon): string =>
   !expiryDate || expiryDate === "unlimited" ? "No end date" : `Until ${formatDay(expiryDate) || expiryDate}`;
 
 export function CouponsSection({ user }: { user: PortalUser }) {
-  const { state, redeemWalletGiftCard } = usePortal();
-  const [code, setCode] = useState("");
-  const [isAdding, setIsAdding] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { state } = usePortal();
   const coupons = (state.coupons ?? []).filter(isCouponValid);
   const balance = state.wallets[user.id] ?? user.walletBalance ?? 0;
-
-  const redeem = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!code.trim()) {
-      setProblem("Enter the code of your gift card.");
-      return;
-    }
-    setIsAdding(true);
-    setProblem(null);
-    try {
-      const { success, message } = await redeemWalletGiftCard(user.id, code.trim().toUpperCase());
-      if (!success) {
-        setProblem(message);
-        return;
-      }
-      toast.success(message);
-      setCode("");
-    } finally {
-      setIsAdding(false);
-    }
-  };
 
   const copy = (text: string) =>
     navigator.clipboard.writeText(text).then(() => toast.success(`${text} copied.`), () => toast.error("The code could not be copied."));
@@ -53,16 +30,10 @@ export function CouponsSection({ user }: { user: PortalUser }) {
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground"><Wallet className="h-5 w-5 text-accent" /> Wallet</h2>
           <p className="mt-2 font-serif text-4xl font-bold tabular-nums text-foreground">{formatMoney(balance)}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Use it at checkout. Gift cards and some refunds arrive here.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Use it at checkout. Money you add, gift cards and refunds of wallet orders arrive here.</p>
         </div>
-        <form onSubmit={redeem} className="space-y-2">
-          <label htmlFor="gift-card" className="text-sm font-semibold text-foreground">Add a gift card</label>
-          <div className="flex gap-2">
-            <input id="gift-card" autoComplete="off" autoCapitalize="characters" placeholder="Gift card code" value={code} onChange={(event) => setCode(event.target.value)} className={`${FIELD} min-w-0 flex-1 uppercase placeholder:normal-case`} />
-            <button type="submit" disabled={isAdding} className={`${PRIMARY} min-w-20`}>{isAdding ? <Loader2 aria-label="Adding" className="h-5 w-5 animate-spin" /> : "Add"}</button>
-          </div>
-          {problem && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{problem}</p>}
-        </form>
+        <AddMoney user={user} />
+        <div className="sm:col-start-2"><GiftCardForm user={user} /></div>
       </section>
       <section aria-labelledby="coupon-list" className="space-y-4">
         <h2 id="coupon-list" className="font-serif text-xl font-bold">Coupons</h2>

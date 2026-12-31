@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "@/components/icons";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { cancelMyOrder, type MyOrder } from "@/lib/my-orders";
+import { cancelMyOrder, formatMoney, type MyOrder } from "@/lib/my-orders";
 import { DIALOG, FIELD, PRIMARY } from "./styles";
 
 const REASONS = ["I ordered by mistake", "I changed my mind", "I found something else", "I will buy it later", "Other"];
@@ -38,8 +38,8 @@ export function CancelDialog({ order, onClose, onCancelled }: CancelDialogProps)
         <div className="pr-6">
           <DialogTitle className="font-serif text-xl">Cancel this order?</DialogTitle>
           <DialogDescription className="mt-1 text-sm leading-relaxed">
-            {order.walletAmountUsed > 0 && "Money from your wallet comes back at once. "}
-            {order.razorpayAmountPaid > 0 && "We send the online payment back to the account you paid with."}
+            {order.walletAmountUsed > 0 && "Your money comes back to your wallet at once. "}
+            {order.razorpayAmountPaid > 0 && `We send ${formatMoney(order.razorpayAmountPaid)} back to ${order.paymentDetail ? `your ${order.paymentDetail}` : "the account you paid with"}, usually within 3 days.`}
           </DialogDescription>
         </div>
         <form onSubmit={submit} className="space-y-5">

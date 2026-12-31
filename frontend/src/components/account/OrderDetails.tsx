@@ -1,17 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, FileText, MapPin, Star, Truck } from "@/components/icons";
+import { ArrowLeft, Copy, ExternalLink, FileText, MapPin, Star, Truck } from "@/components/icons";
 import { ProgressTimeline } from "@/components/shop/ProgressTimeline";
 import { getOrderTimeline } from "@/lib/customer-timeline";
 import { openDocument } from "@/lib/documents";
 import {
-  canCancel, formatDay, formatMoney, headlineOf, isDelivered, isOnItsWay, lineTotal, refreshOrder, returnableUnits, returnDaysLeft,
+  canCancel, formatDay, formatMoney, headlineOf, isDelivered, isOnItsWay, lineTotal, placeOf, refreshOrder, returnableUnits, returnDaysLeft,
   sizesOf, todayInIndia, unitsOf, type MyOrder, type MyPurchase, type MyReturn, type OrderLine,
 } from "@/lib/my-orders";
 import { getProductSlug } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { CancelDialog } from "./CancelDialog";
+import { RefundCard } from "./RefundCard";
 import { ReturnDialog } from "./ReturnDialog";
 import { TrackingList } from "./TrackingList";
 import { CARD, SECONDARY } from "./styles";
@@ -46,6 +47,7 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
   const paid = order.walletAmountUsed + order.razorpayAmountPaid;
   const listed = order.lines.reduce((sum, line) => sum + lineTotal(line), 0);
   const { deliverTo } = order;
+  const place = placeOf(order);
 
   const openInvoice = async () => {
     try {
@@ -74,6 +76,12 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
           {order.cancelReason && <p className="mt-2 text-sm text-foreground">Reason: {order.cancelReason}</p>}
         </div>
         <ProgressTimeline label="Delivery progress" timeline={getOrderTimeline(order.status)} />
+        {place && (
+          <p className="flex items-start gap-2 text-sm text-foreground">
+            <MapPin className="h-5 w-5 shrink-0 text-accent" />
+            <span>Last seen in <strong className="font-semibold">{place}</strong>, on its way to {[deliverTo.city, deliverTo.pincode].filter(Boolean).join(" ")}</span>
+          </p>
+        )}
         {order.trackingNumber && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-foreground">
             <Truck className="h-5 w-5 text-accent" />
@@ -81,10 +89,17 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
             <button type="button" onClick={copyNumber} className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-mono text-[13px] text-muted-foreground hover:text-accent">
               {order.trackingNumber} <Copy className="h-4 w-4" /><span className="sr-only">Copy tracking number</span>
             </button>
+            {order.trackingUrl && (
+              <a href={order.trackingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-accent underline-offset-4 hover:underline">
+                Track with the courier <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
           </p>
         )}
         <TrackingList events={order.events} />
       </section>
+
+      {order.refund && <RefundCard refund={order.refund} />}
 
       <section aria-label="Pieces in this order" className={cn(CARD, "divide-y divide-foreground/10")}>
         {order.lines.map((line, index) => {
@@ -143,7 +158,8 @@ export function OrderDetails({ order, returns, purchases, onReview, onOrder, onC
             {order.razorpayAmountPaid > 0 && <Row label="Paid online" value={formatMoney(order.razorpayAmountPaid)} />}
             {paid === 0 && <Row label="How" value={order.paymentMethod ?? "Cash on delivery"} />}
             <div className="border-t border-foreground/10 pt-2"><Row label="Total" value={formatMoney(order.total)} isStrong /></div>
-            {order.paymentStatus && order.paymentStatus !== "Paid" && <Row label="Status" value={order.paymentStatus} />}
+            {order.paymentDetail && <Row label="Paid with" value={order.paymentDetail} />}
+            {order.paymentStatus && order.paymentStatus !== "Paid" && !order.refund && <Row label="Status" value={order.paymentStatus} />}
           </dl>
         </section>
       </div>

@@ -41,7 +41,7 @@ function AccountPage() {
     return <AccountShell active="addresses" title="Your addresses"><AddressesSection user={user} /></AccountShell>;
   }
   if (tab === "coupons" || tab === "wallet") {
-    return <AccountShell active="coupons" title="Coupons and gift cards"><CouponsSection user={user} /></AccountShell>;
+    return <AccountShell active="coupons" title="Wallet and coupons"><CouponsSection user={user} /></AccountShell>;
   }
   return <AccountShell active="profile" title="Your profile"><ProfileSection key={user.id} user={user} /></AccountShell>;
 }

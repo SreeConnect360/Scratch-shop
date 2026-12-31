@@ -1,4 +1,4 @@
-import { getOnlineRefundDue, getOrderStage, getReturnStage } from "@/components/admin/fulfillment/fulfillment-view";
+import { getRefundDue, getOrderStage, getReturnStage } from "@/components/admin/fulfillment/fulfillment-view";
 import type { AdminOrder } from "./fulfillment";
 import type { ReturnRequest } from "./portal-state";
 import { getStockLevel, isOnSale, type StockProduct } from "./stock-table";
@@ -28,14 +28,14 @@ export function getAttentionItems({ products, orders, returns, lowStockLimit }: 
   const count = <T,>(list: T[], test: (item: T) => boolean) => list.filter(test).length;
 
   const toConfirm = count(orders, (order) => getOrderStage(order) === "confirm");
-  const cancelledDue = count(orders, (order) => getOnlineRefundDue(order) > 0);
+  const cancelledDue = count(orders, (order) => getRefundDue(order) > 0);
   const toReview = count(returns, (request) => getReturnStage(request) === "review");
   const toRefund = count(returns, (request) => getReturnStage(request) === "refund");
   const soldOut = count(onSale, (product) => getStockLevel(product, lowStockLimit) === "out");
   const low = count(onSale, (product) => getStockLevel(product, lowStockLimit) === "low");
 
   const items: AttentionItem[] = [
-    { id: "confirm", count: toConfirm, label: pluralize(toConfirm, "order to confirm", "orders to confirm"), hint: "Paid and waiting to go to Shiprocket", action: "Confirm orders", search: { tab: "orders" } },
+    { id: "confirm", count: toConfirm, label: pluralize(toConfirm, "order to confirm", "orders to confirm"), hint: "Waiting for you to send them", action: "Confirm orders", search: { tab: "orders" } },
     { id: "cancelled", count: cancelledDue, label: pluralize(cancelledDue, "cancelled order to refund", "cancelled orders to refund"), hint: "The customer has not had their money back", action: "Open cancelled", search: { tab: "orders", show: "closed" } },
     { id: "refund", count: toRefund, label: pluralize(toRefund, "return to refund", "returns to refund"), hint: "The item is back with you", action: "Send refunds", search: { tab: "returns", show: "refund" } },
     { id: "review", count: toReview, label: pluralize(toReview, "return to review", "returns to review"), hint: "The customer is waiting for an answer", action: "Review returns", search: { tab: "returns" } },

@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Heart, X } from "@/components/
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { usePortal } from "@/lib/portal-state";
+import { confirmWishlistRemoval } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import { useBriefFlag } from "@/hooks/use-brief-flag";
 import type { RailProduct } from "./rail-products";
@@ -76,11 +77,12 @@ export function GarmentPanel({
     navigate({ to: "/cart", search: { buyNow: "true", productId: product.slug, size } as any });
   };
 
-  const handleWishlist = () => {
+  const handleWishlist = async () => {
     if (!userId) {
       toast.error("Please login to manage your wishlist.");
       return;
     }
+    if (isFavorite && !(await confirmWishlistRemoval(product.name))) return;
     toggleShopWishlist(userId, product.id);
   };
 

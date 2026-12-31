@@ -42,7 +42,7 @@ function PrivacyPage() {
           <li><strong>Razorpay</strong> takes payments and sends refunds.</li>
           <li><strong>Our courier partners</strong> receive your name, address and phone number to deliver and collect parcels.</li>
           <li><strong>Supabase, Render and Netlify</strong> store our data and run the website.</li>
-          <li><strong>Google</strong> provides Google sign-in, sends our emails and delivers notifications to phones.</li>
+          <li><strong>Google</strong> provides Google sign-in, sends our emails, delivers notifications to phones and helps the shopping assistant understand what you type.</li>
           <li><strong>BigDataCloud</strong> turns your location into a city and pincode when you tap “Use my location”.</li>
         </ul>
         <p>We also share information when the law requires it.</p>
@@ -56,11 +56,19 @@ function PrivacyPage() {
       <LegalSection title="Your choices">
         <ul>
           <li>See or correct your details in <PageLink to="/account" search={{ tab: "profile" }}>your account</PageLink>.</li>
-          <li>Delete your account yourself in <PageLink to="/account" search={{ tab: "profile" }}>your profile</PageLink>, on the website or in the app.</li>
-          <li>Ask for a copy of your information, or ask us to delete your account, by emailing <EmailLink /> from your account’s email address.</li>
+          <li>Ask for a copy of your information by emailing <EmailLink /> from your account’s email address.</li>
           <li>Turn notifications and location off at any time in your browser or phone settings.</li>
           <li>Remove ReeVibes from your Google account at any time in your Google settings.</li>
         </ul>
+      </LegalSection>
+      <LegalSection id="delete-account" title="Delete your ReeVibes account">
+        <p>You can delete your account from the website or the ReeVibes app:</p>
+        <ol>
+          <li>Sign in and open <PageLink to="/account" search={{ tab: "profile" }}>your profile</PageLink>.</li>
+          <li>Choose to delete your account and type DELETE to confirm.</li>
+        </ol>
+        <p>If you cannot sign in, email <EmailLink /> from your account’s email address with the subject “Delete my account”. You do not need the app for this.</p>
+        <p>Your profile, addresses, wishlist, bag and wallet balance are deleted at once and cannot be restored. Reviews you wrote stay on the site unless you ask us to remove them. We keep records of past orders and payments for as long as tax and accounting rules require.</p>
       </LegalSection>
       <LegalSection title="Changes and questions">
         <p>We will update this page when something changes, and the date at the top shows the latest version. For privacy questions or complaints, email <EmailLink />.</p>

@@ -1,3 +1,5 @@
+import type { QuickOffer, UsualPrice } from "./quick-offer";
+
 export type ProductSectionRow = {
   label: string;
   value: string;
@@ -115,6 +117,10 @@ export type Product = {
   isNewArrival?: boolean;
   isTrending?: boolean;
   isRecommended?: boolean;
+  /** Shoppers may pay the courier in cash. Off unless the admin allows it. */
+  codEnabled?: boolean;
+  offer?: QuickOffer;
+  usual?: UsualPrice;
 };
 
 

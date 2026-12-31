@@ -15,7 +15,7 @@ interface Stage<T extends string> {
 }
 
 export const ORDER_STAGES: readonly Stage<OrderStage>[] = [
-  { id: "confirm", label: "To confirm", hint: "Check the address, then confirm to send the order to Shiprocket.", empty: "No orders are waiting for you." },
+  { id: "confirm", label: "To confirm", hint: "Check the address, then send the order with Shiprocket or your own courier.", empty: "No orders are waiting for you." },
   { id: "book", label: "In Shiprocket", hint: "Choose the courier in Shiprocket. The tracking number arrives here by itself.", empty: "Confirmed orders appear here until a courier collects them." },
   { id: "moving", label: "On the way", hint: "With the courier. Statuses update by themselves.", empty: "No parcels are travelling right now." },
   { id: "delivered", label: "Delivered", hint: "Customers can ask for a return from here.", empty: "No delivered orders yet." },
@@ -47,7 +47,7 @@ const RETURN_STAGE_BY_STATUS: Record<string, ReturnStage> = {
 /** An accepted order without a Shiprocket number never reached Shiprocket, so it still needs confirming. */
 export function getOrderStage(order: AdminOrder): OrderStage {
   const stage = ORDER_STAGE_BY_STATUS[order.status.toLowerCase()] ?? "confirm";
-  return stage === "book" && !order.shiprocketOrderId ? "confirm" : stage;
+  return stage === "book" && !order.shiprocketOrderId && !order.ownCourier ? "confirm" : stage;
 }
 
 export function getReturnStage(request: ReturnRequest): ReturnStage {
@@ -71,17 +71,35 @@ export function isCashOnDelivery(order: AdminOrder): boolean {
   return /cod|cash/i.test(order.paymentMethod ?? "");
 }
 
-/** What a cancelled order still owes the customer's card or bank account. */
-export function getOnlineRefundDue(order: AdminOrder): number {
-  const isSettled = (order.paymentStatus ?? "").toLowerCase() === "refunded";
-  const isCancelled = order.status.toLowerCase() === "cancelled";
-  return isCancelled && !isSettled && order.razorpayPaymentId ? (order.razorpayAmountPaid ?? 0) : 0;
+/** What a cancelled order still owes the customer. Refunds go by themselves; this is for those that did not. */
+export function getRefundDue(order: AdminOrder): number {
+  if (order.status.toLowerCase() !== "cancelled") return 0;
+  if (order.refundStatus) return ["Failed", "Pending"].includes(order.refundStatus) ? (order.razorpayAmountPaid ?? 0) : 0;
+  const paid = (order.paymentStatus ?? "").toLowerCase();
+  if (paid === "refunded") return 0;
+  const online = order.razorpayPaymentId ? (order.razorpayAmountPaid ?? 0) : 0;
+  const wallet = order.walletAmountUsed || (/^reevibes wallet$/i.test(order.paymentMethod ?? "") ? order.total : 0);
+  return online + (paid.includes("refunded") ? 0 : wallet);
+}
+
+/** How the refund of a cancelled order is going, in one line. Null when nothing is being paid back. */
+export function describeRefund(order: AdminOrder): { text: string; isProblem: boolean } | null {
+  const amount = formatRupees(order.refundAmount);
+  const to = order.refundTo ?? "the customer";
+  switch (order.refundStatus) {
+    case "Completed": return { text: `${amount} refunded to ${to}. Reference ${order.refundReference ?? "—"}.`, isProblem: false };
+    case "Processing": return { text: `Razorpay is sending ${amount} back to ${to}. Reference ${order.refundReference ?? "—"}.`, isProblem: false };
+    case "Pending": return { text: `The refund of ${amount} waits and is tried again every 30 minutes. ${order.refundProblem ?? ""}`, isProblem: true };
+    case "Failed": return { text: `The refund of ${amount} came back. ${order.refundProblem ?? ""} Check the payment in Razorpay, then try again.`, isProblem: true };
+    default: return null;
+  }
 }
 
 export function describePayment(order: AdminOrder): string {
   if (isCashOnDelivery(order)) return order.paymentStatus === "Paid" ? "Cash collected" : "Cash on delivery";
   const online = order.razorpayAmountPaid ?? 0;
   const wallet = order.walletAmountUsed ?? 0;
+  // Orders placed before 2027 could be paid from both.
   const method = online > 0 && wallet > 0 ? "Razorpay + wallet" : wallet > 0 || /wallet/i.test(order.paymentMethod ?? "") ? "Wallet" : "Razorpay";
   return `${method} · ${order.paymentStatus ?? "Paid"}`;
 }

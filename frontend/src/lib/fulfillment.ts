@@ -32,6 +32,21 @@ export interface AdminOrder {
   statusHistoryJson?: string;
   cancelReason?: string;
   cancelNote?: string;
+  /** Sent with a courier the store booked itself. */
+  ownCourier?: boolean;
+  trackingUrl?: string;
+  paymentDetail?: string;
+  refundStatus?: string;
+  refundAmount?: number;
+  refundTo?: string;
+  refundReference?: string;
+  refundProblem?: string;
+}
+
+export interface OwnParcel {
+  courier: string;
+  trackingNumber: string;
+  trackingUrl: string;
 }
 
 /** An order or return exactly as the server stored it. */
@@ -77,8 +92,12 @@ export const cancelOrderAsStore = (id: string, reason: string): Promise<SavedRec
 
 export const refundCancelledOrder = (id: string): Promise<SavedRecord> => apiPost(orderPath(id, "refund-payment"));
 
-export const setOrderStatus = (id: string, status: string): Promise<SavedRecord> =>
-  apiPut(orderPath(id, "status"), { status });
+/** The place and the note appear in the customer's tracking list. */
+export const setOrderStatus = (id: string, status: string, place = "", note = ""): Promise<SavedRecord> =>
+  apiPut(orderPath(id, "status"), { status, place, note });
+
+/** Sends the order with a courier outside Shiprocket, or corrects its number. */
+export const shipWithCourier = (id: string, parcel: OwnParcel): Promise<SavedRecord> => apiPut(orderPath(id, "courier"), parcel);
 
 export async function openOrderLabel(id: string): Promise<void> {
   const { labelUrl } = await apiGet<{ labelUrl: string }>(orderPath(id, "label"));

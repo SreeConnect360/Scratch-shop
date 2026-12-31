@@ -1,4 +1,5 @@
 import { SuccessTick } from "@/components/motion/SuccessTick";
+import { onlyLetters } from "@/lib/names";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useGoogleLogin } from "@react-oauth/google";
 import { CheckCircle2, Lock, Mail, User as UserIcon } from "@/components/icons";
@@ -243,7 +244,7 @@ function ShopRegisterPage() {
           name="name"
           autoComplete="name"
           value={fullName}
-          onChange={setFullName}
+          onChange={(typed) => setFullName(onlyLetters(typed))}
           required
         />
         <AuthField

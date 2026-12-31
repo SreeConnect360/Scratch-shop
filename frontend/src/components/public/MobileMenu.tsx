@@ -15,10 +15,10 @@ const SHOP_LINKS: { label: string; link: LinkProps }[] = [
 ];
 
 const ACCOUNT_LINKS: { label: string; icon: ShopIcon; link: LinkProps }[] = [
-  { label: "My details", icon: User, link: { to: "/account", search: { tab: "profile" } } },
+  { label: "Profile", icon: User, link: { to: "/account", search: { tab: "profile" } } },
   { label: "My orders", icon: Package, link: { to: "/account", search: { tab: "orders" } } },
   { label: "Wishlist", icon: Heart, link: { to: "/wishlist" } },
-  { label: "Coupons and wallet", icon: Ticket, link: { to: "/account", search: { tab: "coupons" } } },
+  { label: "Wallet and coupons", icon: Ticket, link: { to: "/account", search: { tab: "coupons" } } },
   { label: "Addresses", icon: MapPin, link: { to: "/account", search: { tab: "addresses" } } },
 ];
 
