@@ -1,6 +1,7 @@
 package com.reevibes.ai.push;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.json.JsonReadFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -166,15 +167,19 @@ public class AppGateway {
         return access;
     }
 
-    /** The key file as it is, or packed as base64 for hosts that dislike line breaks. */
+    /**
+     * The key file as it is, or packed as base64 for hosts that dislike line breaks. Quotes around the whole text and
+     * line breaks inside the key are left over from copying and do no harm.
+     */
     private JsonNode read(String saved) {
         if (saved == null || saved.isBlank()) {
             return null;
         }
         try {
-            String text = saved.trim().startsWith("{") ? saved
-                    : new String(Base64.getMimeDecoder().decode(saved.trim()), StandardCharsets.UTF_8);
-            return json.readTree(text);
+            String pasted = saved.replace("\uFEFF", "").trim().replaceAll("^['\"`]+(?=\\{)|(?<=\\})['\"`]+$", "");
+            String text = pasted.startsWith("{") ? pasted
+                    : new String(Base64.getMimeDecoder().decode(pasted), StandardCharsets.UTF_8);
+            return json.reader().with(JsonReadFeature.ALLOW_UNESCAPED_CONTROL_CHARS).readTree(text);
         } catch (JsonProcessingException | IllegalArgumentException e) {
             log.error("FIREBASE_SERVICE_ACCOUNT is not the key file from Firebase, so phones get no notifications.");
             return null;
