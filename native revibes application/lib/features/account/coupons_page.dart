@@ -10,6 +10,7 @@ import '../../data/models/coupon.dart';
 import '../../data/repositories/catalog.dart';
 import '../../data/repositories/customer.dart';
 import '../../data/repositories/session.dart';
+import '../home/shell.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/form_sheet.dart';
 import '../../shared/widgets/messages.dart';
@@ -24,6 +25,7 @@ class CouponsPage extends ConsumerWidget {
     final isSignedIn = ref.watch(sessionProvider.select((session) => session != null));
     final coupons = ref.watch(catalogProvider.select((catalog) => catalog.coupons)).where((coupon) => coupon.isValid()).toList();
     return PageFrame(
+      tab: ShopTab.account,
       title: 'Wallet and coupons',
       child: NarrowList(
         onRefresh: () => Future.wait([ref.read(customerProvider.notifier).refresh(), ref.read(catalogProvider.notifier).refresh()]),

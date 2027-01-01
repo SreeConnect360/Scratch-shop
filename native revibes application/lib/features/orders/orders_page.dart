@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/utils/format.dart';
 import '../../data/models/order.dart';
 import '../../data/repositories/orders.dart';
@@ -17,25 +18,40 @@ import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/skeletons.dart';
 import '../../shared/widgets/star_picker.dart';
 import '../../shared/widgets/states.dart';
-import '../home/bottom_bar.dart';
 import '../home/shell.dart';
 import '../reviews/review_sheet.dart';
 import 'keep_fresh.dart';
+import 'order_page.dart';
 
-class OrdersPage extends ConsumerWidget {
+class OrdersPage extends ConsumerStatefulWidget {
   const OrdersPage({super.key});
 
+  @override
+  ConsumerState<OrdersPage> createState() => _OrdersPageState();
+}
+
+class _OrdersPageState extends ConsumerState<OrdersPage> {
   static const Duration _every = Duration(seconds: 30);
 
+  static const double _listWidth = 380;
+  static const double _narrowList = 264;
+
+  /// Below this width of the window the details need more of it than the list.
+  static const double _roomy = 820;
+
+  /// The order beside the list in a wide window.
+  String? _open;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PageFrame(
+  Widget build(BuildContext context) => PageFrame(
         title: 'My orders',
         actions: [TextLink(label: 'Returns', onPressed: () => context.openPage('/my-returns')), const SizedBox(width: 10)],
-        bottom: const ShopBottomBar(current: ShopTab.account),
-        child: _body(context, ref),
+        tab: ShopTab.account,
+        hasBar: true,
+        child: _body(context),
       );
 
-  Widget _body(BuildContext context, WidgetRef ref) {
+  Widget _body(BuildContext context) {
     if (ref.watch(sessionProvider) == null) {
       return const SignInNotice(icon: Icons.inventory_2_outlined, title: 'Track your orders', text: 'Sign in to see where your orders are and to start a return.');
     }
@@ -50,17 +66,27 @@ class OrdersPage extends ConsumerWidget {
       return problem == null ? const ListSkeleton() : Center(child: SingleChildScrollView(child: ProblemNotice(problem, onRetry: refresh)));
     }
     if (mine.orders.isEmpty) return const EmptyNotice(icon: Icons.inventory_2_outlined, title: 'No orders yet', text: 'You have no orders yet.');
-    return NarrowList(
+    final hasColumns = context.hasColumns;
+    final open = mine.orders.where((order) => order.id == _open).firstOrNull ?? mine.orders.first;
+    final list = NarrowList(
       onRefresh: refresh,
       children: [
-        for (final (index, order) in mine.orders.indexed) Padding(padding: const EdgeInsets.only(bottom: 12), child: Reveal(order: index, child: _OrderCard(order, mine.purchases))),
+        for (final (index, order) in mine.orders.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Reveal(
+              order: index,
+              child: _OrderCard(order, mine.purchases, isOpen: hasColumns && order.id == open.id, onOpen: () => hasColumns ? setState(() => _open = order.id) : context.openPage('/orders/${Uri.encodeComponent(order.id)}')),
+            ),
+          ),
       ],
     );
+    return hasColumns ? TwoPanes(startWidth: MediaQuery.sizeOf(context).width < _roomy ? _narrowList : _listWidth, start: list, end: OrderPage(key: ValueKey(open.id), id: open.id)) : list;
   }
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard(this.order, this.purchases);
+  const _OrderCard(this.order, this.purchases, {required this.isOpen, required this.onOpen});
 
   static const int _photos = 3;
   static const double _photoWidth = 52;
@@ -68,6 +94,10 @@ class _OrderCard extends StatelessWidget {
 
   final Order order;
   final List<Purchase> purchases;
+
+  /// Whether its details stand beside the list.
+  final bool isOpen;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -77,8 +107,9 @@ class _OrderCard extends StatelessWidget {
     final unrated = !order.isDelivered ? null : purchases.where((entry) => entry.orderId == order.id && entry.review == null).firstOrNull;
     return InfoCard(
       padding: EdgeInsets.zero,
+      isMarked: isOpen,
       child: InkWell(
-        onTap: () => context.openPage('/orders/${Uri.encodeComponent(order.id)}'),
+        onTap: onOpen,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(

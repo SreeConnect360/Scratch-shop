@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
+import '../../data/rules/homepage.dart' show Framing;
 import '../../shared/widgets/photo.dart';
 import 'photo_viewer.dart';
 
@@ -18,13 +20,17 @@ class Gallery extends StatefulWidget {
   /// Everything the gallery may use, when it stands beside the details. Otherwise it follows the width of the screen.
   final double? height;
 
+  static const double _strip = 84;
+
+  /// A whole photo of 3 by 4 and the small ones below it.
+  static double heightFor(double width, int photos) => width * 4 / 3 + (photos > 1 ? _strip : 0);
+
   @override
   State<Gallery> createState() => _GalleryState();
 }
 
 class _GalleryState extends State<Gallery> {
   static const double _tallest = .68;
-  static const double _strip = 84;
 
   final PageController _pages = PageController();
   int _index = 0;
@@ -47,7 +53,7 @@ class _GalleryState extends State<Gallery> {
     final screen = MediaQuery.sizeOf(context);
     final photos = widget.photos.isEmpty ? const [''] : widget.photos;
     final given = widget.height;
-    final height = given == null ? (screen.width * 4 / 3).clamp(0.0, screen.height * _tallest) : given - (photos.length > 1 ? _strip : 0);
+    final height = given == null ? (screen.width * 4 / 3).clamp(0.0, screen.height * _tallest) : given - (photos.length > 1 ? Gallery._strip : 0);
     return Column(
       children: [
         SizedBox(
@@ -59,7 +65,8 @@ class _GalleryState extends State<Gallery> {
                 itemCount: photos.length,
                 onPageChanged: (index) => setState(() => _index = index),
                 itemBuilder: (_, index) {
-                  final photo = Photo(photos[index], label: '${widget.name} photo ${index + 1} of ${photos.length}');
+                  // A cover screen is lower than any photo; the upper part has the face.
+                  final photo = Photo(photos[index], framing: context.isCover ? const Framing(y: 18) : const Framing(), label: '${widget.name} photo ${index + 1} of ${photos.length}');
                   return GestureDetector(onTap: () => _open(index), child: index == 0 ? Hero(tag: widget.tag, child: photo) : photo);
                 },
               ),
@@ -70,7 +77,7 @@ class _GalleryState extends State<Gallery> {
         ),
         if (photos.length > 1)
           SizedBox(
-            height: _strip,
+            height: Gallery._strip,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(pageMargin, 10, pageMargin, 0),

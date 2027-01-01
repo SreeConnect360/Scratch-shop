@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/services/phone.dart';
 import '../../data/repositories/services.dart';
+import '../../shared/animations/press_scale.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/photo.dart';
 
@@ -68,70 +70,116 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
     });
   }
 
+  void _show(int index) => _pages.animateToPage(index, duration: context.isStill ? const Duration(milliseconds: 1) : Motion.base, curve: Motion.enter);
+
   @override
   Widget build(BuildContext context) {
-    final count = widget.photos.length;
     final fade = (1 - _pulled.abs() / 400).clamp(.3, 1.0);
+    final fold = context.lyingFold;
     return Scaffold(
       backgroundColor: Colors.black.withValues(alpha: fade),
-      body: Stack(
+      // The photos keep their place in the column, so the open one stays when the phone is folded.
+      body: Column(
         children: [
-          GestureDetector(
-            onVerticalDragStart: _isZoomed ? null : (_) => setState(() => _isPulling = true),
-            onVerticalDragUpdate: _isZoomed ? null : (details) => setState(() => _pulled += details.delta.dy),
-            onVerticalDragEnd: _isZoomed ? null : _endPull,
-            child: AnimatedContainer(
-              duration: _isPulling ? Duration.zero : Motion.base,
-              curve: Motion.enter,
-              transform: Matrix4.translationValues(0, _pulled, 0),
-              child: PageView.builder(
-                controller: _pages,
-                physics: _isZoomed ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(),
-                itemCount: count,
-                onPageChanged: (index) => setState(() => _index = index),
-                itemBuilder: (_, index) => _ZoomablePhoto(
-                  url: widget.photos[index],
-                  label: '${widget.name} photo ${index + 1} of $count',
-                  headers: widget.headers,
-                  onZoomed: (isZoomed) {
-                    if (isZoomed != _isZoomed) setState(() => _isZoomed = isZoomed);
-                  },
-                ),
-              ),
+          Expanded(
+            child: Stack(
+              children: [
+                _photos(),
+                if (fold == null) ...[SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: _top(context))), Positioned(left: 24, right: 24, bottom: 28, child: _hint(context))],
+              ],
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  if (count > 1) Text('${_index + 1} / $count', style: context.texts.titleSmall?.copyWith(color: Colors.white)),
-                  const Spacer(),
-                  RoundButton(icon: Icons.close_rounded, label: 'Close photos', background: Colors.white12, ink: Colors.white, onPressed: _close),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 28,
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                duration: Motion.base,
-                opacity: _isZoomed ? 0 : 1,
-                child: Text(
-                  count > 1 ? 'Pinch or double tap to zoom. Swipe for more photos.' : 'Pinch or double tap to zoom.',
-                  textAlign: TextAlign.center,
-                  style: context.texts.bodySmall?.copyWith(color: Colors.white70),
-                ),
-              ),
-            ),
-          ),
+          if (fold != null) SizedBox(height: fold.height),
+          if (fold != null) SizedBox(height: MediaQuery.sizeOf(context).height - fold.bottom, child: SafeArea(top: false, child: _desk(context))),
         ],
       ),
     );
   }
+
+  Widget _photos() => GestureDetector(
+        onVerticalDragStart: _isZoomed ? null : (_) => setState(() => _isPulling = true),
+        onVerticalDragUpdate: _isZoomed ? null : (details) => setState(() => _pulled += details.delta.dy),
+        onVerticalDragEnd: _isZoomed ? null : _endPull,
+        child: AnimatedContainer(
+          duration: _isPulling ? Duration.zero : Motion.base,
+          curve: Motion.enter,
+          transform: Matrix4.translationValues(0, _pulled, 0),
+          child: PageView.builder(
+            controller: _pages,
+            physics: _isZoomed ? const NeverScrollableScrollPhysics() : const PageScrollPhysics(),
+            itemCount: widget.photos.length,
+            onPageChanged: (index) => setState(() => _index = index),
+            itemBuilder: (_, index) => _ZoomablePhoto(
+              url: widget.photos[index],
+              label: '${widget.name} photo ${index + 1} of ${widget.photos.length}',
+              headers: widget.headers,
+              onZoomed: (isZoomed) {
+                if (isZoomed != _isZoomed) setState(() => _isZoomed = isZoomed);
+              },
+            ),
+          ),
+        ),
+      );
+
+  Widget _top(BuildContext context) => Row(
+        children: [
+          if (widget.photos.length > 1) Text('${_index + 1} / ${widget.photos.length}', style: context.texts.titleSmall?.copyWith(color: Colors.white)),
+          const Spacer(),
+          RoundButton(icon: Icons.close_rounded, label: 'Close photos', background: Colors.white12, ink: Colors.white, onPressed: _close),
+        ],
+      );
+
+  Widget _hint(BuildContext context) => IgnorePointer(
+        child: AnimatedOpacity(
+          duration: Motion.base,
+          opacity: _isZoomed ? 0 : 1,
+          child: Text(
+            widget.photos.length > 1 ? 'Pinch or double tap to zoom. Swipe for more photos.' : 'Pinch or double tap to zoom.',
+            textAlign: TextAlign.center,
+            style: context.texts.bodySmall?.copyWith(color: Colors.white70),
+          ),
+        ),
+      );
+
+  /// The lower half of a half-open phone.
+  Widget _desk(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          children: [
+            _top(context),
+            const SizedBox(height: 12),
+            Expanded(
+              child: Center(
+                child: widget.photos.length < 2
+                    ? Text(widget.name, textAlign: TextAlign.center, style: context.texts.titleMedium?.copyWith(color: Colors.white))
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final (index, photo) in widget.photos.indexed)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 5),
+                                child: PressScale(
+                                  label: 'Photo ${index + 1}',
+                                  onTap: () => _show(index),
+                                  child: AnimatedContainer(
+                                    duration: Motion.fast,
+                                    width: 78,
+                                    height: 104,
+                                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(width: 2, color: index == _index ? Gold.base : Colors.transparent)),
+                                    child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Photo(photo, headers: widget.headers)),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+              ),
+            ),
+            _hint(context),
+          ],
+        ),
+      );
 }
 
 class _ZoomablePhoto extends StatefulWidget {

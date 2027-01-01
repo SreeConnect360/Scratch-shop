@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/utils/format.dart';
 import '../../data/models/collection.dart';
 import '../../data/models/product.dart';
@@ -16,7 +17,7 @@ import '../../shared/widgets/product_grid.dart';
 import '../../shared/widgets/product_rail.dart';
 import '../../shared/widgets/skeletons.dart';
 import '../../shared/widgets/states.dart';
-import '../home/bottom_bar.dart';
+import '../home/shop_frame.dart';
 import '../home/shell.dart';
 import 'filter_sheet.dart';
 
@@ -64,6 +65,9 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
 
   List<Product> _find(ShopFilter filter, Catalog catalog) => filterProducts(catalog.listed, filter, collections: catalog.collections, soldRank: catalog.sold);
 
+  /// The pieces before sizes, colours and price, which decide what can be chosen.
+  List<Product> _beforeFilters(Catalog catalog) => _find(_filter.copyWith(sizes: const {}, colors: const {}, minPrice: () => null, maxPrice: () => null, inStockOnly: false), catalog);
+
   ({String eyebrow, String title}) _heading(Collection? collection, SpokenWish wish) {
     final (:category, :tag, :brand, :gender) = (category: _filter.category, tag: _filter.tag ?? wish.tag, brand: _filter.brand, gender: _filter.gender ?? wish.gender);
     if (collection != null) return (eyebrow: 'Collection', title: collection.name);
@@ -96,41 +100,62 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
           Expanded(
             child: catalog.isEmpty
                 ? (catalog.problem != null && !catalog.isLoading ? Center(child: SingleChildScrollView(child: ProblemNotice(catalog.problem!, onRetry: refresh))) : const GridSkeleton())
-                : RefreshIndicator(
-                    onRefresh: refresh,
-                    child: CustomScrollView(
-                      controller: _scroll,
-                      // About two rows ahead, so their photos are there when they come into view.
-                      cacheExtent: 600,
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      slivers: [
-                        SliverToBoxAdapter(child: _controls(catalog, wish, found.length)),
-                        if (found.isEmpty)
-                          SliverToBoxAdapter(
-                            child: Notice(icon: Icons.search_off_rounded, title: 'Nothing matches those filters', text: 'Remove a filter, or start again with the full catalogue.', button: 'Show all pieces', onPressed: _clear),
-                          )
-                        else if ((_filter.tag ?? wish.tag) == ShopTag.newest && _filter.sort == SortBy.featured)
-                          for (final (:title, :products) in groupNewArrivals(found)) ...[
-                            SliverPadding(padding: const EdgeInsets.fromLTRB(pageMargin, 10, pageMargin, 14), sliver: SliverToBoxAdapter(child: SectionHeading(eyebrow: countOf(products.length, 'piece'), title: title))),
-                            SliverProductGrid(products: products, from: 'browse'),
-                            const SliverToBoxAdapter(child: SizedBox(height: 22)),
-                          ]
-                        else
-                          SliverProductGrid(products: found, from: 'browse'),
-                        const SliverToBoxAdapter(child: SizedBox(height: 28)),
-                      ],
-                    ),
-                  ),
+                : _shelves(context, catalog, wish, found),
           ),
           if (!widget.isTab) const OfflineBar(),
         ],
       ),
     );
     if (widget.isTab) return page;
-    return Scaffold(body: page, bottomNavigationBar: const ShopBottomBar(current: ShopTab.shop));
+    return ShopFrame(current: ShopTab.shop, body: page);
   }
 
-  Widget _controls(Catalog catalog, SpokenWish wish, int count) {
+  /// The pieces, with the filters beside them where there is room for both.
+  Widget _shelves(BuildContext context, Catalog catalog, SpokenWish wish, List<Product> found) {
+    final hasPanel = context.isWide && MediaQuery.sizeOf(context).width >= FilterPanel.roomNeeded;
+    final pieces = RefreshIndicator(
+        onRefresh: ref.read(catalogProvider.notifier).refresh,
+        child: CustomScrollView(
+          controller: _scroll,
+          // About two rows ahead, so their photos are there when they come into view.
+          cacheExtent: 600,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverToBoxAdapter(child: _controls(catalog, wish, found.length, hasPanel: hasPanel)),
+            if (found.isEmpty)
+              SliverToBoxAdapter(
+                child: Notice(icon: Icons.search_off_rounded, title: 'Nothing matches those filters', text: 'Remove a filter, or start again with the full catalogue.', button: 'Show all pieces', onPressed: _clear),
+              )
+            else if ((_filter.tag ?? wish.tag) == ShopTag.newest && _filter.sort == SortBy.featured)
+              for (final (:title, :products) in groupNewArrivals(found)) ...[
+                SliverPadding(padding: const EdgeInsets.fromLTRB(pageMargin, 10, pageMargin, 14), sliver: SliverToBoxAdapter(child: SectionHeading(eyebrow: countOf(products.length, 'piece'), title: title))),
+                SliverProductGrid(products: products, from: 'browse'),
+                const SliverToBoxAdapter(child: SizedBox(height: 22)),
+              ]
+            else
+              SliverProductGrid(products: found, from: 'browse'),
+            const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          ],
+        ),
+      );
+    // The list stays the same widget either way, so it keeps its place when the phone is folded.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasPanel)
+          DecoratedBox(
+            decoration: BoxDecoration(border: Border(right: BorderSide(color: context.brand.border))),
+            child: SizedBox(
+              width: FilterPanel.width,
+              child: FilterPanel(filter: _filter, products: _beforeFilters(catalog), countOf: (filter) => _find(filter, catalog).length, onChanged: _set, isSheet: false),
+            ),
+          ),
+        Expanded(key: const ValueKey('pieces'), child: Room(child: pieces)),
+      ],
+    );
+  }
+
+  Widget _controls(Catalog catalog, SpokenWish wish, int count, {required bool hasPanel}) {
     final inGender = catalog.listed.where((product) => isForGender(product, _filter.gender)).toList();
     final genders = [for (final gender in const ['Women', 'Men']) if (catalog.listed.any((product) => isForGender(product, gender))) gender];
     final groups = listGroups(inGender);
@@ -155,8 +180,8 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              Badge(
+              if (!hasPanel) const SizedBox(width: 6),
+              if (!hasPanel) Badge(
                 isLabelVisible: _filter.sheetCount > 0,
                 label: Text('${_filter.sheetCount}'),
                 backgroundColor: Gold.base,
@@ -167,8 +192,7 @@ class _BrowsePageState extends ConsumerState<BrowsePage> {
                   label: 'Sort and filter',
                   onPressed: () {
                     FocusManager.instance.primaryFocus?.unfocus();
-                    final base = _filter.copyWith(sizes: const {}, colors: const {}, minPrice: () => null, maxPrice: () => null, inStockOnly: false);
-                    showFilters(context, filter: _filter, products: _find(base, catalog), countOf: (filter) => _find(filter, catalog).length, onChanged: _set);
+                    showFilters(context, filter: _filter, products: _beforeFilters(catalog), countOf: (filter) => _find(filter, catalog).length, onChanged: _set);
                   },
                 ),
               ),

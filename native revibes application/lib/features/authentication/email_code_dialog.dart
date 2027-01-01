@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/errors/app_problem.dart';
 import '../../data/repositories/session.dart';
 import '../../shared/widgets/buttons.dart';
@@ -13,6 +14,7 @@ import '../../shared/widgets/messages.dart';
 /// Asks for the 6-digit code sent by email. Answers the proof of the email, or null when it was closed.
 Future<String?> askForEmailCode(BuildContext context, {required String email, required Future<void> Function() onResend}) => showDialog<String>(
   context: context,
+  anchorPoint: handSide,
   barrierDismissible: false,
   builder: (_) => _EmailCodeDialog(email: email, onResend: onResend),
 );

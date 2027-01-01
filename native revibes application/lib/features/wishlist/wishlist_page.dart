@@ -10,13 +10,12 @@ import '../../shared/widgets/page_frame.dart';
 import '../../shared/widgets/product_grid.dart';
 import '../../shared/widgets/skeletons.dart';
 import '../../shared/widgets/states.dart';
-import '../home/bottom_bar.dart';
 
 class WishlistPage extends ConsumerWidget {
   const WishlistPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => PageFrame(title: 'Wishlist', bottom: const ShopBottomBar(current: null), child: _body(context, ref));
+  Widget build(BuildContext context, WidgetRef ref) => PageFrame(title: 'Wishlist', hasBar: true, child: _body(context, ref));
 
   Widget _body(BuildContext context, WidgetRef ref) {
     if (ref.watch(sessionProvider) == null) {

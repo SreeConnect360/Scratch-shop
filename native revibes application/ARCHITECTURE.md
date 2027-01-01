@@ -81,6 +81,8 @@ The database has no live channel for customers, so the app shows what it has and
 
 ### Phones with navigation keys
 
+`app/window.dart` knows how much room there is and, on a half-open phone, where the fold is. Ordinary phones, upright or lying, keep the layout they always had. From 600 units on the shorter side (an unfolded phone, a tablet, a desktop window, a panel in Android XR) `ShopFrame` shows the rail instead of the bar, and `TwoPanes` puts two columns beside each other, with a book-like fold always between them. The page itself stays the same widget, so it keeps its place and what was typed while the phone is folded. New sheets and questions need `anchorPoint: handSide`.
+
 `app/navigation_keys.dart` keeps a white or black strip for Back, Home and Recents and puts everything else above it, sheets and dialogs too. Android itself says whether there are keys.
 
 ### Offline

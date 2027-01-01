@@ -77,4 +77,6 @@ Already in place for the current app and used as they are:
 | Website | `/.well-known/assetlinks.json` with the key's SHA-256, for shop links |
 | Server | Razorpay, Firebase and Google keys, as environment variables |
 
+Google sign-in works only in copies signed with a key that Firebase knows: this computer's test key, the upload key and Google Play's own key are three different ones.
+
 Google Play signs apps with a key of its own. After the first upload, add **Play's** SHA-1 to Google Cloud and Firebase and its SHA-256 to `assetlinks.json`, or Google sign-in and shop links stop working in the version from the Play Store.

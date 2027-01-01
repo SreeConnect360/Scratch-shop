@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 
 /// Reaches messages from places that have no screen of their own.
 final GlobalKey<ScaffoldMessengerState> messengerKey = GlobalKey();
@@ -32,6 +33,7 @@ void showMessage(BuildContext? context, String text, {String? action, VoidCallba
 Future<bool> askToConfirm(BuildContext context, {required String title, required String text, required String confirm, String cancel = 'Keep it', bool isDanger = true}) async {
   final answer = await showDialog<bool>(
     context: context,
+    anchorPoint: handSide,
     builder: (dialog) => AlertDialog(
       title: Text(title),
       content: Text(text),

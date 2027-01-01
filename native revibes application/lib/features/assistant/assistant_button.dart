@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../shared/animations/press_scale.dart';
 import 'assistant_sheet.dart';
 
@@ -14,6 +15,7 @@ class AssistantButton extends StatelessWidget {
         scale: .9,
         onTap: () => showModalBottomSheet<void>(
           context: context,
+          anchorPoint: handSide,
           isScrollControlled: true,
           useSafeArea: true,
           builder: (_) => const FractionallySizedBox(heightFactor: .85, child: AssistantSheet()),

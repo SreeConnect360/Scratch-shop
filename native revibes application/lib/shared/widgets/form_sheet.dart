@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import 'photo.dart';
 
 /// Opens a form from the bottom of the screen. It moves up with the keyboard.
 Future<T?> showFormSheet<T>(BuildContext context, Widget form) => showModalBottomSheet<T>(
       context: context,
+      anchorPoint: handSide,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => form,

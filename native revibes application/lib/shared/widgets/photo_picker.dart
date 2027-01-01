@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_problem.dart';
 import '../../core/services/photos.dart';
@@ -69,6 +70,7 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
   Future<void> _add() async {
     final fromCamera = await showModalBottomSheet<bool>(
       context: context,
+      anchorPoint: handSide,
       builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

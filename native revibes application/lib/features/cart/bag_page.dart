@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/utils/format.dart';
 import '../../data/models/bag_line.dart';
 import '../../data/models/coupon.dart';
@@ -38,6 +39,9 @@ class _BagPageState extends ConsumerState<BagPage> {
   /// Lines left out of this order. Everything is in at first, also what is added later.
   Set<String> _leftOut = {};
   String? _code;
+
+  /// Keeps a half-typed code when the phone is folded.
+  final GlobalKey _couponBox = GlobalKey();
 
   CustomerNotifier get _customer => ref.read(customerProvider.notifier);
 
@@ -104,90 +108,88 @@ class _BagPageState extends ConsumerState<BagPage> {
     final coupon = _couponFor(chosen, catalog);
     final totals = BagTotals.of(chosen, coupon, catalog.products);
     final isAll = buyable.isNotEmpty && chosen.length == buyable.length;
-    return Column(
-      children: [
-        Expanded(
-          child: NarrowList(
-            onRefresh: () => Future.wait([_customer.refresh(), ref.read(catalogProvider.notifier).refresh()]),
-            children: [
-              Semantics(header: true, child: Text('Your bag', style: context.texts.headlineMedium)),
-              const StepsBar(0),
-              Row(
-                children: [
-                  Checkbox(
-                    value: isAll,
-                    activeColor: Gold.base,
-                    checkColor: Gold.ink,
-                    semanticLabel: 'Order everything',
-                    onChanged: buyable.isEmpty ? null : (_) => setState(() => _leftOut = isAll ? {for (final line in buyable) line.key} : {}),
-                  ),
-                  Expanded(child: Text('${chosen.length} of ${countOf(bag.length, 'piece')} chosen', style: context.texts.bodyMedium)),
-                  if (chosen.isNotEmpty)
-                    TextLink(
-                      label: 'Remove',
-                      color: context.brand.danger,
-                      onPressed: () async {
-                        final isSure = await askToConfirm(context, title: 'Remove ${countOf(chosen.length, 'piece')}?', text: 'They leave your bag here and on the website.', confirm: 'Remove');
-                        if (isSure) _customer.removeFromBag([for (final line in chosen) line.key]);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              for (final (index, line) in bag.indexed)
-                Padding(
-                  key: ValueKey(line.key),
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Reveal(
-                    order: index,
-                    child: LineCard(
-                      line: line,
-                      product: byId[line.productId],
-                      isChosen: !_leftOut.contains(line.key),
-                      onChoose: (isIn) => setState(() => _leftOut = isIn ? _leftOut.difference({line.key}) : {..._leftOut, line.key}),
-                      onQty: (qty) => _customer.replaceLine(line.key, line.copyWith(qty: qty)),
-                      onEdit: () => _edit(line, byId[line.productId]!),
-                      onRemove: () => _remove(line),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 8),
-              InfoCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    CouponBox(coupon: coupon, onApply: (code) => _apply(code, chosen), onRemove: () => setState(() => _code = null)),
-                    const SizedBox(height: 14),
-                    MoneyLine('Subtotal', formatMoney(totals.subtotal)),
-                    if (totals.discount > 0) MoneyLine('Discount', '−${formatMoney(totals.discount)}', isGood: true),
-                    if (totals.cashback > 0) MoneyLine('Back to your wallet after delivery', formatMoney(totals.cashback), isGood: true),
-                    const MoneyLine('Shipping', 'FREE', isGood: true),
-                    const Divider(height: 20),
-                    MoneyLine('Total', formatMoney(totals.total), isTotal: true),
-                  ],
-                ),
-              ),
-            ],
+    final pieces = [
+      Semantics(header: true, child: Text('Your bag', style: context.texts.headlineMedium)),
+      const StepsBar(0),
+      Row(
+        children: [
+          Checkbox(
+            value: isAll,
+            activeColor: Gold.base,
+            checkColor: Gold.ink,
+            semanticLabel: 'Order everything',
+            onChanged: buyable.isEmpty ? null : (_) => setState(() => _leftOut = isAll ? {for (final line in buyable) line.key} : {}),
           ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(color: context.brand.background, border: Border(top: BorderSide(color: context.brand.border))),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(pageMargin, 10, pageMargin, 10),
-            child: Row(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [Text('Total', style: context.texts.bodySmall), Text(formatMoney(totals.total), style: context.texts.titleLarge)],
-                ),
-                const SizedBox(width: 16),
-                Expanded(child: GoldButton(label: 'Check out', icon: const Icon(Icons.lock_outline_rounded), isWide: true, onPressed: chosen.isEmpty ? null : () => _checkOut(chosen))),
-              ],
+          Expanded(child: Text('${chosen.length} of ${countOf(bag.length, 'piece')} chosen', style: context.texts.bodyMedium)),
+          if (chosen.isNotEmpty)
+            TextLink(
+              label: 'Remove',
+              color: context.brand.danger,
+              onPressed: () async {
+                final isSure = await askToConfirm(context, title: 'Remove ${countOf(chosen.length, 'piece')}?', text: 'They leave your bag here and on the website.', confirm: 'Remove');
+                if (isSure) _customer.removeFromBag([for (final line in chosen) line.key]);
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      for (final (index, line) in bag.indexed)
+        Padding(
+          key: ValueKey(line.key),
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Reveal(
+            order: index,
+            child: LineCard(
+              line: line,
+              product: byId[line.productId],
+              isChosen: !_leftOut.contains(line.key),
+              onChoose: (isIn) => setState(() => _leftOut = isIn ? _leftOut.difference({line.key}) : {..._leftOut, line.key}),
+              onQty: (qty) => _customer.replaceLine(line.key, line.copyWith(qty: qty)),
+              onEdit: () => _edit(line, byId[line.productId]!),
+              onRemove: () => _remove(line),
             ),
           ),
         ),
-      ],
+    ];
+    final sum = InfoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CouponBox(key: _couponBox, coupon: coupon, onApply: (code) => _apply(code, chosen), onRemove: () => setState(() => _code = null)),
+          const SizedBox(height: 14),
+          MoneyLine('Subtotal', formatMoney(totals.subtotal)),
+          if (totals.discount > 0) MoneyLine('Discount', '−${formatMoney(totals.discount)}', isGood: true),
+          if (totals.cashback > 0) MoneyLine('Back to your wallet after delivery', formatMoney(totals.cashback), isGood: true),
+          const MoneyLine('Shipping', 'FREE', isGood: true),
+          const Divider(height: 20),
+          MoneyLine('Total', formatMoney(totals.total), isTotal: true),
+        ],
+      ),
     );
+    final pay = DecoratedBox(
+      decoration: BoxDecoration(color: context.brand.background, border: Border(top: BorderSide(color: context.brand.border))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(pageMargin, 10, pageMargin, 10),
+        child: Row(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [Text('Total', style: context.texts.bodySmall), Text(formatMoney(totals.total), style: context.texts.titleLarge)],
+            ),
+            const SizedBox(width: 16),
+            Expanded(child: GoldButton(label: 'Check out', icon: const Icon(Icons.lock_outline_rounded), isWide: true, onPressed: chosen.isEmpty ? null : () => _checkOut(chosen))),
+          ],
+        ),
+      ),
+    );
+    Future<void> refresh() => Future.wait([_customer.refresh(), ref.read(catalogProvider.notifier).refresh()]);
+    if (context.hasColumns) {
+      return TwoPanes(
+        start: NarrowList(onRefresh: refresh, children: pieces),
+        end: Column(children: [Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(0, 24, pageMargin, 16), children: [sum])), pay]),
+      );
+    }
+    return Column(children: [Expanded(child: NarrowList(onRefresh: refresh, children: [...pieces, const SizedBox(height: 8), sum])), pay]);
   }
 }

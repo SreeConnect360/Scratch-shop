@@ -8,6 +8,7 @@ import '../../data/models/order.dart';
 import '../../data/repositories/orders.dart';
 import '../../data/repositories/providers.dart';
 import '../../data/repositories/session.dart';
+import '../home/shell.dart';
 import '../../shared/widgets/form_sheet.dart';
 import '../../shared/widgets/page_frame.dart';
 import '../../shared/widgets/photo_picker.dart';
@@ -45,7 +46,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PageFrame(title: 'My returns', child: _body(context));
+  Widget build(BuildContext context) => PageFrame(title: 'My returns', tab: ShopTab.account, child: _body(context));
 
   Widget _body(BuildContext context) {
     if (ref.watch(sessionProvider) == null) {

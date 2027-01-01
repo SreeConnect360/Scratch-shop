@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../data/repositories/catalog.dart';
 import '../../data/repositories/feed.dart';
 import '../../data/rules/homepage.dart';
@@ -57,7 +58,7 @@ class HomePage extends ConsumerWidget {
         children: [
           Column(
             children: [
-              if (announcement != null) AnnouncementBar(announcement, key: ValueKey('${announcement.text}${announcement.endsAt}')),
+              if (announcement != null && !context.isCover) AnnouncementBar(announcement, key: ValueKey('${announcement.text}${announcement.endsAt}')),
               const _Header(),
               Expanded(child: body),
             ],

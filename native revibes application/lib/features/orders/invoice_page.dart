@@ -8,6 +8,7 @@ import '../../app/theme/brand.dart';
 import '../../core/errors/app_problem.dart';
 import '../../data/repositories/orders.dart';
 import '../../data/repositories/services.dart';
+import '../home/shell.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/messages.dart';
 import '../../shared/widgets/page_frame.dart';
@@ -70,6 +71,7 @@ class _InvoicePageState extends ConsumerState<InvoicePage> {
 
   @override
   Widget build(BuildContext context) => PageFrame(
+        tab: ShopTab.account,
         title: 'Invoice',
         bottom: _pages.isEmpty
             ? null

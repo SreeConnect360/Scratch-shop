@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../data/models/product.dart';
 import '../../data/repositories/customer.dart';
 import '../../shared/animations/reveal.dart';
@@ -18,6 +19,7 @@ import 'size_chooser.dart';
 /// Adds a piece from its card, without opening its page.
 Future<void> showQuickAdd(BuildContext context, Product product) => showModalBottomSheet<void>(
       context: context,
+      anchorPoint: handSide,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => QuickAddSheet(product),

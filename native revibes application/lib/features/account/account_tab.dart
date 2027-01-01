@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/utils/format.dart';
 import '../../data/repositories/customer.dart';
 import '../../data/repositories/feed.dart';
@@ -30,40 +31,41 @@ class AccountTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final isDark = ref.watch(themeProvider) == ThemeMode.dark;
+    final refresh = session == null ? null : () => Future.wait([ref.read(customerProvider.notifier).refresh(), ref.read(ordersProvider.notifier).refresh()]);
+    final who = session == null ? const _Welcome() : const _Greeting();
+    final mine = _Group([
+      const _Entry('Profile', Icons.person_outline_rounded, '/profile'),
+      _Entry('My orders', Icons.inventory_2_outlined, '/orders', note: _ordersNote(ref)),
+      _Entry('Wishlist', Icons.favorite_border_rounded, '/wishlist', note: _noteOf(ref.watch(customerProvider.select((account) => account.wishlist.length)))),
+      _Entry('Wallet and coupons', Icons.account_balance_wallet_outlined, '/coupons', note: formatMoney(ref.watch(customerProvider.select((account) => account.wallet)))),
+      _Entry('Addresses', Icons.location_on_outlined, '/addresses', note: _noteOf(ref.watch(customerProvider.select((account) => account.addresses.length)))),
+      _Entry('Notifications', Icons.notifications_none_rounded, '/notifications', note: _noteOf(ref.watch(unreadProvider), 'new')),
+    ]);
+    final rest = [
+      _Group([
+        ListTile(
+          leading: Icon(isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, color: context.brand.accent),
+          title: const Text('Dark theme'),
+          trailing: Switch(value: isDark, activeTrackColor: Gold.base, activeThumbColor: Gold.ink, inactiveThumbColor: context.brand.muted, onChanged: (_) => ref.read(themeProvider.notifier).toggle()),
+          onTap: ref.read(themeProvider.notifier).toggle,
+        ),
+      ]),
+      const SizedBox(height: 14),
+      _Group([for (final (:label, :page) in helpPages) _Entry(label, null, page)]),
+      if (session != null) ...[
+        const SizedBox(height: 14),
+        Center(child: TextLink(label: 'Sign out', icon: Icons.logout_rounded, color: context.brand.danger, onPressed: () => signOut(context, ref))),
+      ],
+    ];
     return SafeArea(
       bottom: false,
-      child: NarrowList(
-        onRefresh: session == null ? null : () => Future.wait([ref.read(customerProvider.notifier).refresh(), ref.read(ordersProvider.notifier).refresh()]),
-        children: [
-          if (session == null) const _Welcome() else const _Greeting(),
-          const SizedBox(height: 18),
-          if (session != null) ...[
-            _Group([
-              const _Entry('Profile', Icons.person_outline_rounded, '/profile'),
-              _Entry('My orders', Icons.inventory_2_outlined, '/orders', note: _ordersNote(ref)),
-              _Entry('Wishlist', Icons.favorite_border_rounded, '/wishlist', note: _noteOf(ref.watch(customerProvider.select((account) => account.wishlist.length)))),
-              _Entry('Wallet and coupons', Icons.account_balance_wallet_outlined, '/coupons', note: formatMoney(ref.watch(customerProvider.select((account) => account.wallet)))),
-              _Entry('Addresses', Icons.location_on_outlined, '/addresses', note: _noteOf(ref.watch(customerProvider.select((account) => account.addresses.length)))),
-              _Entry('Notifications', Icons.notifications_none_rounded, '/notifications', note: _noteOf(ref.watch(unreadProvider), 'new')),
-            ]),
-            const SizedBox(height: 14),
-          ],
-          _Group([
-            ListTile(
-              leading: Icon(isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined, color: context.brand.accent),
-              title: const Text('Dark theme'),
-              trailing: Switch(value: isDark, activeTrackColor: Gold.base, activeThumbColor: Gold.ink, inactiveThumbColor: context.brand.muted, onChanged: (_) => ref.read(themeProvider.notifier).toggle()),
-              onTap: ref.read(themeProvider.notifier).toggle,
-            ),
-          ]),
-          const SizedBox(height: 14),
-          _Group([for (final (:label, :page) in helpPages) _Entry(label, null, page)]),
-          if (session != null) ...[
-            const SizedBox(height: 14),
-            Center(child: TextLink(label: 'Sign out', icon: Icons.logout_rounded, color: context.brand.danger, onPressed: () => signOut(context, ref))),
-          ],
-        ],
-      ),
+      child: context.hasColumns
+          ? TwoPanes(
+              endWidth: double.infinity,
+              start: NarrowList(onRefresh: refresh, children: [who, const SizedBox(height: 18), if (session != null) mine]),
+              end: NarrowList(children: rest),
+            )
+          : NarrowList(onRefresh: refresh, children: [who, const SizedBox(height: 18), if (session != null) ...[mine, const SizedBox(height: 14)], ...rest]),
     );
   }
 

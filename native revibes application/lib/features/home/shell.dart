@@ -7,8 +7,8 @@ import '../../shared/widgets/states.dart';
 import '../account/account_tab.dart';
 import '../cart/bag_page.dart';
 import '../categories/browse_page.dart';
-import 'bottom_bar.dart';
 import 'home_page.dart';
+import 'shop_frame.dart';
 import 'side_menu.dart';
 
 enum ShopTab {
@@ -71,7 +71,9 @@ class _ShellState extends ConsumerState<Shell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) context.go('/');
       },
-      child: Scaffold(
+      child: ShopFrame(
+        current: widget.tab,
+        onChoose: _choose,
         endDrawer: isHome ? const SideMenu() : null,
         body: Column(
           children: [
@@ -87,7 +89,6 @@ class _ShellState extends ConsumerState<Shell> {
             const OfflineBar(),
           ],
         ),
-        bottomNavigationBar: ShopBottomBar(current: widget.tab, onChoose: _choose),
       ),
     );
   }

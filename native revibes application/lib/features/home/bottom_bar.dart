@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../data/repositories/customer.dart';
 import '../../shared/animations/press_scale.dart';
 import 'shell.dart';
@@ -17,9 +18,9 @@ class ShopBottomBar extends ConsumerWidget {
   final ValueChanged<ShopTab>? onChoose;
 
   static const double _height = 62;
+  static const double _slim = 48;
   static const double _widest = 480;
   static const int _columns = 5;
-  static const int _mostShown = 99;
 
   /// Left to right, with the search button in the middle.
   static int _columnOf(ShopTab tab) => tab.index < 2 ? tab.index : tab.index + 1;
@@ -28,15 +29,8 @@ class ShopBottomBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(bagCountProvider);
     final marked = current == null ? 0 : _columnOf(current!);
-    Widget tab(ShopTab tab, String label, IconData icon, IconData filled) => Expanded(
-          child: _Tab(
-            label: label,
-            icon: icon,
-            filled: filled,
-            isOpen: tab == current,
-            badge: tab == ShopTab.bag && count > 0 ? '${count > _mostShown ? _mostShown : count}' : null,
-            onTap: () => onChoose == null ? context.go(tab.page) : onChoose!(tab),
-          ),
+    Widget tab(ShopTab tab) => Expanded(
+          child: NavigationTab(tab, isOpen: tab == current, count: tab == ShopTab.bag ? count : 0, hasName: !context.isCover, onTap: () => onChoose == null ? context.go(tab.page) : onChoose!(tab)),
         );
 
     return DecoratedBox(
@@ -48,7 +42,7 @@ class ShopBottomBar extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _widest),
             child: SizedBox(
-              height: _height,
+              height: context.isCover ? _slim : _height,
               child: Stack(
                 children: [
                   AnimatedAlign(
@@ -70,25 +64,18 @@ class ShopBottomBar extends ConsumerWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      tab(ShopTab.home, 'Home', Icons.home_outlined, Icons.home_rounded),
-                      tab(ShopTab.shop, 'Shop', Icons.checkroom_outlined, Icons.checkroom_rounded),
+                      tab(ShopTab.home),
+                      tab(ShopTab.shop),
                       Expanded(
                         child: PressScale(
                           label: 'Search',
                           scale: .88,
                           onTap: () => context.openPage('/search'),
-                          child: Center(
-                            child: Container(
-                              width: 44,
-                              height: 44,
-                              decoration: const BoxDecoration(color: Gold.base, shape: BoxShape.circle),
-                              child: const Icon(Icons.search_rounded, color: Gold.ink, size: 23),
-                            ),
-                          ),
+                          child: const Center(child: SearchDisc(size: 44)),
                         ),
                       ),
-                      tab(ShopTab.bag, 'Bag', Icons.shopping_bag_outlined, Icons.shopping_bag_rounded),
-                      tab(ShopTab.account, 'Account', Icons.person_outline_rounded, Icons.person_rounded),
+                      tab(ShopTab.bag),
+                      tab(ShopTab.account),
                     ],
                   ),
                 ],
@@ -101,18 +88,43 @@ class ShopBottomBar extends ConsumerWidget {
   }
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab({required this.label, required this.icon, required this.filled, required this.isOpen, required this.onTap, this.badge});
+class SearchDisc extends StatelessWidget {
+  const SearchDisc({super.key, required this.size});
 
-  final String label;
-  final IconData icon;
-  final IconData filled;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(color: Gold.base, shape: BoxShape.circle),
+        child: const Icon(Icons.search_rounded, color: Gold.ink, size: 23),
+      );
+}
+
+/// One of the four places, in the bar and in the rail.
+class NavigationTab extends StatelessWidget {
+  const NavigationTab(this.tab, {super.key, required this.isOpen, required this.onTap, this.count = 0, this.hasName = true});
+
+  static const int _mostShown = 99;
+
+  final ShopTab tab;
   final bool isOpen;
-  final String? badge;
+  final int count;
+  final bool hasName;
   final VoidCallback onTap;
+
+  static (String, IconData, IconData) _looksOf(ShopTab tab) => switch (tab) {
+        ShopTab.home => ('Home', Icons.home_outlined, Icons.home_rounded),
+        ShopTab.shop => ('Shop', Icons.checkroom_outlined, Icons.checkroom_rounded),
+        ShopTab.bag => ('Bag', Icons.shopping_bag_outlined, Icons.shopping_bag_rounded),
+        ShopTab.account => ('Account', Icons.person_outline_rounded, Icons.person_rounded),
+      };
 
   @override
   Widget build(BuildContext context) {
+    final (label, icon, filled) = _looksOf(tab);
+    final badge = count == 0 ? null : '${count > _mostShown ? _mostShown : count}';
     final ink = isOpen ? context.brand.accent : context.brand.muted;
     return Semantics(
       selected: isOpen,
@@ -148,14 +160,13 @@ class _Tab extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: Gold.base, borderRadius: BorderRadius.circular(9)),
-                        child: Text(badge!, style: context.texts.labelSmall?.copyWith(fontSize: 10, height: 1, color: Gold.ink, fontWeight: FontWeight.w700)),
+                        child: Text(badge, style: context.texts.labelSmall?.copyWith(fontSize: 10, height: 1, color: Gold.ink, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 3),
-            Text(label, style: context.texts.labelSmall?.copyWith(color: ink, height: 1.1)),
+            if (hasName) ...[const SizedBox(height: 3), Text(label, style: context.texts.labelSmall?.copyWith(color: ink, height: 1.1))],
           ],
         ),
       ),

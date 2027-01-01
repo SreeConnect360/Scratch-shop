@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../app/navigation.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/config/app_config.dart';
 import '../../data/models/coupon.dart';
 import '../../data/models/product.dart';
@@ -25,6 +26,8 @@ import '../../shared/widgets/skeletons.dart';
 import '../../shared/widgets/states.dart';
 import '../../shared/widgets/wish_button.dart';
 import '../checkout/checkout_start.dart';
+import '../home/shell.dart';
+import '../home/shop_frame.dart';
 import 'delivery_check.dart';
 import 'gallery.dart';
 import 'product_details.dart';
@@ -58,7 +61,7 @@ class ProductPage extends ConsumerWidget {
     } else {
       body = _Unavailable(hidden: product, rows: suggestionsFor(product, catalog.listed));
     }
-    return Scaffold(appBar: AppBar(), body: body);
+    return ShopFrame(current: ShopTab.shop, hasBar: false, appBar: AppBar(), body: body);
   }
 }
 
@@ -135,11 +138,17 @@ class _OpenProduct extends ConsumerStatefulWidget {
 class _OpenProductState extends ConsumerState<_OpenProduct> {
   static const Duration _addedFor = Duration(seconds: 2);
   static const Duration _pictureWait = Duration(seconds: 8);
-  static const double _wide = 840;
+  static const double _lying = 840;
   static const double _photoShape = .8;
   static const double _photoShare = .48;
 
+  /// The smallest half of a half-open phone that is worth using on its own.
+  static const double _smallestHalf = 200;
+
   final GlobalKey _sizes = GlobalKey();
+
+  /// The open photo stays open when the phone is folded.
+  final GlobalKey _gallery = GlobalKey();
   late SizeChoice _choice = SizeChoice.first(widget.product);
   Coupon? _coupon;
   int _shakes = 0;
@@ -227,6 +236,7 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
     final product = widget.product;
     final catalog = ref.watch(catalogProvider);
     final coupons = catalog.coupons.where((coupon) => coupon.fits(product)).toList();
+    final hasColumns = context.hasColumns;
     final part = <Widget>[
       ProductHeading(product: product, rating: catalog.ratingOf(product), coupon: _coupon),
       if (coupons.isNotEmpty) CouponDrawer(coupons: coupons, applied: _coupon, onApply: (coupon) => setState(() => _coupon = coupon)),
@@ -251,11 +261,10 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
       ),
       if (Overview.isNeededFor(product)) Overview(product),
       if (product.sections.isNotEmpty) ProductSections(product.sections),
-      const DeliveryCheck(),
-      const TrustCards(),
+      if (!hasColumns) ...const [DeliveryCheck(), TrustCards()],
       ProductReviews(product),
     ];
-    Gallery gallery([double? height]) => Gallery(photos: product.images, name: product.name, tag: photoTag(widget.from, product.id), overlay: _overlay(product), height: height);
+    Gallery gallery([double? height]) => Gallery(key: _gallery, photos: product.images, name: product.name, tag: photoTag(widget.from, product.id), overlay: _overlay(product), height: height);
     final details = [
       Center(
         child: ConstrainedBox(
@@ -269,24 +278,61 @@ class _OpenProductState extends ConsumerState<_OpenProduct> {
       for (final row in suggestionsFor(product, catalog.listed)) _Suggested(row, from: 'related-${product.id}'),
     ];
     const below = EdgeInsets.only(bottom: 28);
+    final top = MediaQuery.paddingOf(context).top;
+    final buy = _BuyBar(isSoldOut: product.isSoldOut, isAdded: _isAdded, onAdd: () => _add(_choice), onBuy: _buyNow);
     return AnnotatedRegion(
       value: overlayFor(Theme.of(context).brightness),
-      child: Scaffold(
+      child: ShopFrame(
+        current: ShopTab.shop,
+        hasBar: false,
+        bottom: hasColumns ? null : buy,
         body: SafeArea(
           bottom: false,
           child: LayoutBuilder(
-            builder: (_, box) => box.maxWidth >= _wide && box.maxWidth > box.maxHeight
-                // On a wide screen the whole photo stays in view beside the details.
-                ? Row(
-                    children: [
-                      SizedBox(width: (box.maxHeight * _photoShape).clamp(0, box.maxWidth * _photoShare), child: gallery(box.maxHeight)),
-                      Expanded(child: ListView(padding: below.copyWith(top: 12), children: details)),
-                    ],
-                  )
-                : ListView(padding: below, children: [gallery(), ...details]),
+            builder: (context, box) {
+              // A half-open phone stands by itself: the photo on the upper half, everything to tap on the lower one.
+              final fold = context.lyingFold;
+              final upper = fold == null ? 0.0 : fold.top - top;
+              if (fold != null && upper > _smallestHalf && box.maxHeight - upper - fold.height > _smallestHalf) {
+                return Column(
+                  children: [
+                    SizedBox(height: upper, child: gallery(upper)),
+                    SizedBox(height: fold.height),
+                    Expanded(child: ListView(padding: below, children: details)),
+                    if (hasColumns) buy,
+                  ],
+                );
+              }
+              // In a wide window the photos stay in view beside the details.
+              if (hasColumns) {
+                final width = (box.maxHeight * _photoShape).clamp(0.0, box.maxWidth * _photoShare);
+                return TwoPanes(
+                  startWidth: width,
+                  start: LayoutBuilder(
+                    builder: (_, pane) => ListView(
+                      padding: below,
+                      children: [
+                        gallery(Gallery.heightFor(pane.maxWidth, product.images.length).clamp(0, box.maxHeight)),
+                        const Padding(padding: EdgeInsets.fromLTRB(pageMargin, 18, pageMargin, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [DeliveryCheck(), SizedBox(height: 22), TrustCards()])),
+                      ],
+                    ),
+                  ),
+                  end: Column(children: [Expanded(child: ListView(padding: below.copyWith(top: 12), children: details)), buy]),
+                );
+              }
+              // So they do on a phone that lies on its side.
+              if (box.maxWidth >= _lying && box.maxWidth > box.maxHeight) {
+                return Row(
+                  children: [
+                    SizedBox(width: (box.maxHeight * _photoShape).clamp(0, box.maxWidth * _photoShare), child: gallery(box.maxHeight)),
+                    Expanded(child: ListView(padding: below.copyWith(top: 12), children: details)),
+                  ],
+                );
+              }
+              return ListView(padding: below, children: [gallery(), ...details]);
+            },
           ),
         ),
-        bottomNavigationBar: _BuyBar(isSoldOut: product.isSoldOut, isAdded: _isAdded, onAdd: () => _add(_choice), onBuy: _buyNow),
       ),
     );
   }
@@ -324,34 +370,40 @@ class _BuyBar extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback onBuy;
 
+  /// A narrow column of a wide window has room for the words, not for the pictures before them.
+  static const double _roomForIcons = 350;
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: context.brand.background, border: Border(top: BorderSide(color: context.brand.border))),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: pageMargin, vertical: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: LineButton(
-                        label: isSoldOut ? 'Out of stock' : (isAdded ? 'Added to bag' : 'Add to bag'),
-                        icon: Icon(isAdded ? Icons.check_rounded : Icons.shopping_bag_outlined),
-                        isWide: true,
-                        onPressed: isSoldOut ? null : onAdd,
-                      ),
+  Widget build(BuildContext context) {
+    final hasIcons = !context.hasColumns || MediaQuery.sizeOf(context).width >= _roomForIcons;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: context.brand.background, border: Border(top: BorderSide(color: context.brand.border))),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: pageMargin, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: LineButton(
+                      label: isSoldOut ? 'Out of stock' : (isAdded ? 'Added to bag' : 'Add to bag'),
+                      icon: hasIcons ? Icon(isAdded ? Icons.check_rounded : Icons.shopping_bag_outlined) : null,
+                      isWide: true,
+                      onPressed: isSoldOut ? null : onAdd,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(child: GoldButton(label: 'Buy now', icon: const Icon(Icons.bolt_rounded), isWide: true, onPressed: isSoldOut ? null : onBuy)),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: GoldButton(label: 'Buy now', icon: hasIcons ? const Icon(Icons.bolt_rounded) : null, isWide: true, onPressed: isSoldOut ? null : onBuy)),
+                ],
               ),
-              const OfflineBar(),
-            ],
-          ),
+            ),
+            const OfflineBar(),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }

@@ -24,6 +24,7 @@ import 'navigation.dart';
 import 'navigation_keys.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
+import 'window.dart';
 
 /// The whole app: theme, pages, and what has to happen whichever page is open.
 class ShopApp extends ConsumerStatefulWidget {
@@ -187,10 +188,19 @@ class _ShopAppState extends ConsumerState<ShopApp> {
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: ref.watch(themeProvider),
+      scrollBehavior: const EveryPointerScrolls(),
       builder: (context, page) {
         final framed = AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayFor(Theme.of(context).brightness),
-          child: NavigationKeys(child: MediaQuery.withClampedTextScaling(maxScaleFactor: _largestText, child: page!)),
+          child: NavigationKeys(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: _largestText,
+              child: WindowShape.measure(
+                // On a keyboard, Escape is the way back: out of a sheet or question first, then to the page before.
+                child: CallbackShortcuts(bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => unawaited(navigatorKey.currentState?.maybePop())}, child: page!),
+              ),
+            ),
+          ),
         );
         return widget.hasSplash ? SplashOverlay(onDone: _start, child: framed) : framed;
       },

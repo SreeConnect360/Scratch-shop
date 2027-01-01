@@ -93,6 +93,23 @@ To change a text, edit `languages/source/*.txt` and run `python languages/build.
 | 7-inch tablet screenshots | `screenshots/tablet-7/` (8 pictures, 1080 × 1920) |
 | 10-inch tablet screenshots | `screenshots/tablet-10/` (8 pictures, 2560 × 1440) |
 | Chromebook screenshots | The same files as for the 10-inch tablet |
+| Foldable screenshots | `screenshots/foldable/` (8 pictures, see below) |
+| Android XR screenshots | `screenshots/android-xr/` (8 pictures, 3840 × 2160, 16:9) |
+| Non-spatial XR video | The same YouTube address as under **Video** |
+| Spatial XR video | Leave it empty. It is optional and needs a film made in 360°, 180° or 3D |
+
+Foldable pictures. Google asks for one of each of the first three shapes; the rest are extra:
+
+| File | Shape | Size |
+| --- | --- | --- |
+| `1-unfolded-square-product.jpg` | Unfolded, 1:1 | 2160 × 2160 |
+| `2-unfolded-wide-shop.jpg` | Unfolded, 4:3 | 2400 × 1800 |
+| `3-folded-outer-home.jpg` | Outer screen, upright, 10:16 | 1200 × 1920 |
+| `4-unfolded-square-home.jpg` | 1:1 | 2160 × 2160 |
+| `5-unfolded-wide-collections.jpg` | 4:3 | 2400 × 1800 |
+| `6-unfolded-square-orders.jpg` | 1:1 | 2160 × 2160 |
+| `7-unfolded-wide-bag.jpg` | 4:3 | 2400 × 1800 |
+| `8-folded-outer-shop.jpg` | 10:16 | 1200 × 1920 |
 
 Upload them in the order of their numbers. The screens are the real app with pieces from the shop. The customer, the orders and the payments in them are made up.
 
@@ -105,6 +122,28 @@ Alternative texts, in the same order for phones and tablets:
 5. PHONE: choosing size M of a checked shirt after holding its picture. TABLET: all pieces with search and filters
 6. Payment page with online payment and ReeVibes wallet
 7. An order that is out for delivery, with its tracking steps
+8. The homepage in the dark theme
+
+Alternative texts for the foldable pictures:
+
+1. Unfolded phone: a red belted dress on the left, its sizes, details and buttons on the right
+2. Unfolded phone: filters for size, colour and price beside all pieces
+3. Folded phone: the ReeVibes homepage with a banner and two departments
+4. Unfolded phone: the homepage with four departments in one row
+5. Unfolded phone: a collection on a clothes rail
+6. Unfolded phone: the list of orders with the tracking of one order beside it
+7. Unfolded phone: two pieces in the bag with the total and the checkout button beside them
+8. Folded phone: all pieces with search and filters
+
+Alternative texts for the Android XR pictures:
+
+1. The ReeVibes homepage in a large window
+2. A red belted dress on the left, its sizes, details and buttons on the right
+3. Filters for size, colour and price beside all pieces
+4. A collection on a clothes rail
+5. The list of orders with the tracking of one order beside it
+6. Choosing online payment or the ReeVibes wallet, with the order beside it
+7. A dress in the dark theme
 8. The homepage in the dark theme
 
 ## Settings of the page

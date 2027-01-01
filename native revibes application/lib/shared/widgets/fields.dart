@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import 'buttons.dart';
 
 /// Names hold letters of any language, spaces and marks as in "O'Neil-Rao Jr.", but no digits.
@@ -180,6 +181,7 @@ const int _searchFrom = 12;
 Future<String?> chooseOne(BuildContext context, {required String title, required List<String> options, String value = '', String Function(String option)? shownAs}) =>
     showModalBottomSheet<String>(
       context: context,
+      anchorPoint: handSide,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _Options(title: title, options: options, value: value, shownAs: shownAs ?? (option) => option),

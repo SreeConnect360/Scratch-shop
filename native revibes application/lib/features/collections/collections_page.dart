@@ -14,7 +14,7 @@ import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/product_card.dart';
 import '../../shared/widgets/skeletons.dart';
 import '../../shared/widgets/states.dart';
-import '../home/bottom_bar.dart';
+import '../home/shop_frame.dart';
 import '../home/shell.dart';
 import '../products/quick_add_sheet.dart';
 
@@ -31,7 +31,7 @@ class CollectionsPage extends ConsumerWidget {
     if (catalog.isEmpty) {
       body = catalog.problem != null && !catalog.isLoading ? Center(child: ProblemNotice(catalog.problem!, onRetry: refresh)) : const ListSkeleton(height: 320);
     } else if (open.isEmpty) {
-      body = Notice(icon: Icons.checkroom_outlined, title: 'No collections right now', text: 'We are putting the next one together.', button: 'See all pieces', onPressed: () => context.openPage('/browse'));
+      body = SingleChildScrollView(child: Notice(icon: Icons.checkroom_outlined, title: 'No collections right now', text: 'We are putting the next one together.', button: 'See all pieces', onPressed: () => context.openPage('/browse')));
     } else {
       body = RefreshIndicator(
         onRefresh: refresh,
@@ -42,10 +42,10 @@ class CollectionsPage extends ConsumerWidget {
         ),
       );
     }
-    return Scaffold(
+    return ShopFrame(
+      current: ShopTab.shop,
       appBar: AppBar(title: const Text('Collections')),
       body: Column(children: [Expanded(child: body), const OfflineBar()]),
-      bottomNavigationBar: const ShopBottomBar(current: ShopTab.shop),
     );
   }
 }

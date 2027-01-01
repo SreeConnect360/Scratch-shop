@@ -1,6 +1,7 @@
 package com.reevibes.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets
@@ -16,6 +17,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        useFastestScreen()
+    }
+
+    /** A foldable has two screens, each with its own speeds. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
         useFastestScreen()
     }
 

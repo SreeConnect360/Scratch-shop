@@ -5,6 +5,7 @@ import '../../app/theme/brand.dart';
 import '../../data/models/address.dart';
 import '../../data/repositories/customer.dart';
 import '../../data/repositories/session.dart';
+import '../home/shell.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/form_sheet.dart';
 import '../../shared/widgets/messages.dart';
@@ -33,11 +34,12 @@ class AddressesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(sessionProvider) == null) {
-      return const PageFrame(title: 'Addresses', child: SignInNotice(icon: Icons.location_on_outlined, title: 'Your addresses', text: 'Sign in to save addresses and check out faster.'));
+      return const PageFrame(title: 'Addresses', tab: ShopTab.account, child: SignInNotice(icon: Icons.location_on_outlined, title: 'Your addresses', text: 'Sign in to save addresses and check out faster.'));
     }
     final addresses = ref.watch(customerProvider.select((account) => account.addresses));
     final notifier = ref.read(customerProvider.notifier);
     return PageFrame(
+      tab: ShopTab.account,
       title: 'Addresses',
       child: NarrowList(
         onRefresh: notifier.refresh,

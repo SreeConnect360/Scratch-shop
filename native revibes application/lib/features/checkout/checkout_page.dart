@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/errors/app_problem.dart';
 import '../../core/utils/format.dart';
 import '../../data/models/order.dart';
@@ -145,6 +146,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final email = ref.read(catalogProvider).contact.email;
     return showDialog<void>(
       context: context,
+      anchorPoint: handSide,
       barrierDismissible: false,
       builder: (dialog) => AlertDialog(
         title: const Text("Please don't pay again"),
@@ -174,11 +176,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   @override
   Widget build(BuildContext context) {
     if (ref.watch(sessionProvider) == null) {
-      return const PageFrame(title: 'Checkout', child: SignInNotice(icon: Icons.lock_outline_rounded, title: 'Sign in to order', text: 'Your bag stays as it is. After signing in you can go on right here.'));
+      return const PageFrame(title: 'Checkout', hasRail: false, child: SignInNotice(icon: Icons.lock_outline_rounded, title: 'Sign in to order', text: 'Your bag stays as it is. After signing in you can go on right here.'));
     }
     final balance = ref.watch(customerProvider.select((account) => account.wallet));
     final allowsCash = _allowsCash(ref.watch(catalogProvider.select((catalog) => catalog.products)));
     final way = _way == PayWay.cash && !allowsCash ? PayWay.online : _way;
+    final steps = [
+      StepsBar(_isPaying ? 2 : 1),
+      const SizedBox(height: 12),
+      AnimatedSwitcher(
+        duration: context.isStill ? Duration.zero : Motion.base,
+        child: _isPaying ? _payment(context, way, balance, allowsCash) : _delivery(context),
+      ),
+    ];
+    final summary = _Summary(start: widget.start, totals: _totals);
     return PopScope(
       canPop: !_isPaying && !_isBusy,
       onPopInvokedWithResult: (didPop, _) {
@@ -186,22 +197,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       },
       child: PageFrame(
         title: 'Checkout',
-        bottom: _buttonBar(context, way, balance),
+        hasRail: false,
+        bottom: context.hasColumns ? null : _buttonBar(context, way, balance),
         child: AbsorbPointer(
           absorbing: _isBusy,
-          child: NarrowList(
-            children: [
-              StepsBar(_isPaying ? 2 : 1),
-              const SizedBox(height: 12),
-              AnimatedSwitcher(
-                duration: context.isStill ? Duration.zero : Motion.base,
-                child: _isPaying ? _payment(context, way, balance, allowsCash) : _delivery(context),
-              ),
-              const SizedBox(height: 14),
-              FormProblem(_problem),
-              _Summary(start: widget.start, totals: _totals),
-            ],
-          ),
+          child: context.hasColumns
+              ? TwoPanes(
+                  start: NarrowList(children: steps),
+                  end: Column(children: [Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(0, 12, pageMargin, 16), children: [FormProblem(_problem), summary])), _buttonBar(context, way, balance)]),
+                )
+              : NarrowList(children: [...steps, const SizedBox(height: 14), FormProblem(_problem), summary]),
         ),
       ),
     );

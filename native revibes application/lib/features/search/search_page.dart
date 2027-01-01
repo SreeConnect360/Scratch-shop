@@ -9,6 +9,7 @@ import '../../data/repositories/catalog.dart';
 import '../../data/repositories/preferences.dart';
 import '../../data/rules/product_groups.dart';
 import '../../data/rules/shop_filter.dart';
+import '../home/shop_frame.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/photo.dart';
 import '../../shared/widgets/product_grid.dart';
@@ -72,7 +73,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogProvider);
     final isTyping = _query.trim().isNotEmpty;
-    return Scaffold(
+    return ShopFrame(
+      hasBar: false,
       body: SafeArea(
         child: Column(
           children: [

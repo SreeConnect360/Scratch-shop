@@ -14,6 +14,7 @@ import '../../data/models/bag_line.dart';
 import '../../data/models/order.dart';
 import '../../data/repositories/orders.dart';
 import '../../data/repositories/session.dart';
+import '../home/shell.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/form_sheet.dart';
 import '../../shared/widgets/messages.dart';
@@ -53,7 +54,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PageFrame(title: 'Order', child: _body(context));
+  Widget build(BuildContext context) => PageFrame(title: 'Order', tab: ShopTab.account, child: _body(context));
 
   Widget _body(BuildContext context) {
     if (ref.watch(sessionProvider) == null) {

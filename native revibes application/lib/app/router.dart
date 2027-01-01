@@ -13,6 +13,7 @@ import '../features/checkout/checkout_page.dart';
 import '../features/checkout/order_placed_page.dart';
 import '../features/collections/collections_page.dart';
 import '../features/home/shell.dart';
+import '../features/home/shop_frame.dart';
 import '../features/info/about_page.dart';
 import '../features/info/contact_page.dart';
 import '../features/info/policy_pages.dart';
@@ -72,10 +73,11 @@ class NotFoundPage extends StatelessWidget {
   const NotFoundPage({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ShopFrame(
+        hasBar: false,
         appBar: AppBar(),
         body: Center(
-          child: Notice(
+          child: SingleChildScrollView(child: Notice(
             icon: Icons.explore_off_outlined,
             title: 'This page does not exist',
             text: 'The address may be mistyped, or the page has moved. The shop is still here.',
@@ -83,7 +85,7 @@ class NotFoundPage extends StatelessWidget {
             onPressed: () => context.go('/'),
             second: 'Search',
             onSecond: () => context.openPage('/search'),
-          ),
+          )),
         ),
       );
 }

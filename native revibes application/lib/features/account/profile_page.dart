@@ -10,6 +10,7 @@ import '../../data/models/account.dart';
 import '../../data/repositories/customer.dart';
 import '../../data/repositories/session.dart';
 import '../../data/rules/regions.dart';
+import '../home/shell.dart';
 import '../../shared/widgets/buttons.dart';
 import '../../shared/widgets/fields.dart';
 import '../../shared/widgets/messages.dart';
@@ -26,6 +27,7 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final userId = ref.watch(sessionProvider.select((session) => session?.userId));
     return PageFrame(
+      tab: ShopTab.account,
       title: 'Profile',
       child: userId == null
           ? const SignInNotice(icon: Icons.person_outline_rounded, title: 'Your profile', text: 'Sign in to see and change your details.')

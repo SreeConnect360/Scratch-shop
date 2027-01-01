@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/brand.dart';
+import '../../../app/window.dart';
 import '../../../data/models/product.dart';
 import '../../../data/rules/size_chart.dart';
 import '../../../data/rules/size_fit.dart';
@@ -17,6 +18,7 @@ typedef AdvisorAnswer = ({String size, bool addsToBag});
 Future<AdvisorAnswer?> showSizeAdvisor(BuildContext context, {required Product product, required Body? known, required ValueChanged<Body> onMeasured, bool opensChart = false}) =>
     showModalBottomSheet<AdvisorAnswer>(
       context: context,
+      anchorPoint: handSide,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => FractionallySizedBox(heightFactor: .96, child: AdvisorSheet(product: product, known: known, onMeasured: onMeasured, opensChart: opensChart)),

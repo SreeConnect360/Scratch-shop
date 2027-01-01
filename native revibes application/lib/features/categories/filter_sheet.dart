@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/brand.dart';
+import '../../app/window.dart';
 import '../../core/utils/format.dart';
 import '../../data/models/product.dart';
 import '../../data/rules/shop_filter.dart';
@@ -17,31 +18,59 @@ Future<void> showFilters(
 }) =>
     showModalBottomSheet<void>(
       context: context,
+      anchorPoint: handSide,
       isScrollControlled: true,
       useSafeArea: true,
       barrierColor: Colors.black38,
-      builder: (_) => _FilterSheet(start: filter, products: products, countOf: countOf, onChanged: onChanged),
+      builder: (_) => FilterPanel(filter: filter, products: products, countOf: countOf, onChanged: onChanged),
     );
 
-class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.start, required this.products, required this.countOf, required this.onChanged});
+class FilterPanel extends StatefulWidget {
+  const FilterPanel({super.key, required this.filter, required this.products, required this.countOf, required this.onChanged, this.isSheet = true});
 
-  final ShopFilter start;
+  /// Room for it, and for at least three pieces in a row beside it.
+  static const double width = 272;
+  static const double roomNeeded = 880;
+
+  final ShopFilter filter;
 
   /// The pieces before these filters, which decide what can be chosen.
   final List<Product> products;
   final int Function(ShopFilter filter) countOf;
   final ValueChanged<ShopFilter> onChanged;
 
+  /// A column beside the pieces has nothing to close.
+  final bool isSheet;
+
   @override
-  State<_FilterSheet> createState() => _FilterSheetState();
+  State<FilterPanel> createState() => _FilterPanelState();
 }
 
-class _FilterSheetState extends State<_FilterSheet> {
-  late ShopFilter _filter = widget.start;
-  late final ({List<String> tops, List<String> bottoms}) _sizes = sizesIn(widget.products);
-  late final List<String> _colors = colorsIn(widget.products);
-  late final List<double> _prices = [for (final product in widget.products) product.pricing.value]..sort();
+class _FilterPanelState extends State<FilterPanel> {
+  late ShopFilter _filter = widget.filter;
+  late ({List<String> tops, List<String> bottoms}) _sizes;
+  late List<String> _colors;
+  late List<double> _prices;
+
+  @override
+  void initState() {
+    super.initState();
+    _readChoices();
+  }
+
+  @override
+  void didUpdateWidget(FilterPanel old) {
+    super.didUpdateWidget(old);
+    // Beside the pieces, the filters also change through the words, the pills and the chips.
+    _filter = widget.filter;
+    _readChoices();
+  }
+
+  void _readChoices() {
+    _sizes = sizesIn(widget.products);
+    _colors = colorsIn(widget.products);
+    _prices = [for (final product in widget.products) product.pricing.value]..sort();
+  }
 
   void _set(ShopFilter filter) {
     setState(() => _filter = filter);
@@ -57,7 +86,7 @@ class _FilterSheetState extends State<_FilterSheet> {
     final count = widget.countOf(_filter);
     final hasSizes = _sizes.tops.length + _sizes.bottoms.length > 1;
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .82),
+      constraints: BoxConstraints(maxHeight: widget.isSheet ? MediaQuery.sizeOf(context).height * .82 : double.infinity),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -107,7 +136,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               ),
             ),
           ),
-          SafeArea(
+          if (widget.isSheet) SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
