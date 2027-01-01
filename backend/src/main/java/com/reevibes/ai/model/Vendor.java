@@ -22,9 +22,6 @@ public class Vendor {
     private String email;
     private String phone;
 
-    @Column(name = "products_json", columnDefinition = "TEXT")
-    private String productsJson;
-
     private Double revenue = 0.0;
 
     public String getId() { return id; }
@@ -41,9 +38,6 @@ public class Vendor {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
-
-    public String getProductsJson() { return productsJson; }
-    public void setProductsJson(String productsJson) { this.productsJson = productsJson; }
 
     public Double getRevenue() { return revenue; }
     public void setRevenue(Double revenue) { this.revenue = revenue; }

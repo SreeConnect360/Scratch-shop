@@ -8,6 +8,7 @@ import com.reevibes.ai.security.SessionPrincipal;
 import com.reevibes.ai.security.Signatures;
 import com.reevibes.ai.service.AccountService;
 import com.reevibes.ai.service.CheckoutService;
+import com.reevibes.ai.service.ProductBackup;
 import com.reevibes.ai.service.RazorpayClient;
 import com.reevibes.ai.service.ReturnRefundService;
 import com.reevibes.ai.service.SyncService;
@@ -17,6 +18,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -33,6 +37,8 @@ import java.util.regex.Matcher;
 @SuppressWarnings({"null", "unchecked", "rawtypes"})
 public class ShopPortalController {
 
+    private static final Logger log = LoggerFactory.getLogger(ShopPortalController.class);
+
     private final ProductBucketRepository bucketRepository;
     private final PlatformUserRepository userRepository;
     private final UserRepository authUserRepository;
@@ -42,7 +48,7 @@ public class ShopPortalController {
     private final ShopCouponRepository couponRepository;
     private final ProductReviewRepository reviewRepository;
     private final VendorRepository vendorRepository;
-    private final VendorProductRepository vendorProductRepository;
+    private final ProductBackup productBackup;
     private final AdminProductCatalogRepository adminProductCatalogRepository;
     private final SyncService syncService;
     private final com.reevibes.ai.service.ReturnRefundService returnService;
@@ -70,7 +76,7 @@ public class ShopPortalController {
             ShopCouponRepository couponRepository,
             ProductReviewRepository reviewRepository,
             VendorRepository vendorRepository,
-            VendorProductRepository vendorProductRepository,
+            ProductBackup productBackup,
             AdminProductCatalogRepository adminProductCatalogRepository,
             SyncService syncService,
             com.reevibes.ai.service.ReturnRefundService returnService,
@@ -94,7 +100,7 @@ public class ShopPortalController {
         this.couponRepository = couponRepository;
         this.reviewRepository = reviewRepository;
         this.vendorRepository = vendorRepository;
-        this.vendorProductRepository = vendorProductRepository;
+        this.productBackup = productBackup;
         this.adminProductCatalogRepository = adminProductCatalogRepository;
         this.syncService = syncService;
         this.returnService = returnService;
@@ -1154,17 +1160,6 @@ public class ShopPortalController {
         if (body.containsKey("revenue") && body.get("revenue") != null) {
             vendor.setRevenue(((Number) body.get("revenue")).doubleValue());
         }
-        if (body.containsKey("products")) {
-            Object prods = body.get("products");
-            if (prods instanceof List) {
-                try {
-                    com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                    vendor.setProductsJson(mapper.writeValueAsString(prods));
-                } catch (Exception e) {}
-            } else if (prods != null) {
-                vendor.setProductsJson(prods.toString());
-            }
-        }
 
         Vendor saved = vendorRepository.save(vendor);
         syncService.bumpVersion();
@@ -1187,95 +1182,27 @@ public class ShopPortalController {
         Map<String, Map<String, Object>> idMap = new HashMap<>();
         
         try {
-            // 1. Try loading from admin_product_catalog table (Primary database catalog)
-            try {
-                List<AdminProductCatalog> adminList = adminProductCatalogRepository.findAll();
-                for (AdminProductCatalog p : adminList) {
-                    if ("DELETED".equalsIgnoreCase(p.getStatus())) {
-                        continue;
-                    }
-                    Map<String, Object> map = new HashMap<>();
-                    if (p.getRawJson() != null && !p.getRawJson().isEmpty()) {
-                        try { map = mapper.readValue(p.getRawJson(), Map.class); } catch (Exception e) {}
-                    }
-                    map.put("id", p.getId());
-                    if (p.getName() != null) map.put("name", p.getName());
-                    if (p.getHouse() != null) map.put("house", p.getHouse());
-                    if (p.getBrand() != null) map.put("brand", p.getBrand());
-                    if (p.getPrice() != null) map.put("price", p.getPrice());
-                    if (p.getOriginalPrice() != null) map.put("originalPrice", p.getOriginalPrice());
-                    if (p.getDiscount() != null) map.put("discount", p.getDiscount());
-                    if (p.getImage() != null) map.put("image", p.getImage());
-                    if (p.getCategory() != null) map.put("category", p.getCategory());
-                    if (p.getGender() != null) map.put("gender", p.getGender());
-                    if (p.getTag() != null) map.put("tag", p.getTag());
-                    if (p.getSku() != null) map.put("sku", p.getSku());
-                    if (p.getStatus() != null) map.put("status", p.getStatus());
-                    if (p.getVisibility() != null) map.put("visibility", p.getVisibility());
-                    if (p.getMaterial() != null) map.put("material", p.getMaterial());
-                    if (p.getFabric() != null) map.put("fabric", p.getFabric());
-                    if (p.getColor() != null) map.put("color", p.getColor());
-                    if (p.getCollections() != null) map.put("collections", p.getCollections());
-                    if (p.getOverviewTitle() != null) map.put("overviewTitle", p.getOverviewTitle());
-                    if (p.getDescription() != null) map.put("description", p.getDescription());
-                    if (p.getDetails() != null) map.put("details", p.getDetails());
-                    if (p.getProductInfo() != null) map.put("productInfo", p.getProductInfo());
-                    if (p.getInStock() != null) map.put("inStock", p.getInStock());
-                    if (p.getIsNew() != null) map.put("isNew", p.getIsNew());
-                    if (p.getIsNewArrival() != null) map.put("isNewArrival", p.getIsNewArrival());
-                    if (p.getIsTrending() != null) map.put("isTrending", p.getIsTrending());
-                    if (p.getIsBestSeller() != null) map.put("isBestSeller", p.getIsBestSeller());
-                    if (p.getIsFeatured() != null) map.put("isFeatured", p.getIsFeatured());
-                    if (p.getIsRecommended() != null) map.put("isRecommended", p.getIsRecommended());
-
-                    if (p.getImagesJson() != null && !p.getImagesJson().isEmpty() && !map.containsKey("images")) {
-                        try { map.put("images", mapper.readValue(p.getImagesJson(), List.class)); } catch(Exception e){}
-                    }
-                    if (p.getVideosJson() != null && !p.getVideosJson().isEmpty() && !map.containsKey("videos")) {
-                        try { map.put("videos", mapper.readValue(p.getVideosJson(), List.class)); } catch(Exception e){}
-                    }
-                    if (p.getSizesJson() != null && !p.getSizesJson().isEmpty() && !map.containsKey("sizes")) {
-                        try { map.put("sizes", mapper.readValue(p.getSizesJson(), List.class)); } catch(Exception e){}
-                    }
-                    if (p.getTagsJson() != null && !p.getTagsJson().isEmpty() && !map.containsKey("tags")) {
-                        try { map.put("tags", mapper.readValue(p.getTagsJson(), List.class)); } catch(Exception e){}
-                    }
-                    if (p.getStockPerSizeJson() != null && !p.getStockPerSizeJson().isEmpty() && !map.containsKey("stockPerSize")) {
-                        try { map.put("stockPerSize", mapper.readValue(p.getStockPerSizeJson(), Map.class)); } catch(Exception e){}
-                    }
-                    if (p.getCategoriesList() != null && !p.getCategoriesList().isEmpty() && !map.containsKey("categoriesList")) {
-                        try { map.put("categoriesList", mapper.readValue(p.getCategoriesList(), List.class)); } catch(Exception e){}
-                    }
-
-                    idMap.put(p.getId(), map);
-                }
-            } catch (Exception adminEx) {
-                System.err.println("adminProductCatalogRepository findAll notice: " + adminEx.getMessage());
-            }
-
-            // 2. Also check vendorProductRepository
-            List<VendorProduct> list = vendorProductRepository.findAll();
-            for (VendorProduct p : list) {
-                if ("DELETED".equalsIgnoreCase(p.getStatus()) || idMap.containsKey(p.getId())) {
+            List<AdminProductCatalog> adminList = adminProductCatalogRepository.findAll();
+            for (AdminProductCatalog p : adminList) {
+                if ("DELETED".equalsIgnoreCase(p.getStatus())) {
                     continue;
                 }
-                Map<String, Object> map = new java.util.HashMap<>();
-                if (p.getFullJson() != null && !p.getFullJson().isEmpty()) {
-                    try {
-                        map = mapper.readValue(p.getFullJson(), Map.class);
-                    } catch (Exception e) {}
+                Map<String, Object> map = new HashMap<>();
+                if (p.getRawJson() != null && !p.getRawJson().isEmpty()) {
+                    try { map = mapper.readValue(p.getRawJson(), Map.class); } catch (Exception e) {}
                 }
                 map.put("id", p.getId());
                 if (p.getName() != null) map.put("name", p.getName());
                 if (p.getHouse() != null) map.put("house", p.getHouse());
+                if (p.getBrand() != null) map.put("brand", p.getBrand());
                 if (p.getPrice() != null) map.put("price", p.getPrice());
+                if (p.getOriginalPrice() != null) map.put("originalPrice", p.getOriginalPrice());
+                if (p.getDiscount() != null) map.put("discount", p.getDiscount());
                 if (p.getImage() != null) map.put("image", p.getImage());
                 if (p.getCategory() != null) map.put("category", p.getCategory());
                 if (p.getGender() != null) map.put("gender", p.getGender());
                 if (p.getTag() != null) map.put("tag", p.getTag());
                 if (p.getSku() != null) map.put("sku", p.getSku());
-                if (p.getOriginalPrice() != null) map.put("originalPrice", p.getOriginalPrice());
-                if (p.getDiscount() != null) map.put("discount", p.getDiscount());
                 if (p.getStatus() != null) map.put("status", p.getStatus());
                 if (p.getVisibility() != null) map.put("visibility", p.getVisibility());
                 if (p.getMaterial() != null) map.put("material", p.getMaterial());
@@ -1285,6 +1212,7 @@ public class ShopPortalController {
                 if (p.getOverviewTitle() != null) map.put("overviewTitle", p.getOverviewTitle());
                 if (p.getDescription() != null) map.put("description", p.getDescription());
                 if (p.getDetails() != null) map.put("details", p.getDetails());
+                if (p.getProductInfo() != null) map.put("productInfo", p.getProductInfo());
                 if (p.getInStock() != null) map.put("inStock", p.getInStock());
                 if (p.getIsNew() != null) map.put("isNew", p.getIsNew());
                 if (p.getIsNewArrival() != null) map.put("isNewArrival", p.getIsNewArrival());
@@ -1296,15 +1224,24 @@ public class ShopPortalController {
                 if (p.getImagesJson() != null && !p.getImagesJson().isEmpty() && !map.containsKey("images")) {
                     try { map.put("images", mapper.readValue(p.getImagesJson(), List.class)); } catch(Exception e){}
                 }
+                if (p.getVideosJson() != null && !p.getVideosJson().isEmpty() && !map.containsKey("videos")) {
+                    try { map.put("videos", mapper.readValue(p.getVideosJson(), List.class)); } catch(Exception e){}
+                }
                 if (p.getSizesJson() != null && !p.getSizesJson().isEmpty() && !map.containsKey("sizes")) {
                     try { map.put("sizes", mapper.readValue(p.getSizesJson(), List.class)); } catch(Exception e){}
                 }
                 if (p.getTagsJson() != null && !p.getTagsJson().isEmpty() && !map.containsKey("tags")) {
                     try { map.put("tags", mapper.readValue(p.getTagsJson(), List.class)); } catch(Exception e){}
                 }
-                if (p.getStockPerSizeJson() != null && !p.getStockPerSizeJson().isEmpty() && !map.containsKey("stockPerSize")) {
+                // Orders change these two columns, not the stored description.
+                if (p.getStockQuantity() != null) map.put("stockQuantity", p.getStockQuantity());
+                if (p.getStockPerSizeJson() != null && !p.getStockPerSizeJson().isEmpty()) {
                     try { map.put("stockPerSize", mapper.readValue(p.getStockPerSizeJson(), Map.class)); } catch(Exception e){}
                 }
+                if (p.getCategoriesList() != null && !p.getCategoriesList().isEmpty() && !map.containsKey("categoriesList")) {
+                    try { map.put("categoriesList", mapper.readValue(p.getCategoriesList(), List.class)); } catch(Exception e){}
+                }
+
                 idMap.put(p.getId(), map);
             }
             // The offer and cash on delivery are kept by the database alone, so a saved product cannot overwrite them.
@@ -1322,33 +1259,12 @@ public class ShopPortalController {
             result.addAll(idMap.values());
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            System.err.println("JPA findAll vendor products failed, querying native SQL fallback: " + e.getMessage());
-            try {
-                List<Map<String, Object>> rows = jdbcTemplate.queryForList("SELECT id, full_json, name, price, image, category, status FROM vendor_products");
-                for (Map<String, Object> row : rows) {
-                    if ("DELETED".equalsIgnoreCase(String.valueOf(row.get("status")))) {
-                        continue;
-                    }
-                    Map<String, Object> map = new HashMap<>();
-                    String fullJson = (String) row.get("full_json");
-                    if (fullJson != null && !fullJson.isEmpty()) {
-                        try { map = mapper.readValue(fullJson, Map.class); } catch(Exception ex){}
-                    }
-                    map.put("id", String.valueOf(row.get("id")));
-                    if (row.get("name") != null) map.put("name", String.valueOf(row.get("name")));
-                    if (row.get("price") != null) map.put("price", String.valueOf(row.get("price")));
-                    if (row.get("image") != null) map.put("image", String.valueOf(row.get("image")));
-                    result.add(map);
-                }
-                return ResponseEntity.ok(result);
-            } catch (Exception sqlEx) {
-                System.err.println("Native SQL fallback query failed: " + sqlEx.getMessage());
-                return ResponseEntity.ok(new ArrayList<>());
-            }
+            log.error("The catalogue could not be read, showing the backup: {}", e.getMessage());
+            return ResponseEntity.ok(productBackup.products());
         }
     }
 
-    private void syncToAdminProductCatalog(String id, Map<String, Object> body, String jsonStr) {
+    private void syncToAdminProductCatalog(String id, Map<String, Object> body) {
         try {
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             AdminProductCatalog catalogItem = null;
@@ -1365,10 +1281,10 @@ public class ShopPortalController {
                     existingRaw.putAll(body);
                     catalogItem.setRawJson(mapper.writeValueAsString(existingRaw));
                 } catch (Exception e) {
-                    catalogItem.setRawJson(jsonStr);
+                    catalogItem.setRawJson(mapper.writeValueAsString(body));
                 }
             } else {
-                catalogItem.setRawJson(jsonStr);
+                catalogItem.setRawJson(mapper.writeValueAsString(body));
             }
 
             if (body.containsKey("name") && body.get("name") != null && !String.valueOf(body.get("name")).trim().isEmpty()) {
@@ -1466,286 +1382,33 @@ public class ShopPortalController {
                 ? String.valueOf(body.get("id")).trim() 
                 : "vnd-" + System.currentTimeMillis() + "-catalog";
         body.put("id", id);
-        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-
-        VendorProduct product = null;
-        try {
-            product = vendorProductRepository.findById(id).orElse(null);
-        } catch (Exception e) {
-            System.err.println("findById notice: " + e.getMessage());
-        }
-        if (product == null) {
-            product = new VendorProduct();
-            product.setId(id);
-        }
-
-        if (product.getFullJson() != null && !product.getFullJson().isEmpty()) {
-            try {
-                Map<String, Object> existingMap = mapper.readValue(product.getFullJson(), Map.class);
-                existingMap.putAll(body);
-                body = existingMap;
-            } catch (Exception e) {}
-        }
-        String jsonStr = "";
-        try { jsonStr = mapper.writeValueAsString(body); } catch(Exception e){}
-
-        try {
-            product.setFullJson(jsonStr);
-        } catch (Exception e) {}
-
-        if (body.containsKey("name")) product.setName(safeParseString(body.get("name")));
-        if (body.containsKey("house")) product.setHouse(safeParseString(body.get("house")));
-        if (body.containsKey("price")) product.setPrice(safeParseString(body.get("price")));
-        if (body.containsKey("image")) product.setImage(safeParseString(body.get("image")));
-        if (body.containsKey("category")) product.setCategory(safeParseString(body.get("category")));
-        if (body.containsKey("gender")) product.setGender(safeParseString(body.get("gender")));
-        if (body.containsKey("tag")) product.setTag(safeParseString(body.get("tag")));
-        if (body.containsKey("sku")) product.setSku(safeParseString(body.get("sku")));
-        if (body.containsKey("originalPrice")) product.setOriginalPrice(safeParseString(body.get("originalPrice")));
-        if (body.containsKey("discount") && body.get("discount") != null) product.setDiscount(safeParseInt(body.get("discount")));
-        if (body.containsKey("status")) product.setStatus(safeParseString(body.get("status")));
-        if (body.containsKey("visibility")) product.setVisibility(safeParseString(body.get("visibility")));
-        if (body.containsKey("material")) product.setMaterial(safeParseString(body.get("material")));
-        if (body.containsKey("fabric")) product.setFabric(safeParseString(body.get("fabric")));
-        if (body.containsKey("color")) product.setColor(safeParseString(body.get("color")));
-        if (body.containsKey("collections")) product.setCollections(safeParseString(body.get("collections")));
-        if (body.containsKey("overviewTitle")) product.setOverviewTitle(safeParseString(body.get("overviewTitle")));
-        if (body.containsKey("description")) product.setDescription(safeParseString(body.get("description")));
-        if (body.containsKey("details")) product.setDetails(safeParseString(body.get("details")));
-        if (body.containsKey("productInfo")) product.setProductInfo(safeParseString(body.get("productInfo")));
-        if (body.containsKey("inStock")) product.setInStock(safeParseBoolean(body.get("inStock")));
-        if (body.containsKey("isNew")) product.setIsNew(safeParseBoolean(body.get("isNew")));
-        if (body.containsKey("isNewArrival")) product.setIsNewArrival(safeParseBoolean(body.get("isNewArrival")));
-        if (body.containsKey("isTrending")) product.setIsTrending(safeParseBoolean(body.get("isTrending")));
-        if (body.containsKey("isBestSeller")) product.setIsBestSeller(safeParseBoolean(body.get("isBestSeller")));
-        if (body.containsKey("isFeatured")) product.setIsFeatured(safeParseBoolean(body.get("isFeatured")));
-        if (body.containsKey("isRecommended")) product.setIsRecommended(safeParseBoolean(body.get("isRecommended")));
-        if (body.containsKey("seoTitle")) product.setSeoTitle(safeParseString(body.get("seoTitle")));
-        if (body.containsKey("seoDescription")) product.setSeoDescription(safeParseString(body.get("seoDescription")));
-        if (body.containsKey("seoKeywords")) product.setSeoKeywords(safeParseString(body.get("seoKeywords")));
-        if (body.containsKey("slug") && body.get("slug") != null && !String.valueOf(body.get("slug")).trim().isEmpty()) {
-            product.setSlug(String.valueOf(body.get("slug")).trim().toLowerCase());
-        } else if (product.getName() != null && !product.getName().trim().isEmpty()) {
-            String cleanSlug = product.getName().toLowerCase()
-                .replace("—", "-")
-                .replace("–", "-")
-                .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-+|-+$", "");
-            product.setSlug(cleanSlug);
-        }
-
-        if (body.containsKey("customRating")) {
-            Object cr = body.get("customRating");
-            if (cr != null && !"null".equals(String.valueOf(cr)) && !"".equals(String.valueOf(cr)) && !"none".equalsIgnoreCase(String.valueOf(cr))) {
-                product.setCustomRating(safeParseDouble(cr));
-            } else {
-                product.setCustomRating(null);
-            }
-        }
-        if (body.containsKey("customReviewCount")) {
-            Object crc = body.get("customReviewCount");
-            if (crc != null && !"null".equals(String.valueOf(crc)) && !"".equals(String.valueOf(crc)) && !"none".equalsIgnoreCase(String.valueOf(crc))) {
-                product.setCustomReviewCount(safeParseInt(crc));
-            } else {
-                product.setCustomReviewCount(null);
-            }
-        }
-        if (body.containsKey("rating") && body.get("rating") != null) product.setRating(safeParseDouble(body.get("rating")));
-        if (body.containsKey("reviewCount") && body.get("reviewCount") != null) product.setReviewCount(safeParseInt(body.get("reviewCount")));
-        if (body.containsKey("stockQuantity") && body.get("stockQuantity") != null) product.setStockQuantity(safeParseInt(body.get("stockQuantity")));
-        if (body.containsKey("units") && body.get("units") != null) product.setUnits(safeParseInt(body.get("units")));
-        if (body.containsKey("vendorId")) product.setVendorId(safeParseString(body.get("vendorId")));
-
-        if (body.containsKey("images")) {
-            try { product.setImagesJson(mapper.writeValueAsString(body.get("images"))); } catch(Exception e){}
-        }
-        if (body.containsKey("sizes")) {
-            try { product.setSizesJson(mapper.writeValueAsString(body.get("sizes"))); } catch(Exception e){}
-        }
-        if (body.containsKey("tags")) {
-            try { product.setTagsJson(mapper.writeValueAsString(body.get("tags"))); } catch(Exception e){}
-        }
-        if (body.containsKey("stockPerSize")) {
-            try { product.setStockPerSizeJson(mapper.writeValueAsString(body.get("stockPerSize"))); } catch(Exception e){}
-        }
-        if (body.containsKey("productSections")) {
-            try { product.setProductSectionsJson(mapper.writeValueAsString(body.get("productSections"))); } catch(Exception e){}
-        }
-
-        try {
-            vendorProductRepository.saveAndFlush(product);
-        } catch (Exception ex) {
-            System.err.println("Primary saveAndFlush failed, using native SQL upsert fallback: " + ex.getMessage());
-            try {
-                String nameVal = safeParseString(body.get("name"));
-                String priceVal = safeParseString(body.get("price"));
-                String imageVal = safeParseString(body.get("image"));
-                String categoryVal = safeParseString(body.get("category"));
-                String statusVal = safeParseString(body.get("status"));
-                
-                jdbcTemplate.update(
-                    "INSERT INTO vendor_products (id, full_json, name, price, image, category, status) VALUES (?, ?, ?, ?, ?, ?, ?) " +
-                    "ON CONFLICT (id) DO UPDATE SET full_json = EXCLUDED.full_json, name = EXCLUDED.name, price = EXCLUDED.price, image = EXCLUDED.image, category = EXCLUDED.category, status = EXCLUDED.status",
-                    id, jsonStr, nameVal, priceVal, imageVal, categoryVal, statusVal != null ? statusVal : "PUBLISHED"
-                );
-            } catch (Exception sqlEx) {
-                System.err.println("Native SQL fallback upsert failed: " + sqlEx.getMessage());
-            }
-        }
-
-        // Also persist directly to admin_product_catalog table
-        syncToAdminProductCatalog(id, body, jsonStr);
-
-        syncService.bumpVersion();
-        return ResponseEntity.ok(body);
+        return saveProduct(id, body);
     }
 
     @PutMapping({"/vendors/products/{id}", "/products/{id}", "/admin/products/{id}"})
     public ResponseEntity<?> updateVendorProduct(@PathVariable String id, @RequestBody Map<String, Object> body) {
         body.put("id", id);
+        return saveProduct(id, body);
+    }
+
+    /** Only what was sent is changed: the stored description may hold stock that has been sold since. */
+    private ResponseEntity<?> saveProduct(String id, Map<String, Object> changes) {
         com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-
-        VendorProduct product = null;
+        Map<String, Object> product = new HashMap<>();
         try {
-            product = vendorProductRepository.findById(id).orElse(null);
+            String stored = adminProductCatalogRepository.findById(id).map(AdminProductCatalog::getRawJson).orElse(null);
+            if (stored != null && !stored.isBlank()) {
+                product.putAll(mapper.readValue(stored, Map.class));
+            }
         } catch (Exception e) {
-            System.err.println("findById update notice: " + e.getMessage());
+            log.warn("The stored description of product {} could not be read: {}", id, e.getMessage());
         }
-        if (product == null) {
-            product = new VendorProduct();
-            product.setId(id);
-        }
+        product.putAll(changes);
 
-        if (product.getFullJson() != null && !product.getFullJson().isEmpty()) {
-            try {
-                Map<String, Object> existingMap = mapper.readValue(product.getFullJson(), Map.class);
-                existingMap.putAll(body);
-                body = existingMap;
-            } catch (Exception e) {}
-        } else {
-            try {
-                AdminProductCatalog existingCat = adminProductCatalogRepository.findById(id).orElse(null);
-                if (existingCat != null && existingCat.getRawJson() != null && !existingCat.getRawJson().isEmpty()) {
-                    Map<String, Object> existingMap = mapper.readValue(existingCat.getRawJson(), Map.class);
-                    existingMap.putAll(body);
-                    body = existingMap;
-                }
-            } catch (Exception ignored) {}
-        }
-        String jsonStr = "";
-        try { jsonStr = mapper.writeValueAsString(body); } catch(Exception e){}
-
-        try {
-            product.setFullJson(jsonStr);
-        } catch (Exception e) {}
-
-        if (body.containsKey("name") && body.get("name") != null && !String.valueOf(body.get("name")).trim().isEmpty()) {
-            product.setName(safeParseString(body.get("name")));
-        }
-        if (body.containsKey("house")) product.setHouse(safeParseString(body.get("house")));
-        if (body.containsKey("price")) product.setPrice(safeParseString(body.get("price")));
-        if (body.containsKey("image")) product.setImage(safeParseString(body.get("image")));
-        if (body.containsKey("category")) product.setCategory(safeParseString(body.get("category")));
-        if (body.containsKey("gender")) product.setGender(safeParseString(body.get("gender")));
-        if (body.containsKey("tag")) product.setTag(safeParseString(body.get("tag")));
-        if (body.containsKey("sku")) product.setSku(safeParseString(body.get("sku")));
-        if (body.containsKey("originalPrice")) product.setOriginalPrice(safeParseString(body.get("originalPrice")));
-        if (body.containsKey("discount") && body.get("discount") != null) product.setDiscount(safeParseInt(body.get("discount")));
-        if (body.containsKey("status")) product.setStatus(safeParseString(body.get("status")));
-        if (body.containsKey("visibility")) product.setVisibility(safeParseString(body.get("visibility")));
-        if (body.containsKey("material")) product.setMaterial(safeParseString(body.get("material")));
-        if (body.containsKey("fabric")) product.setFabric(safeParseString(body.get("fabric")));
-        if (body.containsKey("color")) product.setColor(safeParseString(body.get("color")));
-        if (body.containsKey("collections")) product.setCollections(safeParseString(body.get("collections")));
-        if (body.containsKey("overviewTitle")) product.setOverviewTitle(safeParseString(body.get("overviewTitle")));
-        if (body.containsKey("description")) product.setDescription(safeParseString(body.get("description")));
-        if (body.containsKey("details")) product.setDetails(safeParseString(body.get("details")));
-        if (body.containsKey("productInfo")) product.setProductInfo(safeParseString(body.get("productInfo")));
-        if (body.containsKey("inStock")) product.setInStock(safeParseBoolean(body.get("inStock")));
-        if (body.containsKey("isNew")) product.setIsNew(safeParseBoolean(body.get("isNew")));
-        if (body.containsKey("isNewArrival")) product.setIsNewArrival(safeParseBoolean(body.get("isNewArrival")));
-        if (body.containsKey("isTrending")) product.setIsTrending(safeParseBoolean(body.get("isTrending")));
-        if (body.containsKey("isBestSeller")) product.setIsBestSeller(safeParseBoolean(body.get("isBestSeller")));
-        if (body.containsKey("isFeatured")) product.setIsFeatured(safeParseBoolean(body.get("isFeatured")));
-        if (body.containsKey("isRecommended")) product.setIsRecommended(safeParseBoolean(body.get("isRecommended")));
-        if (body.containsKey("seoTitle")) product.setSeoTitle(safeParseString(body.get("seoTitle")));
-        if (body.containsKey("seoDescription")) product.setSeoDescription(safeParseString(body.get("seoDescription")));
-        if (body.containsKey("seoKeywords")) product.setSeoKeywords(safeParseString(body.get("seoKeywords")));
-        if (body.containsKey("slug") && body.get("slug") != null && !String.valueOf(body.get("slug")).trim().isEmpty()) {
-            product.setSlug(String.valueOf(body.get("slug")).trim().toLowerCase());
-        } else if (product.getSlug() == null && product.getName() != null && !product.getName().trim().isEmpty()) {
-            String cleanSlug = product.getName().toLowerCase()
-                .replace("—", "-")
-                .replace("–", "-")
-                .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-+|-+$", "");
-            product.setSlug(cleanSlug);
-        }
-
-        if (body.containsKey("customRating")) {
-            Object cr = body.get("customRating");
-            if (cr != null && !"null".equals(String.valueOf(cr)) && !"".equals(String.valueOf(cr)) && !"none".equalsIgnoreCase(String.valueOf(cr))) {
-                product.setCustomRating(safeParseDouble(cr));
-            } else {
-                product.setCustomRating(null);
-            }
-        }
-        if (body.containsKey("customReviewCount")) {
-            Object crc = body.get("customReviewCount");
-            if (crc != null && !"null".equals(String.valueOf(crc)) && !"".equals(String.valueOf(crc)) && !"none".equalsIgnoreCase(String.valueOf(crc))) {
-                product.setCustomReviewCount(safeParseInt(crc));
-            } else {
-                product.setCustomReviewCount(null);
-            }
-        }
-        if (body.containsKey("rating") && body.get("rating") != null) product.setRating(safeParseDouble(body.get("rating")));
-        if (body.containsKey("reviewCount") && body.get("reviewCount") != null) product.setReviewCount(safeParseInt(body.get("reviewCount")));
-        if (body.containsKey("stockQuantity") && body.get("stockQuantity") != null) product.setStockQuantity(safeParseInt(body.get("stockQuantity")));
-        if (body.containsKey("units") && body.get("units") != null) product.setUnits(safeParseInt(body.get("units")));
-        if (body.containsKey("vendorId")) product.setVendorId(safeParseString(body.get("vendorId")));
-
-        if (body.containsKey("images")) {
-            try { product.setImagesJson(mapper.writeValueAsString(body.get("images"))); } catch(Exception e){}
-        }
-        if (body.containsKey("sizes")) {
-            try { product.setSizesJson(mapper.writeValueAsString(body.get("sizes"))); } catch(Exception e){}
-        }
-        if (body.containsKey("tags")) {
-            try { product.setTagsJson(mapper.writeValueAsString(body.get("tags"))); } catch(Exception e){}
-        }
-        if (body.containsKey("stockPerSize")) {
-            try { product.setStockPerSizeJson(mapper.writeValueAsString(body.get("stockPerSize"))); } catch(Exception e){}
-        }
-        if (body.containsKey("productSections")) {
-            try { product.setProductSectionsJson(mapper.writeValueAsString(body.get("productSections"))); } catch(Exception e){}
-        }
-
-        try {
-            vendorProductRepository.saveAndFlush(product);
-        } catch (Exception ex) {
-            System.err.println("Primary saveAndFlush update failed, using native SQL upsert fallback: " + ex.getMessage());
-            try {
-                String nameVal = safeParseString(body.get("name"));
-                String priceVal = safeParseString(body.get("price"));
-                String imageVal = safeParseString(body.get("image"));
-                String categoryVal = safeParseString(body.get("category"));
-                String statusVal = safeParseString(body.get("status"));
-                
-                jdbcTemplate.update(
-                    "INSERT INTO vendor_products (id, full_json, name, price, image, category, status) VALUES (?, ?, ?, ?, ?, ?, ?) " +
-                    "ON CONFLICT (id) DO UPDATE SET full_json = EXCLUDED.full_json, name = EXCLUDED.name, price = EXCLUDED.price, image = EXCLUDED.image, category = EXCLUDED.category, status = EXCLUDED.status",
-                    id, jsonStr, nameVal, priceVal, imageVal, categoryVal, statusVal != null ? statusVal : "PUBLISHED"
-                );
-            } catch (Exception sqlEx) {
-                System.err.println("Native SQL fallback upsert failed: " + sqlEx.getMessage());
-            }
-        }
-
-        // Also persist directly to admin_product_catalog table
-        syncToAdminProductCatalog(id, body, jsonStr);
-
+        syncToAdminProductCatalog(id, changes);
+        productBackup.copy(id);
         syncService.bumpVersion();
-        return ResponseEntity.ok(body);
+        return ResponseEntity.ok(product);
     }
 
     @DeleteMapping({"/vendors/products/{id}", "/products/{id}", "/admin/products/{id}"})
@@ -1757,21 +1420,7 @@ public class ShopPortalController {
             jdbcTemplate.update("DELETE FROM admin_product_catalog WHERE id = ?", id);
         } catch (Exception e) {}
 
-        try {
-            jdbcTemplate.update("DELETE FROM vendor_products WHERE id = ?", id);
-            vendorProductRepository.deleteById(id);
-        } catch (Exception e) {
-            try {
-                VendorProduct p = vendorProductRepository.findById(id).orElse(null);
-                if (p != null) {
-                    p.setStatus("DELETED");
-                    p.setVisibility("HIDDEN");
-                    vendorProductRepository.saveAndFlush(p);
-                } else {
-                    jdbcTemplate.update("UPDATE vendor_products SET status = 'DELETED', visibility = 'HIDDEN' WHERE id = ?", id);
-                }
-            } catch (Exception sqlEx) {}
-        }
+        productBackup.forget(id);
         syncService.bumpVersion();
         return ResponseEntity.ok(Map.of("message", "Product deleted successfully", "id", id));
     }
@@ -1780,7 +1429,6 @@ public class ShopPortalController {
     public ResponseEntity<?> clearAllVendorProducts() {
         try {
             jdbcTemplate.update("DELETE FROM vendor_products");
-            vendorProductRepository.deleteAll();
         } catch (Exception e) {
             System.err.println("Clear all products warning: " + e.getMessage());
         }

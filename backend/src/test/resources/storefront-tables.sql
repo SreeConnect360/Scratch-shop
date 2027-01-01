@@ -19,3 +19,17 @@ create table shop_overview_metrics (id text primary key);
 -- Added in Supabase; the backend does not map it.
 alter table admin_product_catalog add column if not exists slug text;
 alter table shop_coupons add column if not exists updated_at timestamptz default now();
+-- The layout of the live database, which differs from what Hibernate or DatabaseInitializer would create.
+drop table if exists vendors, vendor_products;
+create table vendors (id varchar(50) primary key, active boolean, company_name varchar(100) not null, contact_person varchar(100),
+  email varchar(100), logo_url varchar(255), phone varchar(20), revenue numeric(12,2));
+create table vendor_products (id varchar(50) primary key, brand varchar(100), category text, collections text, description text,
+  discount numeric(5,2), display_order int, external_id varchar(50), fabric text, gender varchar(20), in_catalog boolean,
+  is_featured boolean, is_new_arrival boolean, is_recommended boolean, is_trending boolean, last_sync timestamp, material text,
+  name text not null, price numeric(10,2) not null, seo_description text, seo_keywords text, seo_title text, sku varchar(100),
+  status varchar(20) not null, tag text, tags varchar(255), type varchar(50), vendor_id varchar(50) not null,
+  visibility varchar(20) not null, full_json text, images_json text, sizes_json text, tags_json text, stock_per_size_json text,
+  product_sections_json text, original_price varchar(50), color text, overview_title text, product_info text,
+  custom_rating double precision, custom_review_count int, image text, house text, details text, in_stock boolean default true,
+  is_new boolean default false, is_best_seller boolean default false, rating double precision default 5.0,
+  review_count int default 0, stock_quantity int default 100, slug text);
